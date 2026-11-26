@@ -18,7 +18,7 @@ epcd_registry_type &registry() noexcept {
 }
 
 ::skl::epcd::iface::CategoryStatus registration_status() noexcept {
-    static const auto status = registry().add_static(WcasError_domain);
+    static const auto status = registry().add_static(errc_domain);
     return status;
 }
 
@@ -32,8 +32,8 @@ bool registration_available(::skl::epcd::iface::CategoryStatus status) noexcept 
 std::string error_message(const ::skl::epcd::ErrorCode &code) {
     if (code.ok()) return "success";
 
-    if (code.domain == WcasError_domain.descriptor.domain) {
-        if (const char *text = ::skl::epcd::message(WcasError_domain, code.value); text != nullptr) return text;
+    if (code.domain == errc_domain.descriptor.domain) {
+        if (const char *text = ::skl::epcd::message(errc_domain, code.value); text != nullptr) return text;
     }
 
     char buffer[96] = {};

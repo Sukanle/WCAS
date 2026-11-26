@@ -77,11 +77,11 @@ int main() {
     // category registry. Public results carry EPCD ErrorCode values directly.
     assert(skl::wcas::errors_registered());
     assert(skl::wcas::register_errors());
-    assert(skl::epcd::domain_owner(skl::wcas::WcasError_domain.descriptor.domain) == skl::epcd::owner_skl);
+    assert(skl::epcd::domain_owner(skl::wcas::errc_domain.descriptor.domain) == skl::epcd::owner_skl);
     assert(skl::wcas::make_error_code(skl::wcas::errc::feature_not_implemented)
-           == skl::epcd::make_error_code(skl::wcas::WcasError_domain, 0x000C));
-    assert(std::string(skl::epcd::message(skl::wcas::WcasError_domain, 0x000C)).find("not implemented")
-           != std::string::npos);
+           == skl::epcd::make_error_code(skl::wcas::errc_domain, 0x000C));
+    assert(
+        std::string(skl::epcd::message(skl::wcas::errc_domain, 0x000C)).find("not implemented") != std::string::npos);
     const auto os_error = skl::wcas::from_std_errc(std::errc::address_in_use);
     assert(os_error.domain == skl::epcd::domain::std_compat);
     assert(os_error.value == static_cast<skl::epcd::ErrorValue>(std::errc::address_in_use));

@@ -43,11 +43,7 @@ namespace skl::wcas {
     X(unspecified, 0x00FF, "Any other failure that does not fit a dedicated variant.",                      \
         ::skl::epcd::GenericCondition::unknown)
 
-EPCD_DEFINE_STATIC_DOMAIN(WcasError, ::skl::epcd::make_skl_domain(0x001, 0x0001), "WCAS", SKL_WCAS_ERROR_LIST);
-
-// Compatibility spelling for existing WCAS call sites. The canonical enum is
-// EPCD's generated WcasError.
-using errc = WcasError;
+EPCD_DEFINE_STATIC_DOMAIN(errc, ::skl::epcd::make_skl_domain(0x001, 0x0001), "WCAS", SKL_WCAS_ERROR_LIST);
 
 /// Converts an OS/generic error to EPCD's built-in std-compatibility domain.
 /// This keeps public WCAS results free of std::error_code while preserving the
