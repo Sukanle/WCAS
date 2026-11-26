@@ -234,9 +234,11 @@ int main(int argc, char **argv) {
         ("drag", po::value<std::string>()->value_name("X1 Y1 X2 Y2 [HOLD_MS]"),
             "press, move and release at frame coordinates")
         ("scroll", po::value<std::string>()->value_name("X Y DX DY"), "scroll at frame coordinates")
-        ("key", po::value<std::string>()->value_name("COMBO"), "inject a key combination (e.g. ctrl+a)")
+        ("key", po::value<std::string>()->value_name("COMBO"), "inject a key combination (e.g. ctrl+a, w+a)")
         ("key-down", po::value<std::string>()->value_name("COMBO"), "press and hold a key combination")
         ("key-up", po::value<std::string>()->value_name("COMBO"), "release a key combination")
+        ("hold", po::value<std::string>()->value_name("COMBO"), "alias for key-down")
+        ("release", po::value<std::string>()->value_name("COMBO"), "alias for key-up")
         ("type", po::value<std::string>()->value_name("TEXT"), "inject Unicode text")
         ("stop", "stop the controlled app");
     // clang-format on
@@ -389,11 +391,11 @@ int main(int argc, char **argv) {
     } else if (command == "key" && !arguments.empty()) {
         params["combo"] = join_arguments(arguments, 0);
         has_params = true;
-    } else if (command == "key-down" && !arguments.empty()) {
+    } else if ((command == "key-down" || command == "hold") && !arguments.empty()) {
         rpc_method = "key.down";
         params["combo"] = join_arguments(arguments, 0);
         has_params = true;
-    } else if (command == "key-up" && !arguments.empty()) {
+    } else if ((command == "key-up" || command == "release") && !arguments.empty()) {
         rpc_method = "key.up";
         params["combo"] = join_arguments(arguments, 0);
         has_params = true;

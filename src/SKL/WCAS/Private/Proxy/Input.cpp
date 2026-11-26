@@ -393,14 +393,16 @@ KeyCombination parse_key_combination(const std::string &combination) {
         const auto begin = token.find_first_not_of(" \t");
         if (begin == std::string::npos) continue;
         const auto end = token.find_last_not_of(" \t");
-        parsed.modifiers.push_back(lowered(token.substr(begin, end - begin + 1)));
+        std::string name = lowered(token.substr(begin, end - begin + 1));
+        // Classify by name instead of "everything before the last token is a
+        // modifier": `w+a` has no modifier at all, while `ctrl+w+a` still works.
+        if (xkb_modifier_name(name)) {
+            parsed.modifiers.push_back(std::move(name));
+        } else {
+            parsed.keys.push_back(std::move(name));
+        }
     }
-    if (parsed.modifiers.empty()) return parsed;
-    // The last token is the key; everything before it is a modifier. A
-    // trailing modifier (`ctrl+`) is rejected by the caller because its name
-    // never resolves to a keysym.
-    parsed.key = parsed.modifiers.back();
-    parsed.modifiers.pop_back();
+    if (!parsed.keys.empty()) parsed.key = parsed.keys.back();
     return parsed;
 }
 

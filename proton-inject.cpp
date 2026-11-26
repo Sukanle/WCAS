@@ -731,6 +731,8 @@ private:
     void cmd_right(std::istringstream &input);
     void cmd_center(std::istringstream &input);
     void cmd_key(std::istringstream &input);
+    void cmd_hold(std::istringstream &input);
+    void cmd_release(std::istringstream &input);
     void cmd_escape(std::istringstream &input);
     void cmd_type(std::istringstream &input);
     void cmd_testdmabuf(std::istringstream &input);
@@ -794,6 +796,8 @@ const Shell::CommandSpec Shell::commands_[] = {
     {"key", &Shell::cmd_key},
     {"press", &Shell::cmd_key},
     {"k", &Shell::cmd_key},
+    {"hold", &Shell::cmd_hold},
+    {"release", &Shell::cmd_release},
     {"escape", &Shell::cmd_escape},
     {"esc", &Shell::cmd_escape},
     {"type", &Shell::cmd_type},
@@ -1579,7 +1583,9 @@ void Shell::cmd_help(std::istringstream &) {
         {       "click <hold> <dir> [distance]", "press, drag and release; dir = Top/Down/Left/Right/Center"},
         {"up, w / down, s / left, a / right, d",                "nudge the pointer by 8% of the window size"},
         {                           "center, c",                     "move the pointer to the window center"},
-        {  "key, press, k <combination> [hold]",   "press a key or chord, e.g. `key ctrl+s`, `key Space 3s`"},
+        {  "key, press, k <combination> [hold]",        "press a key or chord, e.g. `key ctrl+s`, `key w+a`"},
+        {                  "hold <combination>",                      "press and hold keys, e.g. `hold w+a`"},
+        {               "release <combination>",                          "release keys pressed with `hold`"},
         {                         "escape, esc",                                              "press Escape"},
         {                         "type <text>",                          "type text into the target window"},
         {                     "testdmabuf [fd]",        "probe tracked or explicit DMA-BUF file descriptors"},
@@ -1813,13 +1819,46 @@ void Shell::cmd_key(std::istringstream &input) {
     if (combination.empty()) {
         fmt::println(stderr,
             "usage: key <combination> [hold]  e.g. `key Enter`, `key Alt-C`, "
-            "`key ctrl+s`, `key Space 3s`, `key Enter 500ms`");
+            "`key ctrl+s`, `key w+a`, `key Space 3s`, `key Enter 500ms`");
         return;
     }
     // An optional trailing duration makes it a long press.
     std::chrono::milliseconds hold{0};
     split_hold(combination, hold);
     inject_key(combination, hold);
+}
+
+void Shell::cmd_hold(std::istringstream &input) {
+    std::string combination;
+    std::getline(input >> std::ws, combination);
+    if (combination.empty()) {
+        fmt::println(stderr, "usage: hold <combination>  e.g. `hold w+a`, `hold ctrl`");
+        return;
+    }
+    const auto barrier = frame_barrier();
+    sleep_for_key_delay();
+    auto result = controller_.key_down(combination);
+    if (!result) {
+        report_error(result.error());
+        return;
+    }
+    wait_for_new_frame(barrier, 1'000);
+}
+
+void Shell::cmd_release(std::istringstream &input) {
+    std::string combination;
+    std::getline(input >> std::ws, combination);
+    if (combination.empty()) {
+        fmt::println(stderr, "usage: release <combination>  e.g. `release w+a`, `release ctrl`");
+        return;
+    }
+    const auto barrier = frame_barrier();
+    auto result = controller_.key_up(combination);
+    if (!result) {
+        report_error(result.error());
+        return;
+    }
+    wait_for_new_frame(barrier, 1'000);
 }
 
 void Shell::cmd_escape(std::istringstream &) { inject_key("Escape", std::chrono::milliseconds{0}); }

@@ -97,7 +97,7 @@ private:
     [[nodiscard]] static uint32_t native_button(PointerButton button);
 
     struct HeldChord {
-        uint32_t key = 0;
+        std::vector<uint32_t> keys;
         std::vector<uint32_t> modifiers;
         uint32_t mask = 0;
     };
@@ -304,7 +304,7 @@ result<void> KeyboardMouseDevice::key(std::string combination, std::chrono::mill
             static_cast<long>(state->owner_pid), state->keyboard_obj, surface, focus_surface));
 
     const auto parsed = proxy::parse_key_combination(combination);
-    if (parsed.key.empty()) return code(errc::input_injection_failed);
+    if (parsed.keys.empty()) return code(errc::input_injection_failed);
     const auto keymap_text = proxy::read_keymap_text(*state);
     if (!keymap_text) return code(errc::input_injection_failed);
     const auto keymap = proxy::Keymap::parse(*keymap_text);
@@ -312,9 +312,9 @@ result<void> KeyboardMouseDevice::key(std::string combination, std::chrono::mill
 
     if (!proxy::ensure_keyboard_focus(state, focus_surface)) return code(errc::input_injection_failed);
 
-    // Resolve every modifier and the key itself against the app's own layout;
-    // there is no hard-coded keycode table to fall back to.
-    std::vector<uint32_t> held;
+    // Resolve every modifier and every key against the app's own layout; there
+    // is no hard-coded keycode table to fall back to.
+    std::vector<uint32_t> held_modifiers;
     uint32_t depressed = 0;
     for (const auto &name : parsed.modifiers) {
         const auto xkb_name = proxy::xkb_modifier_name(name);
@@ -326,22 +326,31 @@ result<void> KeyboardMouseDevice::key(std::string combination, std::chrono::mill
         if (!keycode) return code(errc::input_injection_failed);
         if (!proxy::inject_key_raw(state, *keycode, true)) return code(errc::input_injection_failed);
         depressed |= *mask;
-        held.push_back(*keycode);
+        held_modifiers.push_back(*keycode);
         if (!proxy::inject_modifiers(state, depressed, 0, 0, 0)) return code(errc::input_injection_failed);
     }
 
-    const auto keysym = proxy::keysym_for_key(parsed.key);
-    if (!keysym) return code(errc::input_injection_failed);
-    const auto keycode = keymap.find_keysym(*keysym);
-    if (!keycode) return code(errc::input_injection_failed);
+    std::vector<uint32_t> keys;
+    for (const auto &name : parsed.keys) {
+        const auto keysym = proxy::keysym_for_key(name);
+        if (!keysym) return code(errc::input_injection_failed);
+        const auto keycode = keymap.find_keysym(*keysym);
+        if (!keycode) return code(errc::input_injection_failed);
+        keys.push_back(*keycode);
+    }
 
-    bool ok = proxy::inject_key_raw(state, *keycode, true);
+    bool ok = true;
+    for (const auto keycode : keys) {
+        if (!proxy::inject_key_raw(state, keycode, true)) ok = false;
+    }
     if (ok && hold.count() > 0) std::this_thread::sleep_for(hold);
-    if (ok) ok = proxy::inject_key_raw(state, *keycode, false);
-    for (auto it = held.rbegin(); it != held.rend(); ++it) {
+    for (auto it = keys.rbegin(); it != keys.rend(); ++it) {
         if (!proxy::inject_key_raw(state, *it, false)) ok = false;
     }
-    if (!held.empty() && !proxy::inject_modifiers(state, 0, 0, 0, 0)) ok = false;
+    for (auto it = held_modifiers.rbegin(); it != held_modifiers.rend(); ++it) {
+        if (!proxy::inject_key_raw(state, *it, false)) ok = false;
+    }
+    if (!held_modifiers.empty() && !proxy::inject_modifiers(state, 0, 0, 0, 0)) ok = false;
     if (!ok) return code(errc::input_injection_failed);
     return boost::outcome_v2::success();
 }
@@ -356,7 +365,7 @@ result<void> KeyboardMouseDevice::key_down(std::string combination) const {
     const auto focus_surface = proxy::keyboard_surface(state, surface);
 
     const auto parsed = proxy::parse_key_combination(combination);
-    if (parsed.key.empty()) return code(errc::input_injection_failed);
+    if (parsed.keys.empty()) return code(errc::input_injection_failed);
     const auto keymap_text = proxy::read_keymap_text(*state);
     if (!keymap_text) return code(errc::input_injection_failed);
     const auto keymap = proxy::Keymap::parse(*keymap_text);
@@ -379,12 +388,15 @@ result<void> KeyboardMouseDevice::key_down(std::string combination) const {
         if (!proxy::inject_modifiers(state, depressed, 0, 0, 0)) return code(errc::input_injection_failed);
     }
 
-    const auto keysym = proxy::keysym_for_key(parsed.key);
-    if (!keysym) return code(errc::input_injection_failed);
-    const auto keycode = keymap.find_keysym(*keysym);
-    if (!keycode || !proxy::inject_key_raw(state, *keycode, true)) return code(errc::input_injection_failed);
+    // Press every non-modifier key in the combination, so `w+a` holds both.
+    for (const auto &name : parsed.keys) {
+        const auto keysym = proxy::keysym_for_key(name);
+        if (!keysym) return code(errc::input_injection_failed);
+        const auto keycode = keymap.find_keysym(*keysym);
+        if (!keycode || !proxy::inject_key_raw(state, *keycode, true)) return code(errc::input_injection_failed);
+        chord.keys.push_back(*keycode);
+    }
 
-    chord.key = *keycode;
     held_chords_.push_back(std::move(chord));
     return boost::outcome_v2::success();
 }
@@ -395,31 +407,55 @@ result<void> KeyboardMouseDevice::key_up(std::string combination) const {
     if (!state || !state->keyboard_obj) return code(errc::input_injection_failed);
 
     const auto parsed = proxy::parse_key_combination(combination);
-    if (parsed.key.empty()) return code(errc::input_injection_failed);
+    if (parsed.keys.empty()) return code(errc::input_injection_failed);
     const auto keymap_text = proxy::read_keymap_text(*state);
     if (!keymap_text) return code(errc::input_injection_failed);
     const auto keymap = proxy::Keymap::parse(*keymap_text);
     if (!keymap.valid()) return code(errc::input_injection_failed);
 
-    const auto keysym = proxy::keysym_for_key(parsed.key);
-    if (!keysym) return code(errc::input_injection_failed);
-    const auto keycode = keymap.find_keysym(*keysym);
-    if (!keycode || !proxy::inject_key_raw(state, *keycode, false)) return code(errc::input_injection_failed);
-
-    // Release the chord that owns this key, not every modifier currently held:
-    // MAA can have several independent KeyDown actions in flight.
-    const auto chord = std::find_if(
-        held_chords_.rbegin(), held_chords_.rend(), [&](const HeldChord &held) { return held.key == *keycode; });
-    uint32_t depressed = 0;
-    if (chord != held_chords_.rend()) {
-        for (auto it = chord->modifiers.rbegin(); it != chord->modifiers.rend(); ++it) {
-            if (!proxy::inject_key_raw(state, *it, false)) return code(errc::input_injection_failed);
-        }
-        held_chords_.erase(std::next(chord).base());
+    std::vector<uint32_t> released;
+    for (const auto &name : parsed.keys) {
+        const auto keysym = proxy::keysym_for_key(name);
+        if (!keysym) return code(errc::input_injection_failed);
+        const auto keycode = keymap.find_keysym(*keysym);
+        if (!keycode) return code(errc::input_injection_failed);
+        released.push_back(*keycode);
     }
+
+    bool ok = true;
+    for (const auto keycode : released) {
+        if (!proxy::inject_key_raw(state, keycode, false)) ok = false;
+    }
+
+    // Release the chord that owns these keys, not every modifier currently
+    // held: MAA can have several independent KeyDown actions in flight. A chord
+    // keeps its modifiers while any of its keys are still held.
+    const auto is_released = [&released](uint32_t keycode) {
+        return std::find(released.begin(), released.end(), keycode) != released.end();
+    };
+    for (auto it = held_chords_.begin(); it != held_chords_.end();) {
+        const bool owns = std::any_of(
+            it->keys.begin(), it->keys.end(), [&is_released](uint32_t keycode) { return is_released(keycode); });
+        if (!owns) {
+            ++it;
+            continue;
+        }
+        it->keys.erase(std::remove_if(it->keys.begin(), it->keys.end(), is_released), it->keys.end());
+        if (it->keys.empty()) {
+            for (auto modifier = it->modifiers.rbegin(); modifier != it->modifiers.rend(); ++modifier) {
+                if (!proxy::inject_key_raw(state, *modifier, false)) ok = false;
+            }
+            it = held_chords_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    uint32_t depressed = 0;
     for (const auto &held : held_chords_)
         depressed |= held.mask;
-    if (!proxy::inject_modifiers(state, depressed, 0, 0, 0)) return code(errc::input_injection_failed);
+    if (!proxy::inject_modifiers(state, depressed, 0, 0, 0)) ok = false;
+    if (!ok) return code(errc::input_injection_failed);
     return boost::outcome_v2::success();
 }
 
@@ -450,9 +486,29 @@ result<void> KeyboardMouseDevice::drag(cv::Point2d from, cv::Point2d to, std::ch
     if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     if (!proxy::inject_pointer_button(state, 0x110, true)) return code(errc::input_injection_failed);
     if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
-    if (hold.count() > 0) std::this_thread::sleep_for(hold);
-    if (!proxy::inject_pointer_motion(state, to_lx, to_ly)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+
+    // Restore the original slide-across-hold behaviour: the button stays down
+    // while the pointer moves in small steps, so clients see a drag instead of
+    // a click followed by a separate pointer move (regression from the
+    // interface refactor, which held still first and jumped once at the end).
+    // Pointer-locked clients (3D cameras) ignore absolute motion, so each step
+    // also carries the matching relative delta.
+    const double delta_lx = to_lx - from_lx;
+    const double delta_ly = to_ly - from_ly;
+    const auto total = hold.count();
+    const auto steps = total > 0 ? std::max<long long>(1, total / 50) : 1;
+    const auto step_delay = std::chrono::milliseconds(total > 0 ? total / steps : 0);
+    for (long long step = 1; step <= steps; ++step) {
+        const double ratio = static_cast<double>(step) / static_cast<double>(steps);
+        if (delta_lx != 0.0 || delta_ly != 0.0) {
+            if (!proxy::inject_pointer_motion(state, from_lx + delta_lx * ratio, from_ly + delta_ly * ratio))
+                return code(errc::input_injection_failed);
+            if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+            (void)proxy::inject_relative_motion(state, delta_lx / steps, delta_ly / steps);
+        }
+        if (step_delay.count() > 0) std::this_thread::sleep_for(step_delay);
+    }
+
     if (!proxy::inject_pointer_button(state, 0x110, false)) return code(errc::input_injection_failed);
     if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     last_position_ = to;

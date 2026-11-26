@@ -51,7 +51,7 @@ private:
 
     SessionContext *state_ = nullptr;
     struct HeldChord {
-        uint32_t key = 0;
+        std::vector<uint32_t> keys;
         std::vector<uint32_t> modifiers;
     };
 

@@ -498,6 +498,17 @@ int main() {
     assert(combo.key == "p");
     assert(combo.modifiers.size() == 2);
     assert(combo.modifiers[0] == "ctrl" && combo.modifiers[1] == "shift");
+    assert(combo.keys.size() == 1 && combo.keys[0] == "p");
+    // Two non-modifier keys are both treated as keys (diagonal movement).
+    const auto movement = skl::wcas::proxy::parse_key_combination("w+a");
+    assert(movement.modifiers.empty());
+    assert(movement.keys.size() == 2);
+    assert(movement.keys[0] == "w" && movement.keys[1] == "a");
+    assert(movement.key == "a");
+    // Modifiers can still be combined with several regular keys.
+    const auto chord = skl::wcas::proxy::parse_key_combination("ctrl+w+a");
+    assert(chord.modifiers.size() == 1 && chord.modifiers[0] == "ctrl");
+    assert(chord.keys.size() == 2 && chord.keys[0] == "w" && chord.keys[1] == "a");
     assert(skl::wcas::proxy::xkb_modifier_name("ctrl").has_value());
     assert(!skl::wcas::proxy::xkb_modifier_name("hyper").has_value());
 

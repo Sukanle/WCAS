@@ -85,9 +85,15 @@ bool inject_modifiers(
 /// resolves each character through the app's own xkb keymap.
 bool inject_text(const std::shared_ptr<ConnState> &state, const std::string &text);
 
-/// Parser for key combinations such as `ctrl+shift+p`.
+/// Parser for key combinations such as `ctrl+shift+p` or `w+a`.
+///
+/// Recognised modifier names (`shift`, `ctrl`, `alt`, `super`, ...) go to
+/// `modifiers`; every other token is a regular key kept in `keys`. Two (or
+/// more) non-modifier keys can be pressed together, e.g. `w+a` for diagonal
+/// movement. `key` is the last regular key, kept for older callers.
 struct KeyCombination {
     std::string key;
+    std::vector<std::string> keys;
     std::vector<std::string> modifiers;
 };
 KeyCombination parse_key_combination(const std::string &combination);

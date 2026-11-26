@@ -300,11 +300,27 @@ result<void> X11InputDevice::press_drag(cv::Point2d from, cv::Point2d to, std::c
     auto *display = static_cast<DisplayHandle *>(display_);
     XTestFakeButtonEvent(display, 1, True, CurrentTime);
     XFlush(display);
-    if (hold.count() > 0) std::this_thread::sleep_for(hold);
-    auto target = move(to);
+
+    // Slide across the hold with the button still pressed; a single jump after
+    // a stationary hold is seen as a click followed by a pointer move.
+    const auto total = hold.count();
+    const auto steps = total > 0 ? std::max<long long>(1, total / 50) : 1;
+    const auto step_delay = std::chrono::milliseconds(total > 0 ? total / steps : 0);
+    for (long long step = 1; step <= steps; ++step) {
+        const double ratio = static_cast<double>(step) / static_cast<double>(steps);
+        const cv::Point2d point{from.x + (to.x - from.x) * ratio, from.y + (to.y - from.y) * ratio};
+        auto target = move(point);
+        if (!target) {
+            XTestFakeButtonEvent(display, 1, False, CurrentTime);
+            XFlush(display);
+            return target;
+        }
+        if (step_delay.count() > 0) std::this_thread::sleep_for(step_delay);
+    }
+
     XTestFakeButtonEvent(display, 1, False, CurrentTime);
     XFlush(display);
-    return target;
+    return boost::outcome_v2::success();
 #else
     (void)from;
     (void)to;
@@ -346,26 +362,32 @@ result<void> X11InputDevice::key(std::string combination, std::chrono::milliseco
     if (!ensure_display()) return code(errc::input_injection_failed);
     auto *display = static_cast<DisplayHandle *>(display_);
     const auto parsed = proxy::parse_key_combination(combination);
-    if (parsed.key.empty()) return code(errc::input_injection_failed);
+    if (parsed.keys.empty()) return code(errc::input_injection_failed);
 
-    std::vector<KeyCode> held;
+    std::vector<KeyCode> held_modifiers;
     for (const auto &modifier : parsed.modifiers) {
         const auto keysym = proxy::keysym_for_key(modifier);
         if (!keysym) return code(errc::input_injection_failed);
         const auto keycode = XKeysymToKeycode(display, *keysym);
         if (keycode == 0) return code(errc::input_injection_failed);
         if (!send_key(keycode, true)) return code(errc::input_injection_failed);
-        held.push_back(keycode);
+        held_modifiers.push_back(keycode);
     }
 
-    const auto keysym = proxy::keysym_for_key(parsed.key);
-    if (!keysym) return code(errc::input_injection_failed);
-    const auto keycode = XKeysymToKeycode(display, *keysym);
-    if (keycode == 0) return code(errc::input_injection_failed);
-    if (!send_key(keycode, true)) return code(errc::input_injection_failed);
+    std::vector<KeyCode> keys;
+    for (const auto &name : parsed.keys) {
+        const auto keysym = proxy::keysym_for_key(name);
+        if (!keysym) return code(errc::input_injection_failed);
+        const auto keycode = XKeysymToKeycode(display, *keysym);
+        if (keycode == 0) return code(errc::input_injection_failed);
+        if (!send_key(keycode, true)) return code(errc::input_injection_failed);
+        keys.push_back(keycode);
+    }
     if (hold.count() > 0) std::this_thread::sleep_for(hold);
-    if (!send_key(keycode, false)) return code(errc::input_injection_failed);
-    for (auto it = held.rbegin(); it != held.rend(); ++it) {
+    for (auto it = keys.rbegin(); it != keys.rend(); ++it) {
+        if (!send_key(*it, false)) return code(errc::input_injection_failed);
+    }
+    for (auto it = held_modifiers.rbegin(); it != held_modifiers.rend(); ++it) {
         if (!send_key(*it, false)) return code(errc::input_injection_failed);
     }
     return boost::outcome_v2::success();
@@ -381,7 +403,7 @@ result<void> X11InputDevice::key_down(std::string combination) const {
     if (!ensure_display()) return code(errc::input_injection_failed);
     auto *display = static_cast<DisplayHandle *>(display_);
     const auto parsed = proxy::parse_key_combination(combination);
-    if (parsed.key.empty()) return code(errc::input_injection_failed);
+    if (parsed.keys.empty()) return code(errc::input_injection_failed);
 
     HeldChord chord;
     for (const auto &modifier : parsed.modifiers) {
@@ -392,12 +414,14 @@ result<void> X11InputDevice::key_down(std::string combination) const {
         chord.modifiers.push_back(keycode);
     }
 
-    const auto keysym = proxy::keysym_for_key(parsed.key);
-    if (!keysym) return code(errc::input_injection_failed);
-    const auto keycode = static_cast<uint32_t>(XKeysymToKeycode(display, *keysym));
-    if (keycode == 0 || !send_key(keycode, true)) return code(errc::input_injection_failed);
+    for (const auto &name : parsed.keys) {
+        const auto keysym = proxy::keysym_for_key(name);
+        if (!keysym) return code(errc::input_injection_failed);
+        const auto keycode = static_cast<uint32_t>(XKeysymToKeycode(display, *keysym));
+        if (keycode == 0 || !send_key(keycode, true)) return code(errc::input_injection_failed);
+        chord.keys.push_back(keycode);
+    }
 
-    chord.key = keycode;
     held_chords_.push_back(std::move(chord));
     return boost::outcome_v2::success();
 #else
@@ -411,20 +435,36 @@ result<void> X11InputDevice::key_up(std::string combination) const {
     if (!ensure_display()) return code(errc::input_injection_failed);
     auto *display = static_cast<DisplayHandle *>(display_);
     const auto parsed = proxy::parse_key_combination(combination);
-    if (parsed.key.empty()) return code(errc::input_injection_failed);
+    if (parsed.keys.empty()) return code(errc::input_injection_failed);
 
-    const auto keysym = proxy::keysym_for_key(parsed.key);
-    if (!keysym) return code(errc::input_injection_failed);
-    const auto keycode = static_cast<uint32_t>(XKeysymToKeycode(display, *keysym));
-    if (keycode == 0 || !send_key(keycode, false)) return code(errc::input_injection_failed);
+    std::vector<uint32_t> released;
+    for (const auto &name : parsed.keys) {
+        const auto keysym = proxy::keysym_for_key(name);
+        if (!keysym) return code(errc::input_injection_failed);
+        const auto keycode = static_cast<uint32_t>(XKeysymToKeycode(display, *keysym));
+        if (keycode == 0 || !send_key(keycode, false)) return code(errc::input_injection_failed);
+        released.push_back(keycode);
+    }
 
-    const auto chord = std::find_if(
-        held_chords_.rbegin(), held_chords_.rend(), [&](const HeldChord &held) { return held.key == keycode; });
-    if (chord != held_chords_.rend()) {
-        for (auto it = chord->modifiers.rbegin(); it != chord->modifiers.rend(); ++it) {
-            if (!send_key(*it, false)) return code(errc::input_injection_failed);
+    const auto is_released = [&released](uint32_t keycode) {
+        return std::find(released.begin(), released.end(), keycode) != released.end();
+    };
+    for (auto it = held_chords_.begin(); it != held_chords_.end();) {
+        const bool owns = std::any_of(
+            it->keys.begin(), it->keys.end(), [&is_released](uint32_t keycode) { return is_released(keycode); });
+        if (!owns) {
+            ++it;
+            continue;
         }
-        held_chords_.erase(std::next(chord).base());
+        it->keys.erase(std::remove_if(it->keys.begin(), it->keys.end(), is_released), it->keys.end());
+        if (it->keys.empty()) {
+            for (auto modifier = it->modifiers.rbegin(); modifier != it->modifiers.rend(); ++modifier) {
+                if (!send_key(*modifier, false)) return code(errc::input_injection_failed);
+            }
+            it = held_chords_.erase(it);
+        } else {
+            ++it;
+        }
     }
     return boost::outcome_v2::success();
 #else
