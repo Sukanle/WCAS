@@ -37,7 +37,7 @@ d3d11/dxgi=n entries: without them Wine's default system-DLL order would pick
 builtin WineD3D for the game too.
 
 Defaults:
-  d3d9 d3d10 d3d10core d3d11 dxgi
+  d3d9 d3d10 d3d10core d3d11 d3d12 d3d12core dxgi
 EOF
 }
 
@@ -83,7 +83,7 @@ case "${mode}" in
         value="native"
         ;;
 esac
-dlls=(d3d9 d3d10 d3d10core d3d11 dxgi)
+dlls=(d3d9 d3d10 d3d10core d3d11 d3d12 d3d12core dxgi)
 
 export WINEPREFIX="${prefix}"
 export WINEDLLPATH="${proton}/files/lib/wine"

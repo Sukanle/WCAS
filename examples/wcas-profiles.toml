@@ -16,11 +16,10 @@ PROTONPATH = '~/.local/share/Steam/compatibilitytools.d/DW-Proton Latest'
 id = "hypergryph-launcher"
 target = "Hypergryph Launcher"
 type = "launcher"
-mode = "umu"                 # umu-run + Proton
-transport = "wayland"        # native Wayland works with WineD3D; use "xwayland" only if OpenGL fails
-# graphics = "opengl"       # launcher WineD3D; native-Vulkan games stay on Vulkan
+mode = "umu"                   # umu-run + Proton
+transport = "wayland"          # native Wayland works with WineD3D; use "xwayland" only if OpenGL fails
+graphics = "opengl"            # launcher WineD3D; native-Vulkan games stay on Vulkan
 # Advanced per-exe / custom Proton wrapper setup: see docs/ADVANCED.md.
-graphics = "opengl"
 command = '~/Games/hypergryph/drive_c/Program Files/Hypergryph Launcher/Launcher.exe'
 
 [[profiles]]
@@ -37,3 +36,16 @@ match = 'Arknights.exe|PlatformProcess.exe'
 # dependency documents which installation supplies the game files.
 dependencies = ["hypergryph-launcher"]
 
+[[profiles]]
+id = "endfield"
+target = "Arknights: Endfield"
+type = "game"
+mode = "umu"
+transport = "wayland"
+# native Vulkan; disable "强制 DX11" if the launcher auto-starts the game
+graphics = "vulkan"
+command = '~/Games/hypergryph/drive_c/Program Files/Hypergryph Launcher/games/Arknights Endfield/Endfield.exe'
+match = 'Endfield.exe|PlatformProcess.exe'
+# Endfield checks that its direct parent is Games.exe
+launch = "parent-spoof"
+dependencies = ["hypergryph-launcher"]
