@@ -120,9 +120,23 @@ ctest --test-dir build/Debug --output-on-failure
 # 直接启动游戏（DXVK / Vulkan 转译）
 ./proton-inject.sh /path/to/game.exe --graphics-api dxvk --cli
 
+# 使用 TOML profile 直接启动 Endfield（原生 Vulkan）
+./proton-inject.sh --config examples/wcas-profiles.toml --profile endfield --serve
+
 # QtWebEngine 启动器：启动器用 native Wayland + WineD3D
 ./proton-inject.sh /path/to/Launcher.exe --transport wayland --graphics-api opengl
 ```
+
+启动器只负责登录/更新时，建议退出启动器后再让 WCAS 按游戏 profile 启动，这样图形后端完全由游戏 profile 控制。Endfield profile 默认使用原生 Vulkan：
+
+```toml
+[[profiles]]
+id = "endfield"
+transport = "wayland"
+graphics = "vulkan"   # 原生 Vulkan；不要带 -force-d3d11
+```
+
+通过官方启动器进入游戏（`--profile hypergryph-launcher`）不需要额外组件；`--profile endfield` 用于让 WCAS 直接启动游戏。
 
 如果希望让启动器自动拉起游戏，需要在启动器设置中关闭“强制 DX11”；否则启动器会给游戏附加 `-force-d3d11`，游戏只会走 D3D11，而不是原生 Vulkan。
 
@@ -236,6 +250,8 @@ flowchart LR
 | 文档                                        | 内容                                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | [ADVANCED.md](docs/ADVANCED.md)             | 高级启动：图形后端、原生 Vulkan/DXVK/WineD3D、per-exe override、TOML profiles、CLI、DMA-BUF、IPC |
+| [CLI.md](docs/CLI.md)                       | 交互式 CLI 命令、输入语义与 `wcasctl` 用法                                                       |
+| [IPC.md](docs/IPC.md)                       | 本地 IPC 协议：socket、消息 framing、方法表、错误码与客户端示例                                  |
 | [INTERFACE.md](docs/INTERFACE.md)           | Interface 架构、契约地图、能力边界与 provider 接入规则                                           |
 | [STATUS.md](docs/STATUS.md)                 | 阶段状态、测试矩阵与关键修复记录                                                                 |
 | [REFERENCE.md](docs/REFERENCE.md)           | Rust 参考实现的决策对照                                                                          |

@@ -8,13 +8,53 @@
 
 `graphics`（`--graphics-api`）只控制 Proton 为这条进程树准备的 D3D 转译层，**不影响游戏自己的 Vulkan**：
 
-| 值       | 含义                                             | 典型用途                              |
-| -------- | ------------------------------------------------ | ------------------------------------- |
-| `dxvk`   | D3D9/10/11 → DXVK → Vulkan                       | 只支持 D3D11 的游戏，或规避启动器白屏 |
-| `vulkan` | 不启用 DXVK，游戏原生 Vulkan 直接走 `winevulkan` | 支持 Vulkan 的游戏（Endfield）        |
-| `opengl` | WineD3D / OpenGL                                 | QtWebEngine 启动器、老游戏            |
+| 值       | 含义                                             | 典型用途                                    |
+| -------- | ------------------------------------------------ | ------------------------------------------- |
+| `dxvk`   | D3D9/10/11 → DXVK，D3D12 → VKD3D-Proton          | 只支持 D3D11/D3D12 的游戏，或规避启动器白屏 |
+| `vulkan` | 不启用 DXVK，游戏原生 Vulkan 直接走 `winevulkan` | 支持 Vulkan 的游戏（Endfield）              |
+| `opengl` | WineD3D / OpenGL                                 | QtWebEngine 启动器、老游戏                  |
 
 因为原生 Vulkan 不经过 D3D，启动器可以使用 `opengl`/WineD3D，而它拉起的游戏仍走原生 Vulkan；前提是游戏命令行**不带** `-force-d3d11`。
+
+### DXVK / VKD3D（DX11 / DX12）
+
+`graphics = "dxvk"`（`--graphics-api dxvk`，默认）让 Proton 为整条进程树启用 D3D 转译：
+
+| D3D 版本       | 转译层       | 说明                        |
+| -------------- | ------------ | --------------------------- |
+| D3D9 / 10 / 11 | DXVK         | 由 Proton 注入，输出 Vulkan |
+| D3D12          | VKD3D-Proton | 由 Proton 提供，输出 Vulkan |
+
+命令行：
+
+```sh
+./proton-inject.sh /path/to/game.exe --graphics-api dxvk --cli
+```
+
+TOML profile：
+
+```toml
+graphics = "dxvk"
+```
+
+需要“启动器走 WineD3D、游戏走 DXVK/VKD3D”时，使用下一节的 per-exe 方案：启动器相关 exe 设为 builtin，游戏 exe 设为 native。
+
+DX12 补充：
+
+- VKD3D-Proton 通过 prefix 的 `d3d12.dll` / `d3d12core.dll` 工作；per-exe 场景下这两个 DLL 也要设为 native。
+- `scripts/wcas-launcher-dll-overrides.sh` 的 DLL 列表包含 `d3d9 d3d10 d3d10core d3d11 d3d12 d3d12core dxgi`，`apply-native <游戏 exe>` 会一并处理 DX12。
+- `graphics = "opengl"` 会设置 `PROTON_USE_WINED3D=1`，此时 DXVK/VKD3D 都不会启用，只适合 WineD3D 能处理的 D3D9/10/11 游戏。
+
+验证当前进程实际加载的转译层：
+
+```sh
+pid=$(pgrep -f '/path/to/game.exe' | head -1)
+grep -aiE 'd3d11|dxgi|d3d12|vkd3d|vulkan|wined3d' /proc/$pid/maps
+```
+
+- DX11 + DXVK：应看到 prefix 的 `d3d11.dll`、`dxgi.dll`，以及 `vulkan-1.dll`/宿主 `libvulkan.so`
+- DX12 + VKD3D：应看到 prefix 的 `d3d12.dll`、`d3d12core.dll`，以及 `vulkan-1.dll`/宿主 `libvulkan.so`
+- 出现 `wined3d.dll` 说明当前进程走了 WineD3D，检查是否误用了 `graphics = "opengl"` 或残留了 per-exe 覆盖。
 
 ### 通过 Proton 包装脚本（推荐）
 
@@ -26,7 +66,64 @@
 ./proton-inject.sh /<Proton游戏容器根路径>/drive_c/Program\ Files/Hypergryph\ Launcher/games/Arknights/Arknights.exe --graphics-api opengl --cli
 ```
 
+明日方舟：终末地（原生 PC 端，原生 Vulkan；推荐用 profile 直接启动）：
+
+```sh
+./proton-inject.sh --config examples/wcas-profiles.toml --profile endfield --serve
+```
+
 Lutris 用 `proton-inject-lutris.sh`。
+
+### 原生 Vulkan（Endfield）
+
+Endfield profile 默认使用原生 Vulkan，并通过 `dependencies` 依赖官方启动器 profile 提供的 `Games.exe` 作为父进程链；这是 WCAS 直接启动游戏，需要 helper。
+
+如果只是通过官方启动器进入游戏（Launcher → Games.exe → Endfield.exe），使用 `--profile hypergryph-launcher` 即可，不需要 helper；只有让 WCAS 直接拉起 `Endfield.exe`（`--profile endfield`）时才需要 helper。
+
+```toml
+[[profiles]]
+id = "endfield"
+transport = "wayland"
+graphics = "vulkan"
+command = '~/Games/hypergryph/drive_c/Program Files/Hypergryph Launcher/games/Arknights Endfield/Endfield.exe'
+launch = "parent-spoof"
+dependencies = ["hypergryph-launcher"]
+```
+
+启动：
+
+```sh
+./proton-inject.sh --config examples/wcas-profiles.toml --profile endfield --serve
+```
+
+如果由官方启动器自动拉起游戏，必须在启动器设置中关闭“强制 DX11”。启动器开启该选项时会给游戏附加：
+
+```text
+-force-d3d11
+```
+
+此时游戏只会走 D3D11（WineD3D 或 DXVK），不会走原生 Vulkan。
+
+验证游戏确实在走 Vulkan：
+
+```sh
+pid=$(pgrep -f 'Arknights Endfield/Endfield.exe' | head -1)
+grep -aiE 'vulkan|winevulkan|wined3d' /proc/$pid/maps
+```
+
+应看到 `winevulkan.dll`、`vulkan-1.dll` 和宿主 `libvulkan.so`，而不是 `wined3d.dll`。`Player.log` 中应满足：
+
+- **没有** `Forcing GfxDevice: Direct3D 11`
+- 有 `GfxDevice: creating device client`
+- `HGCreateSwapchain` 的 `surface min=2 max=8`（Vulkan swapchain）
+
+日志里仍可能出现：
+
+```text
+[Error] Could not load symbol HGSetupCustomVulkan
+```
+
+这是游戏 Streamline/DLSS 初始化的一部分，实测不影响原生 Vulkan 启动，可以忽略。
 
 ### QtWebEngine 启动器（例如鹰角启动器）
 
@@ -84,10 +181,10 @@ WINEPREFIX="$HOME/Games/hypergryph" \
 
 ```text
 Launcher.exe / QtWebEngineProcess.exe / Games.exe
-  → d3d9/d3d10/d3d10core/d3d11/dxgi = builtin（WineD3D，启动器正常）
+  → d3d9/d3d10/d3d10core/d3d11/d3d12/d3d12core/dxgi = builtin（WineD3D，启动器正常）
 
 Endfield.exe
-  → 这些 DLL = native（前缀里的 DXVK）
+  → 这些 DLL = native（前缀里的 DXVK / VKD3D）
 ```
 
 `apply-native` 是必要的：wrapper 去掉全局 `d3d11=n` 后，Wine 对 system32 DLL 的默认加载顺序可能回退到 builtin，导致游戏也走 WineD3D。游戏 exe 需要显式 native。
@@ -116,23 +213,27 @@ $WINEPREFIX/drive_c/windows/system32/d3d11.dll
 $WINEPREFIX/drive_c/windows/system32/dxgi.dll
 ```
 
+DX12 游戏还应加载 `d3d12.dll` / `d3d12core.dll`（VKD3D-Proton）。
+
 注意：如果游戏命令行带有 `-force-d3d11`，游戏会走 **D3D11 → DXVK**，而不是游戏原生 Vulkan。per-exe override 只能决定 D3D11 走 WineD3D 还是 DXVK，不能把 `-force-d3d11` 变成原生 Vulkan；要原生 Vulkan，先按上一节关闭“强制 DX11”。
 
-如果希望游戏本体走 native Wayland，不要依赖启动器拉起的子进程（它会继承启动器的环境），而是让 WCAS 直接启动游戏：Arknights 可用 `--profile arknights` 直启。启动器只负责登录/更新。
+如果希望游戏本体走 native Wayland，不要依赖启动器拉起的子进程（它会继承启动器的环境），而是让 WCAS 直接启动游戏：Arknights 可用 `--profile arknights`，Endfield 可用 `--profile endfield` 直启。启动器只负责登录/更新。
 
 ### TOML launch profiles
 
-`examples/wcas-profiles.toml` 定义了启动器与 Arknights 的 profile。示例：
+`examples/wcas-profiles.toml` 定义了启动器、Arknights、Endfield 的 profile。示例：
 
 ```sh
 ./proton-inject.sh \
   --config examples/wcas-profiles.toml \
-  --profile arknights --serve
+  --profile endfield --serve
 ```
 
-`dependencies` 指向需要的启动器 profile。
+`dependencies` 指向需要的启动器 profile；Endfield 的 `launch = "parent-spoof"` 通过该依赖 profile 解析官方 `Games.exe`，按官方启动器链路启动游戏。该 profile 用于直接启动，需要 helper；通过启动器自动拉起游戏时不需要 helper。
 
 ### 直接用 CLI
+
+完整的交互式命令、输入语义与 `wcasctl` 用法见 [CLI.md](CLI.md)，IPC 协议见 [IPC.md](IPC.md)。
 
 ```sh
 build/Release/proton-inject \
@@ -228,7 +329,7 @@ key Alt-C            # 发送 Alt+C
 
 ### IPC 会话（MAA 接管）
 
-`proton-inject.sh` 默认以 `--serve` 启动一个常驻会话，并通过 Unix domain socket 暴露控制接口；这样用户从快捷方式启动游戏后，MAA 等外部程序可以 attach，而不需要自己重新启动游戏。
+`proton-inject.sh` 默认以 `--serve` 启动一个常驻会话，并通过 Unix domain socket 暴露控制接口；这样用户从快捷方式启动游戏后，MAA 等外部程序可以 attach，而不需要自己重新启动游戏。完整命令与 `wcasctl` 用法见 [CLI.md](CLI.md)，消息格式与方法表见 [IPC.md](IPC.md)。
 
 ```sh
 # 默认：serve 模式（不读 stdin，适合快捷方式）
@@ -314,6 +415,44 @@ windowrulev2 = center, class:^(wcas-launcher)$
 - `activation on` + 点击窗口后再按键。
 
 后续可能的方向：改走 X11/XWayland 注入（Wine 对 X11 输入处理更成熟），或在合成器层真正激活窗口后再注入。
+
+### 启动器拉起的游戏报 UnityPlayer.dll 缺失/损坏（126）
+
+现象：`hypergryph-launcher` profile 使用 `graphics = "opengl"` 启动官方启动器，启动器拉起游戏后报 `[126] UnityPlayer.dll 缺失或损坏`，游戏在 Unity 初始化前退出。
+
+原因：
+
+- prefix 中残留了 per-exe 覆盖 `HKCU\Software\Wine\AppDefaults\Endfield.exe\DllOverrides`，把 `d3d11`、`dxgi` 等强制为 `native`；
+- `graphics = "opengl"` 会设置 `PROTON_USE_WINED3D=1`，Proton 启动时会把 prefix 的 `system32/d3d11.dll`、`dxgi.dll` 替换为 WineD3D builtin；
+- `UnityPlayer.dll` 静态导入 `dxgi.dll`，`native` 覆盖会尝试从 prefix 加载这个 builtin PE，加载失败导致 `LoadLibrary(UnityPlayer.dll)` 返回错误 126。
+
+仅使用“启动器 + 游戏原生 Vulkan”时，移除 per-exe 覆盖即可：
+
+```sh
+WINEPREFIX=~/Games/hypergryph ./scripts/wcas-launcher-dll-overrides.sh remove-native Endfield.exe
+```
+
+确实需要“启动器 WineD3D + 游戏 DXVK”时，必须使用 per-exe wrapper，并让 launcher profile 使用 `graphics = "dxvk"`：
+
+```toml
+transport = "wayland"
+graphics = "dxvk"
+env = { PROTONPATH = '~/.cache/wcas/proton-per-exe', WCAS_PROTON_PER_EXE = '1' }
+```
+
+```sh
+./scripts/wcas-proton-per-exe-wrapper.sh
+WINEPREFIX=~/Games/hypergryph ./scripts/wcas-launcher-dll-overrides.sh apply
+WINEPREFIX=~/Games/hypergryph ./scripts/wcas-launcher-dll-overrides.sh apply-native Endfield.exe
+```
+
+两套配置不要混用：`PROTON_USE_WINED3D=1` 与 per-exe 的 `native` 覆盖同时存在时，`dxgi`/`d3d11` 会被解析到 WineD3D builtin，Unity 游戏就会在加载 `UnityPlayer.dll` 时失败。
+
+检查 prefix 中是否还有残留覆盖：
+
+```sh
+grep -A6 'AppDefaults\\\\Endfield.exe' ~/Games/hypergryph/user.reg
+```
 
 ### 终末地启动偶发退出（Exit 222）
 

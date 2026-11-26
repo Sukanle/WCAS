@@ -14,4 +14,6 @@
 | [MAA-COMPARISON.md](MAA-COMPARISON.md) | WCAS 与 MAA 现有 Linux 控制器（`MaaLinuxControllerCreate`）的差异、优势与局限                        |
 | [PROTON.md](PROTON.md)                 | Proton/Wine 游戏自动化集成指南                                                                       |
 | [ADVANCED.md](ADVANCED.md)             | 高级启动设置：图形后端、TOML profiles、CLI、DMA-BUF、IPC、已知问题与项目结构                         |
+| [CLI.md](CLI.md)                       | 交互式 CLI 命令、输入语义与 `wcasctl` 用法                                                           |
+| [IPC.md](IPC.md)                       | 本地 IPC 协议：socket、消息 framing、方法表、错误码与客户端示例                                      |
 | [SECURITY.md](SECURITY.md)             | 安全边界与报告方式                                                                                   |
