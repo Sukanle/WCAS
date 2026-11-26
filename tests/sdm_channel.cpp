@@ -81,6 +81,51 @@ void test_single_process() {
 }
 
 #ifndef _WIN32
+void test_cleanup_stale() {
+    const std::string prefix = "wcas-sdm-cleanup-" + std::to_string(::getpid());
+    std::string error;
+    sdm::Config config;
+    config.slot_count = 2;
+    config.slot_bytes = static_cast<std::uint32_t>(kBytes);
+
+    int ready[2] = {-1, -1};
+    assert(::pipe(ready) == 0);
+    const pid_t child = ::fork();
+    assert(child >= 0);
+
+    if (child == 0) {
+        ::close(ready[0]);
+        auto channel = sdm::Channel::create(sdm::Channel::unique_name(prefix), config, error);
+        if (!channel) _exit(2);
+        const char byte = '1';
+        (void)::write(ready[1], &byte, 1);
+        ::close(ready[1]);
+        // Simulate SIGKILL: skip the Channel destructor and its shm_unlink.
+        _exit(0);
+    }
+
+    ::close(ready[1]);
+    char byte = 0;
+    assert(::read(ready[0], &byte, 1) == 1);
+    ::close(ready[0]);
+
+    int status = 0;
+    assert(::waitpid(child, &status, 0) == child);
+    assert(WIFEXITED(status));
+    assert(WEXITSTATUS(status) == 0);
+
+    assert(sdm::Channel::cleanup_stale(prefix) >= 1);
+    assert(sdm::Channel::cleanup_stale(prefix) == 0);
+
+    auto live = sdm::Channel::create(sdm::Channel::unique_name(prefix), config, error);
+    assert(live);
+    assert(sdm::Channel::cleanup_stale(prefix) == 0);
+    auto reader = sdm::Channel::open(live->name(), error);
+    assert(reader);
+    live.reset();
+    assert(sdm::Channel::cleanup_stale(prefix) == 0);
+}
+
 void test_cross_process() {
     const std::string name = sdm::Channel::unique_name("wcas-sdm-fork");
     std::string error;
@@ -134,6 +179,7 @@ void test_cross_process() {
 int main() {
     test_single_process();
 #ifndef _WIN32
+    test_cleanup_stale();
     test_cross_process();
 #endif
     std::cout << "sdm channel: ok\n";

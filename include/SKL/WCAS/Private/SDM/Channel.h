@@ -60,6 +60,11 @@ public:
     /// Removes a named segment. Safe to call when it does not exist.
     static bool remove(std::string_view name);
 
+    /// Removes segments created with `unique_name(prefix)` whose creator PID is
+    /// no longer alive. Only segments owned by the current user are touched.
+    /// Returns the number of removed segments.
+    static std::size_t cleanup_stale(std::string_view prefix = "wcas-sdm");
+
     /// Returns a process-unique name suitable for `create`.
     static std::string unique_name(std::string_view prefix = "wcas-sdm");
 

@@ -1917,6 +1917,11 @@ int main(int argc, char **argv) {
         return 2;
     }
 
+    const auto stale_sdm = sdm::Channel::cleanup_stale();
+    if (stale_sdm > 0) {
+        fmt::println("cleaned {} stale SDM segment(s)", stale_sdm);
+    }
+
     if (options.detach && ::setsid() < 0) {
         fmt::println(stderr, "warning: setsid failed: {}", std::strerror(errno));
     }

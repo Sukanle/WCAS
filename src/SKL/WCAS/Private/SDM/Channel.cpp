@@ -6,16 +6,23 @@
 #include <boost/interprocess/shared_memory_object.hpp>
 
 #include <algorithm>
+#include <cerrno>
+#include <charconv>
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <new>
+#include <string_view>
+#include <system_error>
 #include <thread>
 #include <type_traits>
 
 #ifdef _WIN32
 #  include <process.h>
 #else
+#  include <signal.h>
+#  include <sys/stat.h>
 #  include <unistd.h>
 #endif
 
@@ -109,6 +116,46 @@ bool Channel::remove(std::string_view name) {
     } catch (...) {
         return false;
     }
+}
+
+std::size_t Channel::cleanup_stale(std::string_view prefix) {
+#ifndef _WIN32
+    if (prefix.empty()) return 0;
+
+    const std::string prefix_with_dash = std::string(prefix) + "-";
+    std::error_code ec;
+    std::filesystem::directory_iterator iterator("/dev/shm", ec);
+    if (ec) return 0;
+
+    std::size_t removed = 0;
+    for (const auto &entry : iterator) {
+        const std::string name = entry.path().filename().string();
+        if (!name.starts_with(prefix_with_dash)) continue;
+
+        const std::string_view rest(name.data() + prefix_with_dash.size(), name.size() - prefix_with_dash.size());
+        const auto dash = rest.find('-');
+        if (dash == std::string_view::npos || dash == 0 || dash + 1 >= rest.size()) continue;
+
+        const auto pid_text = rest.substr(0, dash);
+        int pid = 0;
+        const auto [parsed_to, parse_error] = std::from_chars(pid_text.data(), pid_text.data() + pid_text.size(), pid);
+        if (parse_error != std::errc{} || parsed_to != pid_text.data() + pid_text.size() || pid <= 0) continue;
+
+        struct stat status{};
+        if (::stat(entry.path().c_str(), &status) != 0 || status.st_uid != ::getuid()) continue;
+
+        // A live PID (or one we may not signal) owns the segment. Only remove
+        // segments whose creator is definitively gone.
+        if (::kill(static_cast<pid_t>(pid), 0) == 0 || errno == EPERM) continue;
+        if (errno != ESRCH) continue;
+
+        if (Channel::remove(name)) ++removed;
+    }
+    return removed;
+#else
+    (void)prefix;
+    return 0;
+#endif
 }
 
 std::unique_ptr<Channel> Channel::create(std::string name, const Config &config, std::string &error) {
