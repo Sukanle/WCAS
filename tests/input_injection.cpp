@@ -6,10 +6,10 @@
 // the proxy uses) and handed over as a real SCM_RIGHTS fd, so the keycode
 // assertions exercise the production resolution path rather than a fixture.
 
-#include "SKL/WCAS/Private/Proxy/Conn.h"
-#include "SKL/WCAS/Private/Proxy/Input.h"
-#include "SKL/WCAS/Private/Proxy/Keymap.h"
-#include "SKL/WCAS/Private/Proxy/Keysym.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Input.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Keymap.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Keysym.h"
 
 #ifdef _WIN32
 #else
@@ -34,11 +34,11 @@
 #include <thread>
 #include <vector>
 
-using namespace skl::wcas::impl::proxy;
+using namespace skl::wcas::impl::proxy::linux;
 
 namespace {
 
-using skl::wcas::impl::proxy::ConnState;
+using skl::wcas::impl::proxy::linux::ConnState;
 
 void put(std::vector<char> &message, uint32_t value) {
     const auto at = message.size();
@@ -229,7 +229,7 @@ struct Fake {
         assert(::socketpair(AF_UNIX, SOCK_STREAM, 0, app) == 0);
         assert(::socketpair(AF_UNIX, SOCK_STREAM, 0, compositor) == 0);
         proxy = std::thread([this] {
-            skl::wcas::impl::proxy::Connection bridge(app[0], compositor[0], state);
+            skl::wcas::impl::proxy::linux::Connection bridge(app[0], compositor[0], state);
             bridge.run();
         });
     }
@@ -335,16 +335,16 @@ int main() {
     // Input routing only requires a surface that has committed something.
     state->surfaces[surface_id].committed_buffer = 0xffff;
     state->surfaces[surface_id].commit_count = 1;
-    assert(skl::wcas::impl::proxy::target_surface(state) == surface_id);
+    assert(skl::wcas::impl::proxy::linux::target_surface(state) == surface_id);
 
     // --- keymap resolution against the app's own layout ---
-    const auto keymap = skl::wcas::impl::proxy::Keymap::parse(keymap_text);
+    const auto keymap = skl::wcas::impl::proxy::linux::Keymap::parse(keymap_text);
     assert(keymap.valid());
-    const auto return_keycode = keymap.find_keysym(*skl::wcas::impl::proxy::keysym_for_key("Enter"));
+    const auto return_keycode = keymap.find_keysym(*skl::wcas::impl::proxy::linux::keysym_for_key("Enter"));
     assert(return_keycode.has_value());
 
     // --- press_key("Enter") ---
-    assert(skl::wcas::impl::proxy::inject_key_raw(state, *return_keycode, true));
+    assert(skl::wcas::impl::proxy::linux::inject_key_raw(state, *return_keycode, true));
     auto key_event = receive(compositor_fd);
     // Injected events are app->upstream, so they carry the upstream object id.
     assert(get(key_event, 0) == upstream_keyboard);
@@ -352,12 +352,12 @@ int main() {
     assert(get(key_event, 16) == 28);             // xkb keycode 36 -> evdev 28 (Return)
     assert(get(key_event, 20) == 1);              // pressed
 
-    assert(skl::wcas::impl::proxy::inject_key_raw(state, *return_keycode, false));
+    assert(skl::wcas::impl::proxy::linux::inject_key_raw(state, *return_keycode, false));
     key_event = receive(compositor_fd);
     assert(get(key_event, 20) == 0);   // released
 
     // --- keyboard focus is established once, not per key ---
-    assert(skl::wcas::impl::proxy::ensure_keyboard_focus(state, surface_id));
+    assert(skl::wcas::impl::proxy::linux::ensure_keyboard_focus(state, surface_id));
     auto enter_event = receive(compositor_fd);
     assert(get(enter_event, 0) == upstream_keyboard);
     assert((get(enter_event, 4) & 0xffffu) == 1);   // wl_keyboard.enter
@@ -368,11 +368,11 @@ int main() {
     assert(get(modifiers_event, 0) == upstream_keyboard);
     assert((get(modifiers_event, 4) & 0xffffu) == 4);   // wl_keyboard.modifiers
     // Re-focusing the same surface emits nothing at all.
-    assert(skl::wcas::impl::proxy::ensure_keyboard_focus(state, surface_id));
+    assert(skl::wcas::impl::proxy::linux::ensure_keyboard_focus(state, surface_id));
     assert(state->keyboard_focus == surface_id);
 
     // --- pointer navigation ---
-    assert(skl::wcas::impl::proxy::ensure_pointer_focus(state, surface_id, 5.0, 6.0));
+    assert(skl::wcas::impl::proxy::linux::ensure_pointer_focus(state, surface_id, 5.0, 6.0));
     const auto pointer_enter = receive(compositor_fd);
     assert(get(pointer_enter, 0) == upstream_pointer);
     assert((get(pointer_enter, 4) & 0xffffu) == 0);   // wl_pointer.enter
@@ -384,7 +384,7 @@ int main() {
     assert((get(pointer_frame, 4) & 0xffffu) == 5);   // wl_pointer.frame
     assert(state->pointer_focus == surface_id);
 
-    assert(skl::wcas::impl::proxy::inject_pointer_motion(state, 7.0, 8.0));
+    assert(skl::wcas::impl::proxy::linux::inject_pointer_motion(state, 7.0, 8.0));
     const auto motion = receive(compositor_fd);
     assert((get(motion, 4) & 0xffffu) == 2);   // wl_pointer.motion
     assert(get(motion, 12) == 7 * 256);
@@ -405,19 +405,19 @@ int main() {
     const auto forwarded_relative = receive(compositor_fd);
     assert(get(forwarded_relative, 8) == relative_pointer_id);
 
-    assert(skl::wcas::impl::proxy::inject_relative_motion(state, 3.0, -4.0));
+    assert(skl::wcas::impl::proxy::linux::inject_relative_motion(state, 3.0, -4.0));
     const auto relative_motion = receive(compositor_fd);
     assert(get(relative_motion, 0) == relative_pointer_id);
     assert((get(relative_motion, 4) & 0xffffu) == 0);                     // zwp_relative_pointer_v1.relative_motion
     assert(get(relative_motion, 16) == 3 * 256);                          // dx
     assert(static_cast<int32_t>(get(relative_motion, 20)) == -4 * 256);   // dy
 
-    assert(skl::wcas::impl::proxy::inject_pointer_axis_source(state, 0));
+    assert(skl::wcas::impl::proxy::linux::inject_pointer_axis_source(state, 0));
     const auto axis_source = receive(compositor_fd);
     assert((get(axis_source, 4) & 0xffffu) == 6);   // wl_pointer.axis_source
     assert(get(axis_source, 8) == 0);               // wheel
 
-    assert(skl::wcas::impl::proxy::inject_pointer_axis(state, 0, 15.0));
+    assert(skl::wcas::impl::proxy::linux::inject_pointer_axis(state, 0, 15.0));
     const auto axis = receive(compositor_fd);
     assert((get(axis, 4) & 0xffffu) == 4);   // wl_pointer.axis
     assert(get(axis, 12) == 0);              // vertical
@@ -426,7 +426,7 @@ int main() {
     // --- type_text without text-input-v3: keymap-resolved ASCII ---
     assert(state->text_input_enabled == false);
     // 'a' is unshifted; 'A' and '!' need Shift.
-    assert(skl::wcas::impl::proxy::inject_text(state, "aA!"));
+    assert(skl::wcas::impl::proxy::linux::inject_text(state, "aA!"));
     const auto a_code = keymap.resolve_char('a');
     const auto shift_code = keymap.shift_keycode();
     const auto upper_code = keymap.resolve_char('A');
@@ -461,7 +461,7 @@ int main() {
     assert(get(shift_clear, 12) == 0u);
 
     // Non-ASCII must fail rather than emit garbage bytes.
-    assert(!skl::wcas::impl::proxy::inject_text(state, "\xc3\xa9"));
+    assert(!skl::wcas::impl::proxy::linux::inject_text(state, "\xc3\xa9"));
 
     // --- type_text with text-input-v3 enabled: commit_string + done ---
     // Create the text-input object through the normal protocol path so the
@@ -482,7 +482,7 @@ int main() {
     state->text_input_obj = text_input_id;
     state->text_input_enabled = true;
     state->text_input_commit_serial = 4;
-    assert(skl::wcas::impl::proxy::inject_text(state, "café"));
+    assert(skl::wcas::impl::proxy::linux::inject_text(state, "café"));
     const auto commit_event = receive(compositor_fd);
     assert(get(commit_event, 0) == upstream_text_input);
     assert((get(commit_event, 4) & 0xffffu) == 3);   // commit_string
@@ -496,32 +496,32 @@ int main() {
     state->text_input_enabled = false;
 
     // --- key combination parsing ---
-    const auto combo = skl::wcas::impl::proxy::parse_key_combination("ctrl+shift+p");
+    const auto combo = skl::wcas::impl::proxy::linux::parse_key_combination("ctrl+shift+p");
     assert(combo.key == "p");
     assert(combo.modifiers.size() == 2);
     assert(combo.modifiers[0] == "ctrl" && combo.modifiers[1] == "shift");
     assert(combo.keys.size() == 1 && combo.keys[0] == "p");
     // Two non-modifier keys are both treated as keys (diagonal movement).
-    const auto movement = skl::wcas::impl::proxy::parse_key_combination("w+a");
+    const auto movement = skl::wcas::impl::proxy::linux::parse_key_combination("w+a");
     assert(movement.modifiers.empty());
     assert(movement.keys.size() == 2);
     assert(movement.keys[0] == "w" && movement.keys[1] == "a");
     assert(movement.key == "a");
     // Modifiers can still be combined with several regular keys.
-    const auto chord = skl::wcas::impl::proxy::parse_key_combination("ctrl+w+a");
+    const auto chord = skl::wcas::impl::proxy::linux::parse_key_combination("ctrl+w+a");
     assert(chord.modifiers.size() == 1 && chord.modifiers[0] == "ctrl");
     assert(chord.keys.size() == 2 && chord.keys[0] == "w" && chord.keys[1] == "a");
-    assert(skl::wcas::impl::proxy::xkb_modifier_name("ctrl").has_value());
-    assert(!skl::wcas::impl::proxy::xkb_modifier_name("hyper").has_value());
+    assert(skl::wcas::impl::proxy::linux::xkb_modifier_name("ctrl").has_value());
+    assert(!skl::wcas::impl::proxy::linux::xkb_modifier_name("hyper").has_value());
 
     // --- unknown key names must fail instead of guessing ---
-    assert(!skl::wcas::impl::proxy::keysym_for_key("not-a-key").has_value());
+    assert(!skl::wcas::impl::proxy::linux::keysym_for_key("not-a-key").has_value());
 
     // --- backend contract: an unsupported capture backend must not silently
     // fall back to wl_shm ---
     state->backend_unsupported = true;
     cv::Mat image;
-    assert(!skl::wcas::impl::proxy::capture_shm(state, image));
+    assert(!skl::wcas::impl::proxy::linux::capture_shm(state, image));
 
     std::printf("input injection integration: ok\n");
     return 0;

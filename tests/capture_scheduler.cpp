@@ -2,9 +2,9 @@
 // latest-frame selection and the all-slots-busy drop policy. Uses a memfd as a
 // stand-in DMA-BUF so the test needs neither a compositor nor a GPU.
 
-#include "SKL/WCAS/Private/Proxy/CaptureScheduler.h"
-#include "SKL/WCAS/Private/Proxy/CaptureSlot.h"
-#include "SKL/WCAS/Private/Proxy/Reactor.h"
+#include "SKL/WCAS/Private/Proxy/Linux/CaptureScheduler.h"
+#include "SKL/WCAS/Private/Proxy/Linux/CaptureSlot.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Reactor.h"
 
 #include <sys/mman.h>
 #include <fcntl.h>
@@ -16,7 +16,7 @@
 
 #include <opencv2/core.hpp>
 
-using namespace skl::wcas::impl::proxy;
+using namespace skl::wcas::impl::proxy::linux;
 
 namespace {
 
@@ -44,8 +44,8 @@ int make_linear_dmabuf(int width, int height, uint32_t *stride) {
     return fd;
 }
 
-skl::wcas::impl::proxy::CaptureJob make_job(int memfd, int width, int height, uint32_t stride) {
-    skl::wcas::impl::proxy::CaptureJob job;
+skl::wcas::impl::proxy::linux::CaptureJob make_job(int memfd, int width, int height, uint32_t stride) {
+    skl::wcas::impl::proxy::linux::CaptureJob job;
     job.fd = ::dup(memfd);
     assert(job.fd >= 0);
     job.width = width;
@@ -72,7 +72,7 @@ void check_pixels(const cv::Mat &image, int width, int height) {
 }   // namespace
 
 int main() {
-    using namespace skl::wcas::impl::proxy;
+    using namespace skl::wcas::impl::proxy::linux;
     const int width = 4;
     const int height = 3;
     uint32_t stride = 0;

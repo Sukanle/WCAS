@@ -13,10 +13,10 @@
 #include "SKL/WCAS/Error.h"
 #include "SKL/WCAS/Controller.h"
 
-#include "SKL/WCAS/Private/Proxy/Conn.h"
-#include "SKL/WCAS/Private/Proxy/Input.h"
-#include "SKL/WCAS/Private/Harness/Session.h"
-#include "SKL/WCAS/Private/Harness/ControlledAppImpl.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Input.h"
+#include "SKL/WCAS/Private/Harness/Linux/Session.h"
+#include "SKL/WCAS/Private/Harness/Linux/ControlledAppImpl.h"
 
 #include <opencv2/core.hpp>
 #include <fmt/base.h>
@@ -24,7 +24,8 @@
 namespace skl::wcas {
 
 using namespace impl;
-using namespace impl::harness;
+using namespace impl::harness::linux;
+using namespace impl::harness::posix;
 using namespace impl::compositor::linux;
 
 namespace {
@@ -33,15 +34,15 @@ skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
 // Route synthetic input to the app's own surface, not whichever surface
 // happened to receive a compositor enter earlier. Prefers the surface already
 // focused for keyboard input, then the most recently committed one.
-uint32_t input_target(const std::shared_ptr<proxy::ConnState> &session) {
-    return session ? proxy::target_surface(session) : 0;
+uint32_t input_target(const std::shared_ptr<proxy::linux::ConnState> &session) {
+    return session ? proxy::linux::target_surface(session) : 0;
 }
 
 // Callers express pointer positions in frame (buffer) pixels, but wl_pointer
 // expects surface-local (logical) pixels. Divide by the surface scale, which
 // is 1.0 when the app does not use buffer scale / wp_viewport.
-double to_logical(const std::shared_ptr<proxy::ConnState> &session, uint32_t surface, double value) {
-    const double scale = proxy::input_scale(session, surface);
+double to_logical(const std::shared_ptr<proxy::linux::ConnState> &session, uint32_t surface, double value) {
+    const double scale = proxy::linux::input_scale(session, surface);
     return scale > 0.0 ? value / scale : value;
 }
 
@@ -52,7 +53,7 @@ bool ensure_active_session_impl(ControlledApp::Impl *impl) {
     // input/capture to a different window than the caller chose.
     if (impl->session && impl->session->connected.load()) return true;
     if (impl->child > 0) {
-        for (const auto &session : harness::detail::sessions_for(impl->child, impl->match_regex)) {
+        for (const auto &session : harness::linux::detail::sessions_for(impl->child, impl->match_regex)) {
             if (session->capturable_surface.load()) {
                 impl->session = session;
                 if (impl->focus) (void)impl->focus->apply();
@@ -60,7 +61,7 @@ bool ensure_active_session_impl(ControlledApp::Impl *impl) {
             }
         }
         if (impl->session && impl->session->connected.load()) return true;
-        if (auto session = harness::detail::session_for(impl->child)) {
+        if (auto session = harness::linux::detail::session_for(impl->child)) {
             impl->session = std::move(session);
             if (impl->focus) (void)impl->focus->apply();
             return true;
@@ -225,7 +226,8 @@ void ControlledApp::set_capture_target(CaptureTarget target) {
         _impl->capture->set_target(target);
         return;
     }
-    if (_impl->session) proxy::set_capture_target(_impl->session, std::move(target.app_id), std::move(target.title));
+    if (_impl->session)
+        proxy::linux::set_capture_target(_impl->session, std::move(target.app_id), std::move(target.title));
 }
 result<cv::Mat> ControlledApp::capture() const {
     if (!_impl) return code(errc::frame_capture_failed);
@@ -297,7 +299,7 @@ optional<cv::Size> ControlledApp::frame_size() const {
         return std::nullopt;
     };
     // Prefer the surface input is routed to, then any other committed surface.
-    if (const auto size = size_of(proxy::target_surface(state))) return size;
+    if (const auto size = size_of(proxy::linux::target_surface(state))) return size;
     for (const auto &[id, _] : state->surfaces)
         if (const auto size = size_of(id)) return size;
 
@@ -315,8 +317,8 @@ optional<CursorPosition> ControlledApp::cursor_position() const {
     };
     // The compositor reports surface-local (logical) coordinates; express them
     // in frame (buffer) pixels so they match capture()/move/click coordinates.
-    const uint32_t surface = state->focused_surface ? state->focused_surface : proxy::target_surface(state);
-    const double scale = proxy::input_scale(state, surface);
+    const uint32_t surface = state->focused_surface ? state->focused_surface : proxy::linux::target_surface(state);
+    const double scale = proxy::linux::input_scale(state, surface);
     return CursorPosition{to_logical(state->pointer_sx.load()) * scale, to_logical(state->pointer_sy.load()) * scale};
 }
 std::vector<WindowInfo> ControlledApp::windows() const {
@@ -329,7 +331,7 @@ std::vector<WindowInfo> ControlledApp::windows() const {
 std::vector<SessionInfo> ControlledApp::sessions() const {
     std::vector<SessionInfo> out;
     if (!_impl) return out;
-    for (const auto &status : harness::detail::session_status(_impl->child, _impl->match_regex)) {
+    for (const auto &status : harness::linux::detail::session_status(_impl->child, _impl->match_regex)) {
         out.push_back(SessionInfo{static_cast<int32_t>(status.owner_pid), status.connected, status.matched,
             static_cast<int32_t>(status.windows), static_cast<int32_t>(status.surfaces),
             static_cast<int32_t>(status.toplevels), status.has_keyboard, status.has_pointer, status.has_keymap,
@@ -340,8 +342,8 @@ std::vector<SessionInfo> ControlledApp::sessions() const {
 std::vector<SurfaceInfo> ControlledApp::surfaces() const {
     std::vector<SurfaceInfo> out;
     if (!_impl || _impl->child <= 0) return out;
-    for (const auto &session : harness::detail::sessions_for(_impl->child, _impl->match_regex)) {
-        for (const auto &surface : proxy::dump_surfaces(session)) {
+    for (const auto &session : harness::linux::detail::sessions_for(_impl->child, _impl->match_regex)) {
+        for (const auto &surface : proxy::linux::dump_surfaces(session)) {
             SurfaceInfo info;
             info.pid = static_cast<int32_t>(session->owner_pid);
             info.surface_id = surface.surface_id;
@@ -384,9 +386,9 @@ void ControlledApp::stop() noexcept {
     if (_impl->process) {
         _impl->process->terminate();
     } else if (child > 0) {
-        harness::detail::terminate_group(_impl->process_group > 0 ? _impl->process_group : child);
+        harness::posix::terminate_group(_impl->process_group > 0 ? _impl->process_group : child);
     }
-    if (child > 0) harness::detail::erase_sessions_for(child);
+    if (child > 0) harness::linux::detail::erase_sessions_for(child);
     if (_impl->session) _impl->session->client_fd = -1;
     _impl->child = -1;
 }

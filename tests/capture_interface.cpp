@@ -29,7 +29,7 @@ uint64_t fake_id(const void *) { return 7; }
 std::string fake_name(const void *) { return "fake-shm"; }
 bool fake_connected(const void *) { return true; }
 CaptureKind fake_kind(const void *) { return CaptureKind::SHM; }
-CaptureCapability fake_capabilities(const void *) { return CaptureCapability::SHM | CaptureCapability::WINDOWGEOMETRY; }
+CaptureCapability fake_capabilities(const void *) { return CaptureCapability::SHM | CaptureCapability::WINDOWGEO; }
 
 result<void> fake_set_target(void *self, std::string app_id, std::string title) {
     auto *capture = static_cast<FakeCapture *>(self);

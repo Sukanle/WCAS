@@ -1,15 +1,15 @@
 // Regression guard for the production CaptureRuntime binding. An unbound or
 // signature-mismatched CaptureSource reports feature_not_implemented; this test
 // proves the real AutoCaptureSource binding is valid before any frame exists.
-#include "SKL/WCAS/Private/Harness/CaptureSource.h"
-#include "SKL/WCAS/Private/Harness/SessionContext.h"
+#include "SKL/WCAS/Private/Harness/Linux/CaptureSource.h"
+#include "SKL/WCAS/Private/Harness/Linux/SessionContext.h"
 
 #include "SKL/WCAS/Error.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-using namespace skl::wcas::impl::harness;
+using namespace skl::wcas::impl::harness::linux;
 
 using namespace skl::wcas;
 

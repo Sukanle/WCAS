@@ -13,19 +13,20 @@
 #include "SKL/WCAS/Controller.h"
 
 #include "SKL/WCAS/Private/Debug.h"
-#include "SKL/WCAS/Private/Harness/ControlledAppImpl.h"
-#include "SKL/WCAS/Private/Harness/X11Input.h"
-#include "SKL/WCAS/Private/Proxy/Conn.h"
-#include "SKL/WCAS/Private/Proxy/Input.h"
-#include "SKL/WCAS/Private/Proxy/Keymap.h"
-#include "SKL/WCAS/Private/Proxy/Keysym.h"
+#include "SKL/WCAS/Private/Harness/Linux/ControlledAppImpl.h"
+#include "SKL/WCAS/Private/Harness/Linux/X11Input.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Input.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Keymap.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Keysym.h"
 
 #include <fmt/base.h>
 
 namespace skl::wcas {
 
 using namespace impl;
-using namespace impl::harness;
+using namespace impl::harness::linux;
+using namespace impl::harness::posix;
 using namespace impl::compositor::linux;
 
 namespace {
@@ -36,15 +37,15 @@ using skl::abix::poly::InterfaceStatus;
 
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
 
-uint32_t input_target(const std::shared_ptr<proxy::ConnState> &session) {
-    return session ? proxy::target_surface(session) : 0;
+uint32_t input_target(const std::shared_ptr<proxy::linux::ConnState> &session) {
+    return session ? proxy::linux::target_surface(session) : 0;
 }
 
 // Callers express pointer positions in frame (buffer) pixels, but wl_pointer
 // expects surface-local (logical) pixels. Divide by the surface scale, which is
 // 1.0 when the app does not use buffer scale / wp_viewport.
-double to_logical(const std::shared_ptr<proxy::ConnState> &session, uint32_t surface, double value) {
-    const double scale = proxy::input_scale(session, surface);
+double to_logical(const std::shared_ptr<proxy::linux::ConnState> &session, uint32_t surface, double value) {
+    const double scale = proxy::linux::input_scale(session, surface);
     return scale > 0.0 ? value / scale : value;
 }
 
@@ -97,7 +98,7 @@ public:
 
 private:
     [[nodiscard]] bool ensure_session() const;
-    [[nodiscard]] std::shared_ptr<proxy::ConnState> session() const;
+    [[nodiscard]] std::shared_ptr<proxy::linux::ConnState> session() const;
     [[nodiscard]] result<void> drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const;
     [[nodiscard]] static uint32_t native_button(PointerButton button);
 
@@ -123,7 +124,9 @@ bool KeyboardMouseDevice::ensure_session() const {
     return _state->session && _state->session->connected.load();
 }
 
-std::shared_ptr<proxy::ConnState> KeyboardMouseDevice::session() const { return _state ? _state->session : nullptr; }
+std::shared_ptr<proxy::linux::ConnState> KeyboardMouseDevice::session() const {
+    return _state ? _state->session : nullptr;
+}
 
 result<void> KeyboardMouseDevice::move(cv::Point2d pos) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
@@ -134,10 +137,10 @@ result<void> KeyboardMouseDevice::move(cv::Point2d pos) const {
     if (!target) return code(errc::input_injection_failed);
     const double lx = to_logical(state, target, pos.x);
     const double ly = to_logical(state, target, pos.y);
-    if (!proxy::ensure_pointer_focus(state, target, lx, ly)) return code(errc::input_injection_failed);
+    if (!proxy::linux::ensure_pointer_focus(state, target, lx, ly)) return code(errc::input_injection_failed);
 
-    if (!proxy::inject_pointer_motion(state, lx, ly)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_motion(state, lx, ly)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     _last_position = pos;
     return boost::outcome_v2::success();
 }
@@ -170,26 +173,26 @@ result<void> KeyboardMouseDevice::click(cv::Point2d pos, PointerButton button, u
             state->pointer_obj, state->pointer_focus, pos.x, pos.y, native));
     const double lx = to_logical(state, target, pos.x);
     const double ly = to_logical(state, target, pos.y);
-    if (!proxy::ensure_pointer_focus(state, target, lx, ly)) {
+    if (!proxy::linux::ensure_pointer_focus(state, target, lx, ly)) {
         debug_trace(DebugCategory::Input, "click: ensure_pointer_focus failed (no wl_pointer or enter/leave)");
         return code(errc::input_injection_failed);
     }
 
-    if (!proxy::inject_pointer_motion(state, lx, ly)) {
+    if (!proxy::linux::inject_pointer_motion(state, lx, ly)) {
         debug_trace(DebugCategory::Input, "click: pointer motion failed");
         return code(errc::input_injection_failed);
     }
     for (uint64_t i = 0; i < count; ++i) {
-        if (!proxy::inject_pointer_button(state, native, true)) {
+        if (!proxy::linux::inject_pointer_button(state, native, true)) {
             debug_trace(DebugCategory::Input, "click: pointer button press failed");
             return code(errc::input_injection_failed);
         }
-        if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
-        if (!proxy::inject_pointer_button(state, native, false)) {
+        if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+        if (!proxy::linux::inject_pointer_button(state, native, false)) {
             debug_trace(DebugCategory::Input, "click: pointer button release failed");
             return code(errc::input_injection_failed);
         }
-        if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+        if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     }
     _last_position = pos;
     return boost::outcome_v2::success();
@@ -211,51 +214,52 @@ result<void> KeyboardMouseDevice::pointer_down(cv::Point2d pos, PointerButton bu
     if (!target) return code(errc::input_injection_failed);
     const double lx = to_logical(state, target, pos.x);
     const double ly = to_logical(state, target, pos.y);
-    if (!proxy::ensure_pointer_focus(state, target, lx, ly)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_motion(state, lx, ly)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+    if (!proxy::linux::ensure_pointer_focus(state, target, lx, ly)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_motion(state, lx, ly)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
 
     const auto native = native_button(button);
-    if (!native || !proxy::inject_pointer_button(state, native, true)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+    if (!native || !proxy::linux::inject_pointer_button(state, native, true)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     return boost::outcome_v2::success();
 }
 
 result<void> KeyboardMouseDevice::touch_down(int32_t contact, cv::Point2d pos) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
-    if (!state || !proxy::has_touch(state)) return code(errc::feature_not_implemented);
+    if (!state || !proxy::linux::has_touch(state)) return code(errc::feature_not_implemented);
     const auto target = input_target(state);
     if (!target) return code(errc::input_injection_failed);
     const double lx = to_logical(state, target, pos.x);
     const double ly = to_logical(state, target, pos.y);
-    if (!proxy::inject_touch_down(state, target, contact, lx, ly)) return code(errc::input_injection_failed);
-    if (!proxy::inject_touch_frame(state)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_touch_down(state, target, contact, lx, ly)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_touch_frame(state)) return code(errc::input_injection_failed);
     return boost::outcome_v2::success();
 }
 
 result<void> KeyboardMouseDevice::touch_move(int32_t contact, cv::Point2d pos) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
-    if (!state || !proxy::has_touch(state)) return code(errc::feature_not_implemented);
+    if (!state || !proxy::linux::has_touch(state)) return code(errc::feature_not_implemented);
     const auto target = input_target(state);
     if (!target) return code(errc::input_injection_failed);
-    if (!proxy::inject_touch_motion(state, contact, to_logical(state, target, pos.x), to_logical(state, target, pos.y)))
+    if (!proxy::linux::inject_touch_motion(
+            state, contact, to_logical(state, target, pos.x), to_logical(state, target, pos.y)))
         return code(errc::input_injection_failed);
-    if (!proxy::inject_touch_frame(state)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_touch_frame(state)) return code(errc::input_injection_failed);
     return boost::outcome_v2::success();
 }
 
 result<void> KeyboardMouseDevice::touch_up(int32_t contact) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
-    if (!state || !proxy::has_touch(state)) return code(errc::feature_not_implemented);
-    if (!proxy::inject_touch_up(state, contact)) return code(errc::input_injection_failed);
-    if (!proxy::inject_touch_frame(state)) return code(errc::input_injection_failed);
+    if (!state || !proxy::linux::has_touch(state)) return code(errc::feature_not_implemented);
+    if (!proxy::linux::inject_touch_up(state, contact)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_touch_frame(state)) return code(errc::input_injection_failed);
     return boost::outcome_v2::success();
 }
 
-bool KeyboardMouseDevice::has_touch() const { return proxy::has_touch(session()); }
+bool KeyboardMouseDevice::has_touch() const { return proxy::linux::has_touch(session()); }
 
 result<void> KeyboardMouseDevice::pointer_up(PointerButton button) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
@@ -263,8 +267,9 @@ result<void> KeyboardMouseDevice::pointer_up(PointerButton button) const {
     if (!state) return code(errc::input_injection_failed);
 
     const auto native = native_button(button);
-    if (!native || !proxy::inject_pointer_button(state, native, false)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+    if (!native || !proxy::linux::inject_pointer_button(state, native, false))
+        return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     return boost::outcome_v2::success();
 }
 
@@ -275,21 +280,22 @@ result<void> KeyboardMouseDevice::scroll(cv::Point2d pos, cv::Point2i dpos) cons
 
     const auto target = input_target(state);
     if (!target) return code(errc::input_injection_failed);
-    if (!proxy::ensure_pointer_focus(state, target, to_logical(state, target, pos.x), to_logical(state, target, pos.y)))
+    if (!proxy::linux::ensure_pointer_focus(
+            state, target, to_logical(state, target, pos.x), to_logical(state, target, pos.y)))
         return code(errc::input_injection_failed);
 
     // axis 0 = vertical, axis 1 = horizontal. Source 0 = wheel, 3 = wheel_tilt.
     if (dpos.y != 0) {
-        if (!proxy::inject_pointer_axis_source(state, 0)) return code(errc::input_injection_failed);
-        if (!proxy::inject_pointer_axis(state, 0, static_cast<double>(dpos.y) * 15.0))
+        if (!proxy::linux::inject_pointer_axis_source(state, 0)) return code(errc::input_injection_failed);
+        if (!proxy::linux::inject_pointer_axis(state, 0, static_cast<double>(dpos.y) * 15.0))
             return code(errc::input_injection_failed);
-        if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+        if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     }
     if (dpos.x != 0) {
-        if (!proxy::inject_pointer_axis_source(state, 3)) return code(errc::input_injection_failed);
-        if (!proxy::inject_pointer_axis(state, 1, static_cast<double>(dpos.x) * 15.0))
+        if (!proxy::linux::inject_pointer_axis_source(state, 3)) return code(errc::input_injection_failed);
+        if (!proxy::linux::inject_pointer_axis(state, 1, static_cast<double>(dpos.x) * 15.0))
             return code(errc::input_injection_failed);
-        if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+        if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     }
     return boost::outcome_v2::success();
 }
@@ -303,41 +309,41 @@ result<void> KeyboardMouseDevice::key(std::string combination, std::chrono::mill
     if (!surface) return code(errc::input_injection_failed);
     // Wine maps keyboard focus to the window through the surface that carries
     // the xdg_toplevel, so enter that one rather than the rendering subsurface.
-    const auto focus_surface = proxy::keyboard_surface(state, surface);
+    const auto focus_surface = proxy::linux::keyboard_surface(state, surface);
     debug_trace(DebugCategory::Input,
         fmt::format("key '{}' session_pid={} keyboard_obj={} target_surface={} focus_surface={}", combination,
             static_cast<long>(state->owner_pid), state->keyboard_obj, surface, focus_surface));
 
-    const auto parsed = proxy::parse_key_combination(combination);
+    const auto parsed = proxy::linux::parse_key_combination(combination);
     if (parsed.keys.empty()) return code(errc::input_injection_failed);
-    const auto keymap_text = proxy::read_keymap_text(*state);
+    const auto keymap_text = proxy::linux::read_keymap_text(*state);
     if (!keymap_text) return code(errc::input_injection_failed);
-    const auto keymap = proxy::Keymap::parse(*keymap_text);
+    const auto keymap = proxy::linux::Keymap::parse(*keymap_text);
     if (!keymap.valid()) return code(errc::input_injection_failed);
 
-    if (!proxy::ensure_keyboard_focus(state, focus_surface)) return code(errc::input_injection_failed);
+    if (!proxy::linux::ensure_keyboard_focus(state, focus_surface)) return code(errc::input_injection_failed);
 
     // Resolve every modifier and every key against the app's own layout; there
     // is no hard-coded keycode table to fall back to.
     std::vector<uint32_t> held_modifiers;
     uint32_t depressed = 0;
     for (const auto &name : parsed.modifiers) {
-        const auto xkb_name = proxy::xkb_modifier_name(name);
+        const auto xkb_name = proxy::linux::xkb_modifier_name(name);
         if (!xkb_name) return code(errc::input_injection_failed);
         const auto mask = keymap.modifier_mask(*xkb_name);
-        const auto keysym = proxy::keysym_for_key(name);
+        const auto keysym = proxy::linux::keysym_for_key(name);
         if (!mask || !keysym) return code(errc::input_injection_failed);
         const auto keycode = keymap.find_keysym(*keysym);
         if (!keycode) return code(errc::input_injection_failed);
-        if (!proxy::inject_key_raw(state, *keycode, true)) return code(errc::input_injection_failed);
+        if (!proxy::linux::inject_key_raw(state, *keycode, true)) return code(errc::input_injection_failed);
         depressed |= *mask;
         held_modifiers.push_back(*keycode);
-        if (!proxy::inject_modifiers(state, depressed, 0, 0, 0)) return code(errc::input_injection_failed);
+        if (!proxy::linux::inject_modifiers(state, depressed, 0, 0, 0)) return code(errc::input_injection_failed);
     }
 
     std::vector<uint32_t> keys;
     for (const auto &name : parsed.keys) {
-        const auto keysym = proxy::keysym_for_key(name);
+        const auto keysym = proxy::linux::keysym_for_key(name);
         if (!keysym) return code(errc::input_injection_failed);
         const auto keycode = keymap.find_keysym(*keysym);
         if (!keycode) return code(errc::input_injection_failed);
@@ -346,16 +352,16 @@ result<void> KeyboardMouseDevice::key(std::string combination, std::chrono::mill
 
     bool ok = true;
     for (const auto keycode : keys) {
-        if (!proxy::inject_key_raw(state, keycode, true)) ok = false;
+        if (!proxy::linux::inject_key_raw(state, keycode, true)) ok = false;
     }
     if (ok && hold.count() > 0) std::this_thread::sleep_for(hold);
     for (auto it = keys.rbegin(); it != keys.rend(); ++it) {
-        if (!proxy::inject_key_raw(state, *it, false)) ok = false;
+        if (!proxy::linux::inject_key_raw(state, *it, false)) ok = false;
     }
     for (auto it = held_modifiers.rbegin(); it != held_modifiers.rend(); ++it) {
-        if (!proxy::inject_key_raw(state, *it, false)) ok = false;
+        if (!proxy::linux::inject_key_raw(state, *it, false)) ok = false;
     }
-    if (!held_modifiers.empty() && !proxy::inject_modifiers(state, 0, 0, 0, 0)) ok = false;
+    if (!held_modifiers.empty() && !proxy::linux::inject_modifiers(state, 0, 0, 0, 0)) ok = false;
     if (!ok) return code(errc::input_injection_failed);
     return boost::outcome_v2::success();
 }
@@ -367,38 +373,38 @@ result<void> KeyboardMouseDevice::key_down(std::string combination) const {
 
     const auto surface = input_target(state);
     if (!surface) return code(errc::input_injection_failed);
-    const auto focus_surface = proxy::keyboard_surface(state, surface);
+    const auto focus_surface = proxy::linux::keyboard_surface(state, surface);
 
-    const auto parsed = proxy::parse_key_combination(combination);
+    const auto parsed = proxy::linux::parse_key_combination(combination);
     if (parsed.keys.empty()) return code(errc::input_injection_failed);
-    const auto keymap_text = proxy::read_keymap_text(*state);
+    const auto keymap_text = proxy::linux::read_keymap_text(*state);
     if (!keymap_text) return code(errc::input_injection_failed);
-    const auto keymap = proxy::Keymap::parse(*keymap_text);
+    const auto keymap = proxy::linux::Keymap::parse(*keymap_text);
     if (!keymap.valid()) return code(errc::input_injection_failed);
-    if (!proxy::ensure_keyboard_focus(state, focus_surface)) return code(errc::input_injection_failed);
+    if (!proxy::linux::ensure_keyboard_focus(state, focus_surface)) return code(errc::input_injection_failed);
 
     HeldChord chord;
     for (const auto &name : parsed.modifiers) {
-        const auto xkb_name = proxy::xkb_modifier_name(name);
+        const auto xkb_name = proxy::linux::xkb_modifier_name(name);
         if (!xkb_name) return code(errc::input_injection_failed);
         const auto mask = keymap.modifier_mask(*xkb_name);
-        const auto keysym = proxy::keysym_for_key(name);
+        const auto keysym = proxy::linux::keysym_for_key(name);
         if (!mask || !keysym) return code(errc::input_injection_failed);
         const auto keycode = keymap.find_keysym(*keysym);
-        if (!keycode || !proxy::inject_key_raw(state, *keycode, true)) return code(errc::input_injection_failed);
+        if (!keycode || !proxy::linux::inject_key_raw(state, *keycode, true)) return code(errc::input_injection_failed);
         chord.modifiers.push_back(*keycode);
         chord.mask |= *mask;
         const uint32_t depressed = std::accumulate(_held_chords.begin(), _held_chords.end(), chord.mask,
             [](uint32_t value, const HeldChord &held) { return value | held.mask; });
-        if (!proxy::inject_modifiers(state, depressed, 0, 0, 0)) return code(errc::input_injection_failed);
+        if (!proxy::linux::inject_modifiers(state, depressed, 0, 0, 0)) return code(errc::input_injection_failed);
     }
 
     // Press every non-modifier key in the combination, so `w+a` holds both.
     for (const auto &name : parsed.keys) {
-        const auto keysym = proxy::keysym_for_key(name);
+        const auto keysym = proxy::linux::keysym_for_key(name);
         if (!keysym) return code(errc::input_injection_failed);
         const auto keycode = keymap.find_keysym(*keysym);
-        if (!keycode || !proxy::inject_key_raw(state, *keycode, true)) return code(errc::input_injection_failed);
+        if (!keycode || !proxy::linux::inject_key_raw(state, *keycode, true)) return code(errc::input_injection_failed);
         chord.keys.push_back(*keycode);
     }
 
@@ -411,16 +417,16 @@ result<void> KeyboardMouseDevice::key_up(std::string combination) const {
     auto state = session();
     if (!state || !state->keyboard_obj) return code(errc::input_injection_failed);
 
-    const auto parsed = proxy::parse_key_combination(combination);
+    const auto parsed = proxy::linux::parse_key_combination(combination);
     if (parsed.keys.empty()) return code(errc::input_injection_failed);
-    const auto keymap_text = proxy::read_keymap_text(*state);
+    const auto keymap_text = proxy::linux::read_keymap_text(*state);
     if (!keymap_text) return code(errc::input_injection_failed);
-    const auto keymap = proxy::Keymap::parse(*keymap_text);
+    const auto keymap = proxy::linux::Keymap::parse(*keymap_text);
     if (!keymap.valid()) return code(errc::input_injection_failed);
 
     std::vector<uint32_t> released;
     for (const auto &name : parsed.keys) {
-        const auto keysym = proxy::keysym_for_key(name);
+        const auto keysym = proxy::linux::keysym_for_key(name);
         if (!keysym) return code(errc::input_injection_failed);
         const auto keycode = keymap.find_keysym(*keysym);
         if (!keycode) return code(errc::input_injection_failed);
@@ -429,7 +435,7 @@ result<void> KeyboardMouseDevice::key_up(std::string combination) const {
 
     bool ok = true;
     for (const auto keycode : released) {
-        if (!proxy::inject_key_raw(state, keycode, false)) ok = false;
+        if (!proxy::linux::inject_key_raw(state, keycode, false)) ok = false;
     }
 
     // Release the chord that owns these keys, not every modifier currently
@@ -448,7 +454,7 @@ result<void> KeyboardMouseDevice::key_up(std::string combination) const {
         it->keys.erase(std::remove_if(it->keys.begin(), it->keys.end(), is_released), it->keys.end());
         if (it->keys.empty()) {
             for (auto modifier = it->modifiers.rbegin(); modifier != it->modifiers.rend(); ++modifier) {
-                if (!proxy::inject_key_raw(state, *modifier, false)) ok = false;
+                if (!proxy::linux::inject_key_raw(state, *modifier, false)) ok = false;
             }
             it = _held_chords.erase(it);
         } else {
@@ -459,7 +465,7 @@ result<void> KeyboardMouseDevice::key_up(std::string combination) const {
     uint32_t depressed = 0;
     for (const auto &held : _held_chords)
         depressed |= held.mask;
-    if (!proxy::inject_modifiers(state, depressed, 0, 0, 0)) ok = false;
+    if (!proxy::linux::inject_modifiers(state, depressed, 0, 0, 0)) ok = false;
     if (!ok) return code(errc::input_injection_failed);
     return boost::outcome_v2::success();
 }
@@ -470,7 +476,7 @@ result<void> KeyboardMouseDevice::type_text(std::string text) const {
     if (!state) return code(errc::input_injection_failed);
     // Layout-independent when text-input-v3 is enabled, keymap-resolved
     // otherwise; both paths live in the input layer.
-    if (!proxy::inject_text(state, text)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_text(state, text)) return code(errc::input_injection_failed);
     return boost::outcome_v2::success();
 }
 
@@ -485,12 +491,12 @@ result<void> KeyboardMouseDevice::drag(cv::Point2d from, cv::Point2d to, std::ch
     const double from_ly = to_logical(state, target, from.y);
     const double to_lx = to_logical(state, target, to.x);
     const double to_ly = to_logical(state, target, to.y);
-    if (!proxy::ensure_pointer_focus(state, target, from_lx, from_ly)) return code(errc::input_injection_failed);
+    if (!proxy::linux::ensure_pointer_focus(state, target, from_lx, from_ly)) return code(errc::input_injection_failed);
 
-    if (!proxy::inject_pointer_motion(state, from_lx, from_ly)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_button(state, 0x110, true)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_motion(state, from_lx, from_ly)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_button(state, 0x110, true)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
 
     // Restore the original slide-across-hold behaviour: the button stays down
     // while the pointer moves in small steps, so clients see a drag instead of
@@ -506,16 +512,16 @@ result<void> KeyboardMouseDevice::drag(cv::Point2d from, cv::Point2d to, std::ch
     for (long long step = 1; step <= steps; ++step) {
         const double ratio = static_cast<double>(step) / static_cast<double>(steps);
         if (delta_lx != 0.0 || delta_ly != 0.0) {
-            if (!proxy::inject_pointer_motion(state, from_lx + delta_lx * ratio, from_ly + delta_ly * ratio))
+            if (!proxy::linux::inject_pointer_motion(state, from_lx + delta_lx * ratio, from_ly + delta_ly * ratio))
                 return code(errc::input_injection_failed);
-            if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
-            (void)proxy::inject_relative_motion(state, delta_lx / steps, delta_ly / steps);
+            if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+            (void)proxy::linux::inject_relative_motion(state, delta_lx / steps, delta_ly / steps);
         }
         if (step_delay.count() > 0) std::this_thread::sleep_for(step_delay);
     }
 
-    if (!proxy::inject_pointer_button(state, 0x110, false)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_button(state, 0x110, false)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     _last_position = to;
     return boost::outcome_v2::success();
 }
@@ -524,7 +530,7 @@ result<void> KeyboardMouseDevice::abs_drag(cv::Point2d from, cv::Point2d to) con
     return drag(from, to, std::chrono::milliseconds{0});
 }
 
-bool KeyboardMouseDevice::has_relative_pointer() const { return proxy::has_relative_pointer(session()); }
+bool KeyboardMouseDevice::has_relative_pointer() const { return proxy::linux::has_relative_pointer(session()); }
 
 result<void> KeyboardMouseDevice::relative_move(cv::Point2d delta) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
@@ -533,16 +539,17 @@ result<void> KeyboardMouseDevice::relative_move(cv::Point2d delta) const {
 
     const auto target = input_target(state);
     if (!target) return code(errc::input_injection_failed);
-    const double scale = proxy::input_scale(state, target);
+    const double scale = proxy::linux::input_scale(state, target);
     const cv::Point2d logical_delta{scale > 0.0 ? delta.x / scale : delta.x, scale > 0.0 ? delta.y / scale : delta.y};
     const double lx = to_logical(state, target, _last_position.x);
     const double ly = to_logical(state, target, _last_position.y);
-    (void)proxy::ensure_pointer_focus(state, target, lx, ly);
+    (void)proxy::linux::ensure_pointer_focus(state, target, lx, ly);
 
     // Pointer-locked wayland clients get the raw protocol delta. Clients that
     // do not bind zwp_relative_pointer_v1 fall back to an absolute move from
     // the last known position, which is still useful for normal desktop apps.
-    if (proxy::inject_relative_motion(state, logical_delta.x, logical_delta.y)) return boost::outcome_v2::success();
+    if (proxy::linux::inject_relative_motion(state, logical_delta.x, logical_delta.y))
+        return boost::outcome_v2::success();
     return move(_last_position + delta);
 }
 
@@ -561,14 +568,14 @@ result<void> KeyboardMouseDevice::rel_drag(cv::Point2d from, cv::Point2d to) con
     const double from_ly = to_logical(state, target, from.y);
     const double to_lx = to_logical(state, target, to.x);
     const double to_ly = to_logical(state, target, to.y);
-    if (!proxy::ensure_pointer_focus(state, target, from_lx, from_ly)) return code(errc::input_injection_failed);
+    if (!proxy::linux::ensure_pointer_focus(state, target, from_lx, from_ly)) return code(errc::input_injection_failed);
 
     // Move without pressing a button: the app sees motion only, so a
     // pointer-locked camera follows the relative delta and nothing is seen as a
     // click (unlike abs_drag).
-    if (!proxy::inject_pointer_motion(state, to_lx, to_ly)) return code(errc::input_injection_failed);
-    if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
-    proxy::inject_relative_motion(state, to_lx - from_lx, to_ly - from_ly);
+    if (!proxy::linux::inject_pointer_motion(state, to_lx, to_ly)) return code(errc::input_injection_failed);
+    if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
+    proxy::linux::inject_relative_motion(state, to_lx - from_lx, to_ly - from_ly);
     return boost::outcome_v2::success();
 }
 

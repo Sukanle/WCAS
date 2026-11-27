@@ -1,10 +1,10 @@
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Error.h"
-#include "SKL/WCAS/DMABUF.h"
-#include "SKL/WCAS/Private/IPC/Protocol.h"
-#include "SKL/WCAS/Private/IPC/Server.h"
-#include "SKL/WCAS/Private/SDM/Channel.h"
-#include "SKL/WCAS/Private/Harness/ProfileConfig.h"
+#include "SKL/WCAS/Private/DMABUF/Linux/Probe.h"
+#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
+#include "SKL/WCAS/Private/IPC/POSIX/Server.h"
+#include "SKL/WCAS/Private/SDM/POSIX/Channel.h"
+#include "SKL/WCAS/Private/Harness/POSIX/ProfileConfig.h"
 
 #include "cmdly/terminal.h"
 
@@ -37,9 +37,10 @@
 
 #include <unistd.h>
 
-namespace ipc = skl::wcas::impl::ipc;
-namespace sdm = skl::wcas::impl::sdm;
-using namespace skl::wcas::impl::harness;
+namespace ipc = skl::wcas::impl::ipc::posix;
+namespace sdm = skl::wcas::impl::sdm::posix;
+using namespace skl::wcas::impl::harness::posix;
+using namespace skl::wcas::impl::dmabuf::linux;
 
 namespace {
 

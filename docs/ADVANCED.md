@@ -504,24 +504,27 @@ WCAS **不**为受控应用提供沙箱：被控应用仍拥有调用方用户�
 ```
 include/SKL/               skl 公共头
   WCAS/                    WCAS 公共契约（WCAS / Controller / Capture / Frame / Window /
-                           Transport / Types / Error / DMABUF）
-  WCAS/Private/            内部头（Capture、Compositor、Geometry、Debug、Harness、Proxy、
-                           DMABUF、X11、XWayland）
+                           Transport / Types / Error）
+  WCAS/Private/            内部头：模块/平台（Capture、Compositor、DMABUF、Geometry、
+                           Harness、IPC、Proxy、SDM；平台为 Linux、POSIX 等）
 src/SKL/WCAS/
   Error.cpp                WCAS EPCD 静态错误域、CategoryRegistry 注册与错误描述
-  DMABUF.cpp               DMA-BUF 能力探测
   ControlledApp.cpp        公共 ControlledApp 方法实现
   ComputerUse.cpp          公共 ComputerUse / ComputerUseBuilder 实现
   Controller.cpp           公共 Controller 门面与 provider 选择
+  Private/DMABUF/Linux/    DMA-BUF 同步探针与 tracked-fd 诊断
   Private/Capture/         通用截图回退（ScreenBackend / capture_first）
   Private/Capture/Linux/   grim / spectacle / gnome-screenshot / libdrmtap KMS
   Private/Compositor/Linux/ X11/XComposite 抓取与窗口枚举、XWayland bridge
   Private/Geometry/        通用窗口几何查找与进程树 BFS
   Private/Geometry/Linux/  swaymsg / hyprctl / xdotool 解析、/proc 子进程读取
-  Private/Proxy/           Wayland 代理：Reactor、wire 翻译、Interfaces、surface 观察、
+  Private/Harness/POSIX/   FrameBus、ProcessHost、ProfileConfig
+  Private/Harness/Linux/   SessionContext、Capture/Window/Focus/Health/Target、
+                           LaunchStrategy、Session、X11 XTest 输入
+  Private/IPC/POSIX/       Unix domain socket JSON-RPC
+  Private/Proxy/Linux/     Wayland 代理：Reactor、wire 翻译、Interfaces、surface 观察、
                            输入、截图槽位/调度、DMA-BUF 解码、Vulkan / EGL+GBM 导入
-  Private/Harness/         ProcessHost、SessionContext、Capture/Window/Focus/Health/
-                           Target/FrameBus/LaunchStrategy、X11 XTest 输入
+  Private/SDM/POSIX/       POSIX 共享内存通道
 cmake/
   Dependencies.cmake       find_package / FetchContent 依赖引导（EPCD、ABIX、cmdly、libdrmtap）
   Findlibdrmtap.cmake      已安装 libdrmtap 的查找模块

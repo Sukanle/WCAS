@@ -2,17 +2,17 @@
 // empty SessionContext. A wrong method table shows up as feature_not_implemented
 // before any real capture/window/input path is reached.
 #include "SKL/WCAS/Error.h"
-#include "SKL/WCAS/Private/Harness/CaptureSource.h"
-#include "SKL/WCAS/Private/Harness/FocusBackend.h"
-#include "SKL/WCAS/Private/Harness/HealthMonitor.h"
-#include "SKL/WCAS/Private/Harness/SessionContext.h"
-#include "SKL/WCAS/Private/Harness/TargetSelector.h"
-#include "SKL/WCAS/Private/Harness/WindowSource.h"
+#include "SKL/WCAS/Private/Harness/Linux/CaptureSource.h"
+#include "SKL/WCAS/Private/Harness/Linux/FocusBackend.h"
+#include "SKL/WCAS/Private/Harness/Linux/HealthMonitor.h"
+#include "SKL/WCAS/Private/Harness/Linux/SessionContext.h"
+#include "SKL/WCAS/Private/Harness/Linux/TargetSelector.h"
+#include "SKL/WCAS/Private/Harness/Linux/WindowSource.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-using namespace skl::wcas::impl::harness;
+using namespace skl::wcas::impl::harness::linux;
 
 using namespace skl::wcas;
 

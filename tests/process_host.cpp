@@ -1,11 +1,11 @@
-#include "SKL/WCAS/Private/Harness/ProcessHost.h"
+#include "SKL/WCAS/Private/Harness/POSIX/ProcessHost.h"
 
 #include <assert.h>
 #include <chrono>
 #include <stdio.h>
 #include <thread>
 
-using namespace skl::wcas::impl::harness;
+using namespace skl::wcas::impl::harness::posix;
 
 using namespace skl::wcas;
 

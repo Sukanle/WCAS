@@ -1,4 +1,4 @@
-#include "SKL/WCAS/Private/Harness/TargetSelector.h"
+#include "SKL/WCAS/Private/Harness/Linux/TargetSelector.h"
 #include "SKL/WCAS/Error.h"
 
 #include <assert.h>
@@ -7,7 +7,7 @@
 #include <iterator>
 #include <string>
 
-using namespace skl::wcas::impl::harness;
+using namespace skl::wcas::impl::harness::linux;
 
 namespace {
 

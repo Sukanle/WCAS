@@ -1,4 +1,4 @@
-#include "SKL/WCAS/Private/IPC/Server.h"
+#include "SKL/WCAS/Private/IPC/POSIX/Server.h"
 
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/local/stream_protocol.hpp>
@@ -12,9 +12,9 @@
 #include <thread>
 #include <unistd.h>
 
-using namespace skl::wcas::impl::ipc;
+using namespace skl::wcas::impl::ipc::posix;
 
-namespace ipc = skl::wcas::impl::ipc;
+namespace ipc = skl::wcas::impl::ipc::posix;
 
 namespace {
 

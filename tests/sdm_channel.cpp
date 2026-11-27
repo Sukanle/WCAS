@@ -1,4 +1,4 @@
-#include "SKL/WCAS/Private/SDM/Channel.h"
+#include "SKL/WCAS/Private/SDM/POSIX/Channel.h"
 
 #include <cassert>
 #include <chrono>
@@ -8,14 +8,14 @@
 #include <string>
 #include <vector>
 
-using namespace skl::wcas::impl::sdm;
+using namespace skl::wcas::impl::sdm::posix;
 
 #ifndef _WIN32
 #  include <sys/wait.h>
 #  include <unistd.h>
 #endif
 
-namespace sdm = skl::wcas::impl::sdm;
+namespace sdm = skl::wcas::impl::sdm::posix;
 
 namespace {
 

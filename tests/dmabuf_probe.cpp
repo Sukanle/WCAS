@@ -2,7 +2,7 @@
 // memfd: a valid fd that is not a real DMA-BUF, so the ioctls fail cleanly
 // while the probe structure and reporting are still exercised.
 
-#include "SKL/WCAS/DMABUF.h"
+#include "SKL/WCAS/Private/DMABUF/Linux/Probe.h"
 
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -14,6 +14,7 @@
 
 int main() {
     using namespace skl::wcas;
+    using namespace skl::wcas::impl::dmabuf::linux;
 
     const int memfd = ::memfd_create("wcas-probe-test", MFD_CLOEXEC);
     assert(memfd >= 0);

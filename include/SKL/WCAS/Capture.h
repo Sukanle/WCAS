@@ -37,7 +37,7 @@ enum class CaptureCapability : uint8_t {
     KMS = 0X08,
     X11 = 0X10,
     BACKGROUND = 0X20,
-    WINDOWGEOMETRY = 0X40,
+    WINDOWGEO = 0X40,
 };
 
 SKL_WCAS_ENABLE_BITMASK_OPERATORS(CaptureCapability);

@@ -1,11 +1,11 @@
-#include "SKL/WCAS/Private/Harness/ProfileConfig.h"
+#include "SKL/WCAS/Private/Harness/POSIX/ProfileConfig.h"
 
 #include <assert.h>
 #include <filesystem>
 #include <fstream>
 #include <string>
 
-using namespace skl::wcas::impl::harness;
+using namespace skl::wcas::impl::harness::posix;
 
 namespace {
 

@@ -1,11 +1,11 @@
-#include "SKL/WCAS/Private/Harness/FocusBackend.h"
+#include "SKL/WCAS/Private/Harness/Linux/FocusBackend.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <iterator>
 #include <string>
 
-using namespace skl::wcas::impl::harness;
+using namespace skl::wcas::impl::harness::linux;
 
 namespace {
 

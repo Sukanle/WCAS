@@ -1,9 +1,9 @@
-#include "SKL/WCAS/Private/Harness/LaunchStrategy.h"
+#include "SKL/WCAS/Private/Harness/Linux/LaunchStrategy.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-using namespace skl::wcas::impl::harness;
+using namespace skl::wcas::impl::harness::linux;
 
 using namespace skl::wcas;
 

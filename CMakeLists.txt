@@ -85,7 +85,7 @@ if(WAYLAND_CORE_XML AND WAYLAND_PROTOCOLS_DIR)
         NAMES wayland-server-protocol.h
         PATHS /usr/include /usr/local/include
         DOC "Directory holding wayland-server-protocol.h")
-    set(WCAS_WIRE_META_H "${CMAKE_CURRENT_SOURCE_DIR}/include/SKL/WCAS/Private/Proxy/WireMeta.h")
+    set(WCAS_WIRE_META_H "${CMAKE_CURRENT_SOURCE_DIR}/include/SKL/WCAS/Private/Proxy/Linux/WireMeta.h")
     set(WCAS_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
     set(WCAS_EXT_WIRE_META_CPP "${WCAS_GENERATED_DIR}/wire_meta.cpp")
     add_custom_command(
@@ -186,10 +186,10 @@ add_library(
     WCAS
     SHARED
         src/SKL/WCAS/Error.cpp
-        src/SKL/WCAS/DMABUF.cpp
         src/SKL/WCAS/ControlledApp.cpp
         src/SKL/WCAS/ComputerUse.cpp
         src/SKL/WCAS/Controller.cpp
+        src/SKL/WCAS/Private/DMABUF/Linux/Probe.cpp
         src/SKL/WCAS/Private/Capture/Fallback.cpp
         src/SKL/WCAS/Private/Capture/Linux/Backends.cpp
         src/SKL/WCAS/Private/Capture/Linux/Compositor.cpp
@@ -201,32 +201,32 @@ add_library(
         src/SKL/WCAS/Private/Geometry/Linux/Compositor.cpp
         src/SKL/WCAS/Private/Geometry/Linux/Parsers.cpp
         src/SKL/WCAS/Private/Geometry/Linux/ProcessTree.cpp
-        src/SKL/WCAS/Private/Proxy/Conn.cpp
-        src/SKL/WCAS/Private/Proxy/Input.cpp
-        src/SKL/WCAS/Private/Proxy/Interfaces.cpp
-        src/SKL/WCAS/Private/Proxy/Keymap.cpp
-        src/SKL/WCAS/Private/Proxy/Keysym.cpp
-        src/SKL/WCAS/Private/Proxy/Reactor.cpp
-        src/SKL/WCAS/Private/Proxy/CaptureSlot.cpp
-        src/SKL/WCAS/Private/Proxy/CaptureScheduler.cpp
-        src/SKL/WCAS/Private/Proxy/DMABUF/Vulkan.cpp
-        src/SKL/WCAS/Private/Proxy/DMABUF/EGL.cpp
+        src/SKL/WCAS/Private/Proxy/Linux/Conn.cpp
+        src/SKL/WCAS/Private/Proxy/Linux/Input.cpp
+        src/SKL/WCAS/Private/Proxy/Linux/Interfaces.cpp
+        src/SKL/WCAS/Private/Proxy/Linux/Keymap.cpp
+        src/SKL/WCAS/Private/Proxy/Linux/Keysym.cpp
+        src/SKL/WCAS/Private/Proxy/Linux/Reactor.cpp
+        src/SKL/WCAS/Private/Proxy/Linux/CaptureSlot.cpp
+        src/SKL/WCAS/Private/Proxy/Linux/CaptureScheduler.cpp
+        src/SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.cpp
+        src/SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.cpp
         ${WCAS_WIRE_META_SOURCES}
-        src/SKL/WCAS/Private/Harness/Session.cpp
-        src/SKL/WCAS/Private/Harness/ProcessHost.cpp
-        src/SKL/WCAS/Private/Harness/FocusBackend.cpp
-        src/SKL/WCAS/Private/Harness/LaunchStrategy.cpp
-        src/SKL/WCAS/Private/Harness/X11Input.cpp
-        src/SKL/WCAS/Private/Harness/HealthMonitor.cpp
-        src/SKL/WCAS/Private/Harness/TargetSelector.cpp
-        src/SKL/WCAS/Private/Harness/CaptureSource.cpp
-        src/SKL/WCAS/Private/Harness/WindowSource.cpp
-        src/SKL/WCAS/Private/Harness/FrameBus.cpp)
+        src/SKL/WCAS/Private/Harness/Linux/Session.cpp
+        src/SKL/WCAS/Private/Harness/POSIX/ProcessHost.cpp
+        src/SKL/WCAS/Private/Harness/Linux/FocusBackend.cpp
+        src/SKL/WCAS/Private/Harness/Linux/LaunchStrategy.cpp
+        src/SKL/WCAS/Private/Harness/Linux/X11Input.cpp
+        src/SKL/WCAS/Private/Harness/Linux/HealthMonitor.cpp
+        src/SKL/WCAS/Private/Harness/Linux/TargetSelector.cpp
+        src/SKL/WCAS/Private/Harness/Linux/CaptureSource.cpp
+        src/SKL/WCAS/Private/Harness/Linux/WindowSource.cpp
+        src/SKL/WCAS/Private/Harness/POSIX/FrameBus.cpp)
 add_library(WCAS::WCAS ALIAS WCAS)
-add_library(wcas-ipc STATIC src/SKL/WCAS/Private/IPC/Protocol.cpp src/SKL/WCAS/Private/IPC/Server.cpp)
+add_library(wcas-ipc STATIC src/SKL/WCAS/Private/IPC/POSIX/Protocol.cpp src/SKL/WCAS/Private/IPC/POSIX/Server.cpp)
 target_include_directories(wcas-ipc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(wcas-ipc PUBLIC Boost::json Boost::system Threads::Threads)
-add_library(wcas-sdm STATIC src/SKL/WCAS/Private/SDM/Channel.cpp)
+add_library(wcas-sdm STATIC src/SKL/WCAS/Private/SDM/POSIX/Channel.cpp)
 target_include_directories(wcas-sdm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(wcas-sdm PUBLIC Boost::system Threads::Threads)
 target_compile_definitions(WCAS PRIVATE WCAS_BUILDING_LIBRARY=1)
@@ -267,7 +267,7 @@ endif()
 
 add_executable(wcas-example main.cpp)
 target_link_libraries(wcas-example PRIVATE WCAS::WCAS)
-add_executable(proton-inject proton-inject.cpp src/SKL/WCAS/Private/Harness/ProfileConfig.cpp)
+add_executable(proton-inject proton-inject.cpp src/SKL/WCAS/Private/Harness/POSIX/ProfileConfig.cpp)
 target_link_libraries(
     proton-inject PRIVATE WCAS::WCAS wcas-ipc wcas-sdm Boost::program_options ${WCAS_CMDLY_TARGET}
                           tomlplusplus::tomlplusplus)
@@ -290,7 +290,7 @@ if(BUILD_TESTING)
     endfunction()
 
     # ---- TOML launch profile parser ----
-    add_executable(wcas-profile-config tests/profile_config.cpp src/SKL/WCAS/Private/Harness/ProfileConfig.cpp)
+    add_executable(wcas-profile-config tests/profile_config.cpp src/SKL/WCAS/Private/Harness/POSIX/ProfileConfig.cpp)
     target_link_libraries(wcas-profile-config PRIVATE tomlplusplus::tomlplusplus)
     target_include_directories(wcas-profile-config PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_options(wcas-profile-config PRIVATE -UNDEBUG)

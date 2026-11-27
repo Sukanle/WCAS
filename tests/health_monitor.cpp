@@ -1,11 +1,11 @@
-#include "SKL/WCAS/Private/Harness/HealthMonitor.h"
+#include "SKL/WCAS/Private/Harness/Linux/HealthMonitor.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <iterator>
 #include <string>
 
-using namespace skl::wcas::impl::harness;
+using namespace skl::wcas::impl::harness::linux;
 
 namespace {
 

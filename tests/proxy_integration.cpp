@@ -1,4 +1,4 @@
-#include "SKL/WCAS/Private/Proxy/Conn.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
 
 #ifdef _WIN32
 #else
@@ -17,7 +17,7 @@
 #include <thread>
 #include <vector>
 
-using namespace skl::wcas::impl::proxy;
+using namespace skl::wcas::impl::proxy::linux;
 
 namespace {
 void put(std::vector<char> &message, uint32_t value) {
@@ -124,9 +124,9 @@ int main() {
     int compositor_pair[2]{};
     assert(::socketpair(AF_UNIX, SOCK_STREAM, 0, app_pair) == 0);
     assert(::socketpair(AF_UNIX, SOCK_STREAM, 0, compositor_pair) == 0);
-    auto state = std::make_shared<skl::wcas::impl::proxy::ConnState>();
+    auto state = std::make_shared<skl::wcas::impl::proxy::linux::ConnState>();
     std::thread proxy_thread([&] {
-        skl::wcas::impl::proxy::Connection bridge(app_pair[0], compositor_pair[0], state);
+        skl::wcas::impl::proxy::linux::Connection bridge(app_pair[0], compositor_pair[0], state);
         bridge.run();
     });
 
@@ -217,7 +217,7 @@ int main() {
         assert(::fcntl(state->shm_pools.at(9).fd, F_GETFD) >= 0);
     }
     cv::Mat image;
-    assert(skl::wcas::impl::proxy::capture_shm(state, image));
+    assert(skl::wcas::impl::proxy::linux::capture_shm(state, image));
     assert(image.cols == 2 && image.rows == 2);
     assert(image.at<cv::Vec3b>(0, 0)[2] == 0);
     assert(state->commit_count.load() == 1);
@@ -235,7 +235,7 @@ int main() {
     send_message(app_pair[1], clear_commit);
     (void)receive(compositor_pair[1]);
     cv::Mat cleared_image;
-    assert(!skl::wcas::impl::proxy::capture_shm(state, cleared_image));
+    assert(!skl::wcas::impl::proxy::linux::capture_shm(state, cleared_image));
 
     auto restore_attach = message(7, 1);
     put(restore_attach, 10);
@@ -248,13 +248,13 @@ int main() {
     finish(restore_commit);
     send_message(app_pair[1], restore_commit);
     (void)receive(compositor_pair[1]);
-    assert(skl::wcas::impl::proxy::capture_shm(state, cleared_image));
+    assert(skl::wcas::impl::proxy::linux::capture_shm(state, cleared_image));
     state->surface_to_toplevel[7] = 20;
     state->toplevels[20] = {7, std::string("target.app"), std::string("Target window")};
     {
         // `list_windows` must surface the toplevel with its metadata and size.
         bool found = false;
-        for (const auto &window : skl::wcas::impl::proxy::list_windows(state)) {
+        for (const auto &window : skl::wcas::impl::proxy::linux::list_windows(state)) {
             if (window.surface_id == 7
                 && window.app_id
                 && *window.app_id == "target.app"
@@ -266,16 +266,16 @@ int main() {
         }
         assert(found);
     }
-    skl::wcas::impl::proxy::set_capture_target(state, std::string("target.app"), std::string("Target window"));
-    assert(skl::wcas::impl::proxy::capture_shm(state, cleared_image));
+    skl::wcas::impl::proxy::linux::set_capture_target(state, std::string("target.app"), std::string("Target window"));
+    assert(skl::wcas::impl::proxy::linux::capture_shm(state, cleared_image));
     // A requested target that matches nothing must fail instead of silently
     // returning an unrelated surface's frame.
-    skl::wcas::impl::proxy::set_capture_target(state, std::string("missing.app"), std::nullopt);
-    assert(!skl::wcas::impl::proxy::capture_shm(state, cleared_image));
-    skl::wcas::impl::proxy::set_capture_target(state, std::nullopt, std::string("Missing title"));
-    assert(!skl::wcas::impl::proxy::capture_shm(state, cleared_image));
-    skl::wcas::impl::proxy::set_capture_target(state, std::nullopt, std::nullopt);
-    assert(skl::wcas::impl::proxy::capture_shm(state, cleared_image));
+    skl::wcas::impl::proxy::linux::set_capture_target(state, std::string("missing.app"), std::nullopt);
+    assert(!skl::wcas::impl::proxy::linux::capture_shm(state, cleared_image));
+    skl::wcas::impl::proxy::linux::set_capture_target(state, std::nullopt, std::string("Missing title"));
+    assert(!skl::wcas::impl::proxy::linux::capture_shm(state, cleared_image));
+    skl::wcas::impl::proxy::linux::set_capture_target(state, std::nullopt, std::nullopt);
+    assert(skl::wcas::impl::proxy::linux::capture_shm(state, cleared_image));
 
     auto destroy_buffer = message(10, 0);
     finish(destroy_buffer);
@@ -288,7 +288,7 @@ int main() {
     assert(state->shm_buffers.find(10) == state->shm_buffers.end());
     assert(state->shm_pools.find(9) == state->shm_pools.end());
     cv::Mat retained_image;
-    assert(skl::wcas::impl::proxy::capture_shm(state, retained_image));
+    assert(skl::wcas::impl::proxy::linux::capture_shm(state, retained_image));
     assert(retained_image.cols == 2 && retained_image.rows == 2);
 
     // ---- compositor-reported pointer position ----
@@ -431,7 +431,7 @@ int main() {
     {
         std::lock_guard lock(state->data_mutex);
         auto &surf = state->surfaces[61];
-        surf.committed_frame = skl::wcas::impl::proxy::RetainedShm{};
+        surf.committed_frame = skl::wcas::impl::proxy::linux::RetainedShm{};
         surf.committed_frame->width = 800;
         surf.committed_frame->height = 600;
         surf.last_commit_seq = 999;
@@ -440,15 +440,15 @@ int main() {
     {
         bool saw_toplevel = false;
         bool saw_inherited = false;
-        for (const auto &window : skl::wcas::impl::proxy::list_windows(state)) {
+        for (const auto &window : skl::wcas::impl::proxy::linux::list_windows(state)) {
             if (window.surface_id == 60) {
-                assert(window.origin == skl::wcas::impl::proxy::WindowOrigin::Toplevel);
+                assert(window.origin == skl::wcas::impl::proxy::linux::WindowOrigin::Toplevel);
                 assert(window.app_id && *window.app_id == "platformprocess.exe");
                 saw_toplevel = true;
             }
             if (window.surface_id == 61) {
                 // Metadata must come from the parent chain, not be empty.
-                assert(window.origin == skl::wcas::impl::proxy::WindowOrigin::Subsurface);
+                assert(window.origin == skl::wcas::impl::proxy::linux::WindowOrigin::Subsurface);
                 assert(window.app_id && *window.app_id == "platformprocess.exe");
                 assert(window.title && *window.title == "UIPlatform");
                 assert(window.width == 800 && window.height == 600);
@@ -471,9 +471,9 @@ int main() {
     }
     // The toplevel object is gone, but this is still the actively rendered
     // surface, so it keeps its last known name and stays selectable.
-    for (const auto &window : skl::wcas::impl::proxy::list_windows(state)) {
+    for (const auto &window : skl::wcas::impl::proxy::linux::list_windows(state)) {
         if (window.surface_id == 61) {
-            assert(window.origin == skl::wcas::impl::proxy::WindowOrigin::Subsurface);
+            assert(window.origin == skl::wcas::impl::proxy::linux::WindowOrigin::Subsurface);
             assert(window.app_id && *window.app_id == "platformprocess.exe");
             assert(window.title && *window.title == "UIPlatform");
         }
@@ -497,9 +497,9 @@ int main() {
             assert(it->second.title && *it->second.title == "UIPlatform");
         }
     }
-    for (const auto &window : skl::wcas::impl::proxy::list_windows(state)) {
+    for (const auto &window : skl::wcas::impl::proxy::linux::list_windows(state)) {
         if (window.surface_id == 61) {
-            assert(window.origin == skl::wcas::impl::proxy::WindowOrigin::Subsurface);
+            assert(window.origin == skl::wcas::impl::proxy::linux::WindowOrigin::Subsurface);
             assert(window.app_id && *window.app_id == "platformprocess.exe");
             assert(window.title && *window.title == "UIPlatform");
         }
@@ -515,12 +515,12 @@ int main() {
         state->surface_to_toplevel[70] = 80;
         state->toplevels[80] = {70, std::string("shell.app"), std::string("Shell window")};
         auto &recent = state->surfaces[71];
-        recent.committed_frame = skl::wcas::impl::proxy::RetainedShm{};
+        recent.committed_frame = skl::wcas::impl::proxy::linux::RetainedShm{};
         recent.committed_frame->width = 1'280;
         recent.committed_frame->height = 720;
         recent.last_commit_seq = 1'000;
         auto &stale = state->surfaces[72];
-        stale.committed_frame = skl::wcas::impl::proxy::RetainedShm{};
+        stale.committed_frame = skl::wcas::impl::proxy::linux::RetainedShm{};
         stale.committed_frame->width = 640;
         stale.committed_frame->height = 480;
         stale.last_commit_seq = 10;
@@ -528,15 +528,15 @@ int main() {
     {
         bool recent_named = false;
         bool stale_bare = false;
-        for (const auto &window : skl::wcas::impl::proxy::list_windows(state)) {
+        for (const auto &window : skl::wcas::impl::proxy::linux::list_windows(state)) {
             if (window.surface_id == 71) {
-                assert(window.origin == skl::wcas::impl::proxy::WindowOrigin::Subsurface);
+                assert(window.origin == skl::wcas::impl::proxy::linux::WindowOrigin::Subsurface);
                 assert(window.app_id && *window.app_id == "shell.app");
                 assert(window.title && *window.title == "Shell window");
                 recent_named = true;
             }
             if (window.surface_id == 72) {
-                assert(window.origin == skl::wcas::impl::proxy::WindowOrigin::Bare);
+                assert(window.origin == skl::wcas::impl::proxy::linux::WindowOrigin::Bare);
                 assert(!window.app_id && !window.title);
                 stale_bare = true;
             }

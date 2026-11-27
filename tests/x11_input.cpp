@@ -1,12 +1,12 @@
 // Compile/contract check for the X11 input provider. Actual XTest injection is
 // environment-dependent; this test only pins the provider surface and the
 // no-display failure behavior.
-#include "SKL/WCAS/Private/Harness/X11Input.h"
+#include "SKL/WCAS/Private/Harness/Linux/X11Input.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-using namespace skl::wcas::impl::harness;
+using namespace skl::wcas::impl::harness::linux;
 
 using namespace skl::wcas;
 

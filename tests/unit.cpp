@@ -1,10 +1,10 @@
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Error.h"
 
-#include "SKL/WCAS/Private/Proxy/Conn.h"
-#include "SKL/WCAS/Private/Proxy/WireMeta.h"
-#include "SKL/WCAS/Private/Harness/Session.h"
-#include "SKL/WCAS/Private/Proxy/Interfaces.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
+#include "SKL/WCAS/Private/Proxy/Linux/WireMeta.h"
+#include "SKL/WCAS/Private/Harness/Linux/Session.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Interfaces.h"
 
 #ifdef _WIN32
 #else
@@ -16,37 +16,37 @@
 #include <memory>
 #include <string>
 
-using namespace skl::wcas::impl::proxy;
-using namespace skl::wcas::impl::harness::detail;
+using namespace skl::wcas::impl::proxy::linux;
+using namespace skl::wcas::impl::harness::linux::detail;
 
 
 int main() {
-    const auto *shm = skl::wcas::impl::proxy::wire::find("wl_shm");
+    const auto *shm = skl::wcas::impl::proxy::linux::wire::find("wl_shm");
     assert(shm != nullptr);
     assert(shm->request_count > 0);
     assert(std::string(shm->requests[0].name) == "create_pool");
     assert(std::string(shm->requests[0].signature) == "nhi");
-    const auto *keyboard = skl::wcas::impl::proxy::wire::find("wl_keyboard");
+    const auto *keyboard = skl::wcas::impl::proxy::linux::wire::find("wl_keyboard");
     assert(keyboard != nullptr);
     assert(keyboard->event_count > 3);
     assert(std::string(keyboard->events[3].name) == "key");
     assert(std::string(keyboard->events[3].signature) == "uuuu");
-    const auto *text_input = skl::wcas::impl::proxy::wire::find("zwp_text_input_v3");
+    const auto *text_input = skl::wcas::impl::proxy::linux::wire::find("zwp_text_input_v3");
     assert(text_input != nullptr);
     assert(std::string(text_input->events[3].name) == "commit_string");
     assert(std::string(text_input->events[3].signature) == "?s");
     assert(std::string(text_input->events[5].name) == "done");
     assert(std::string(text_input->events[5].signature) == "u");
-    assert(skl::wcas::impl::proxy::wire::find("wl_not_a_real_interface") == nullptr);
-    for (size_t i = 0; i < skl::wcas::impl::proxy::wire::core_interface_count(); ++i) {
-        const auto &iface = skl::wcas::impl::proxy::wire::core_interfaces()[i];
+    assert(skl::wcas::impl::proxy::linux::wire::find("wl_not_a_real_interface") == nullptr);
+    for (size_t i = 0; i < skl::wcas::impl::proxy::linux::wire::core_interface_count(); ++i) {
+        const auto &iface = skl::wcas::impl::proxy::linux::wire::core_interfaces()[i];
         for (size_t opcode = 0; opcode < iface.request_count; ++opcode)
             assert(iface.requests[opcode].opcode == opcode);
         for (size_t opcode = 0; opcode < iface.event_count; ++opcode)
             assert(iface.events[opcode].opcode == opcode);
     }
-    for (size_t i = 0; i < skl::wcas::impl::proxy::wire::extension_interface_count(); ++i) {
-        const auto &iface = skl::wcas::impl::proxy::wire::extension_interfaces()[i];
+    for (size_t i = 0; i < skl::wcas::impl::proxy::linux::wire::extension_interface_count(); ++i) {
+        const auto &iface = skl::wcas::impl::proxy::linux::wire::extension_interfaces()[i];
         for (size_t opcode = 0; opcode < iface.request_count; ++opcode)
             assert(iface.requests[opcode].opcode == opcode);
         for (size_t opcode = 0; opcode < iface.event_count; ++opcode)
@@ -63,14 +63,14 @@ int main() {
     auto builder = skl::wcas::ComputerUse::builder().for_proton().bridge_geometry(1'280, 800);
     (void)builder;
     // Registry filtering is a lightweight name table (no protocol bindings).
-    assert(skl::wcas::impl::proxy::is_allowed_global("wl_compositor"));
-    assert(skl::wcas::impl::proxy::is_allowed_global("wl_shm"));
-    assert(skl::wcas::impl::proxy::is_allowed_global("xdg_wm_base"));
-    assert(skl::wcas::impl::proxy::is_allowed_global("zwp_linux_dmabuf_v1"));
-    assert(!skl::wcas::impl::proxy::is_allowed_global("zwlr_foreign_toplevel_manager_v1"));
-    assert(!skl::wcas::impl::proxy::is_allowed_global("unknown_private_interface"));
-    assert(skl::wcas::impl::proxy::is_denied_global("ext_session_lock_manager_v1"));
-    assert(!skl::wcas::impl::proxy::is_denied_global("wl_compositor"));
+    assert(skl::wcas::impl::proxy::linux::is_allowed_global("wl_compositor"));
+    assert(skl::wcas::impl::proxy::linux::is_allowed_global("wl_shm"));
+    assert(skl::wcas::impl::proxy::linux::is_allowed_global("xdg_wm_base"));
+    assert(skl::wcas::impl::proxy::linux::is_allowed_global("zwp_linux_dmabuf_v1"));
+    assert(!skl::wcas::impl::proxy::linux::is_allowed_global("zwlr_foreign_toplevel_manager_v1"));
+    assert(!skl::wcas::impl::proxy::linux::is_allowed_global("unknown_private_interface"));
+    assert(skl::wcas::impl::proxy::linux::is_denied_global("ext_session_lock_manager_v1"));
+    assert(!skl::wcas::impl::proxy::linux::is_denied_global("wl_compositor"));
 
     assert(skl::wcas::error_message(skl::wcas::make_error_code(skl::wcas::errc::feature_not_implemented))
                .find("not implemented")
@@ -93,21 +93,21 @@ int main() {
     // tracked: keying sessions by pid used to hide every connection but the
     // last, which made a second window invisible to `list`/`target`.
     {
-        auto first = std::make_shared<skl::wcas::impl::proxy::ConnState>();
+        auto first = std::make_shared<skl::wcas::impl::proxy::linux::ConnState>();
         first->owner_pid = 4'242;
         first->connected = true;
-        auto second = std::make_shared<skl::wcas::impl::proxy::ConnState>();
+        auto second = std::make_shared<skl::wcas::impl::proxy::linux::ConnState>();
         second->owner_pid = 4'242;
         second->connected = true;
-        skl::wcas::impl::harness::detail::register_session(4'242, first);
-        skl::wcas::impl::harness::detail::register_session(4'242, second);
+        skl::wcas::impl::harness::linux::detail::register_session(4'242, first);
+        skl::wcas::impl::harness::linux::detail::register_session(4'242, second);
         size_t seen = 0;
-        for (const auto &session : skl::wcas::impl::harness::detail::sessions_for(4'242, "")) {
+        for (const auto &session : skl::wcas::impl::harness::linux::detail::sessions_for(4'242, "")) {
             if (session->owner_pid == 4'242) ++seen;
         }
         assert(seen == 2);
-        skl::wcas::impl::harness::detail::erase_sessions_for(4'242);
-        assert(skl::wcas::impl::harness::detail::sessions_for(4'242, "").empty());
+        skl::wcas::impl::harness::linux::detail::erase_sessions_for(4'242);
+        assert(skl::wcas::impl::harness::linux::detail::sessions_for(4'242, "").empty());
     }
 
     // A detached `wineserver` is the normal case for umu/Proton: it connects to
@@ -123,28 +123,28 @@ int main() {
         const auto exe_len = ::readlink("/proc/self/exe", self_exe, sizeof(self_exe) - 1);
         assert(exe_len > 0);
 
-        auto state = std::make_shared<skl::wcas::impl::proxy::ConnState>();
+        auto state = std::make_shared<skl::wcas::impl::proxy::linux::ConnState>();
         state->owner_pid = orphan_owner;
         state->connected = true;
         state->capturable_surface = true;
-        skl::wcas::impl::harness::detail::register_session(orphan_owner, state);
+        skl::wcas::impl::harness::linux::detail::register_session(orphan_owner, state);
 
         // pid-only lookup must miss it: the chain from `orphan_owner` never
         // contains `unrelated_root`.
-        assert(!skl::wcas::impl::harness::detail::session_for(unrelated_root));
+        assert(!skl::wcas::impl::harness::linux::detail::session_for(unrelated_root));
 
         // The command line / executable fallback must find it.
         const std::string exe_pattern = std::string(self_exe, static_cast<size_t>(exe_len));
-        assert(skl::wcas::impl::harness::detail::session_for(unrelated_root, exe_pattern) == state);
+        assert(skl::wcas::impl::harness::linux::detail::session_for(unrelated_root, exe_pattern) == state);
 
         // An unrelated pattern must still miss it, so the fallback cannot match
         // every session in the process.
-        assert(!skl::wcas::impl::harness::detail::session_for(unrelated_root, "definitely-not-this-binary"));
+        assert(!skl::wcas::impl::harness::linux::detail::session_for(unrelated_root, "definitely-not-this-binary"));
 
         // An invalid regex must be ignored rather than throw.
-        assert(!skl::wcas::impl::harness::detail::session_for(unrelated_root, "([unclosed"));
+        assert(!skl::wcas::impl::harness::linux::detail::session_for(unrelated_root, "([unclosed"));
 
-        skl::wcas::impl::harness::detail::erase_sessions_for(orphan_owner);
+        skl::wcas::impl::harness::linux::detail::erase_sessions_for(orphan_owner);
     }
     return 0;
 }

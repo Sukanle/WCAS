@@ -1,0 +1,58 @@
+#pragma once
+
+#include <stdint.h>
+
+#include <chrono>
+#include <string>
+#include <vector>
+
+#include "SKL/WCAS/Private/Config.h"
+
+namespace WCAS_IMPL dmabuf::linux {
+
+/// Result of a single DMA-BUF sync probe.
+struct ProbeResult {
+    std::string name;
+    bool passed = false;
+    std::string detail;
+    std::chrono::microseconds elapsed{};
+};
+
+/// A full probe run: basic fd info plus each individual result.
+struct ProbeResults {
+    std::string basic_info;
+    std::vector<ProbeResult> results;
+
+    /// Multi-line human-readable report (mirrors the Rust probe's `report()`).
+    [[nodiscard]] std::string report() const;
+};
+
+/// Non-destructive DMA-BUF synchronisation capability probe.
+///
+/// Exercises `DMA_BUF_IOCTL_SYNC`, `DMA_BUF_IOCTL_EXPORT_SYNC_FILE` (READ /
+/// WRITE / READ|WRITE), `poll()` on both directions and the io_uring
+/// `POLL_ADD` single-shot and multishot paths. The caller owns `fd`.
+class DMABUFSyncProbe {
+public:
+    explicit DMABUFSyncProbe(int fd) noexcept
+        : _fd(fd) {}
+
+    [[nodiscard]] std::string basic_info() const;
+    [[nodiscard]] ProbeResult validate_fd() const;
+    [[nodiscard]] ProbeResult test_sync_ioctl() const;
+    [[nodiscard]] ProbeResult test_export_sync_file(uint32_t flags, const char *label) const;
+    [[nodiscard]] ProbeResult test_poll(int16_t events, const char *label, int timeout_ms) const;
+    [[nodiscard]] ProbeResult test_io_uring_poll(uint32_t events, const char *label, uint64_t timeout_ms) const;
+    [[nodiscard]] ProbeResult test_io_uring_multishot(uint32_t events, const char *label) const;
+    [[nodiscard]] ProbeResults run_all() const;
+
+private:
+    int _fd = -1;
+};
+
+/// Record a discovered DMA-BUF fd for the `testdmabuf` CLI command (deduped).
+void track_dmabuf_fd(int fd);
+[[nodiscard]] std::vector<int> tracked_dmabuf_fds();
+void clear_tracked_dmabuf_fds();
+
+}   // namespace dmabuf::linux

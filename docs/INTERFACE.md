@@ -16,31 +16,32 @@ WCAS 的后端不是一棵继承树：capture、输入、窗口、传输和帧�
 
 > 公共头根目录为 `include/SKL/WCAS/`；私有头与实现分别位于 `include/SKL/WCAS/Private/` 和 `src/SKL/WCAS/Private/`。表中 `{h,cpp}` 表示同名头文件与源文件。
 
-| 能力               | 契约/实现                                | 说明                                                                                  |
-| ------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| 输入设备           | `include/SKL/WCAS/Controller.h`          | `DeviceInfo` / `PointerController` / `KeyboardController` / `GamepadController`       |
-| 输入 provider      | `src/SKL/WCAS/Controller.cpp`            | native 私有 seat；XWayland 选择 `X11InputDevice`                                      |
-| 应用门面           | `src/SKL/WCAS/ControlledApp.cpp`         | 公共 `ControlledApp` 方法实现                                                         |
-| 会话工厂           | `src/SKL/WCAS/ComputerUse.cpp`           | 公共 `ComputerUse` / `ComputerUseBuilder` 实现                                        |
-| X11 输入           | `Private/Harness/X11Input.{h,cpp}`       | Xlib + XTest；实现现有 Controller 能力                                                |
-| 截图               | `include/SKL/WCAS/Capture.h`             | `CaptureInfo` / `CaptureSource`                                                       |
-| 截图 provider      | `Private/Harness/CaptureSource.{h,cpp}`  | AutoCaptureSource / shm / DMA-BUF / KMS / grim / X11                                  |
-| 截图后端           | `Private/Capture/{,Linux/}`              | `ScreenBackend` + `capture_first`；Linux grim/spectacle/gnome/KMS                     |
-| 合成器协议         | `Private/Compositor/Linux/`              | X11/XComposite 抓取与窗口枚举、XWayland bridge                                        |
-| DMA-BUF 解码       | `Private/Proxy/DMABUF/Decoder.h`         | `DmaBufDecoder` + Auto/Vulkan/EGL/Mmap                                                |
-| 推帧               | `include/SKL/WCAS/Frame.h`               | `FrameSink` / `FrameView` / `SinkPolicy`                                              |
-| 推帧调度           | `Private/Harness/FrameBus.{h,cpp}`       | per-sink mailbox、worker/shared dispatcher、背压                                      |
-| 窗口枚举/几何      | `include/SKL/WCAS/Window.h`              | `WindowEnumerator` / `WindowResolver`                                                 |
-| 窗口 runtime       | `Private/Harness/WindowSource.{h,cpp}`   | native proxy / X11 枚举，geometry 回退                                                |
-| 窗口几何后端       | `Private/Geometry/{,Linux/}`             | `Resolver` + `find_window`；Linux sway/hyprland/xdotool、/proc 进程树                 |
-| 传输描述           | `include/SKL/WCAS/Transport.h`           | `TransportKind` / `TransportCapability` / `TargetId` / `LaunchSpec` / `SessionHandle` |
-| `TransportBackend` | `include/SKL/WCAS/Transport.h`           | 预留描述接口，无生产 provider                                                         |
-| 进程               | `Private/Harness/ProcessHost.{h,cpp}`    | fork/exec、进程组、PDEATHSIG、terminate                                               |
-| 会话上下文         | `Private/Harness/SessionContext.h`       | capture/window/input 共用的 transport/session 状态                                    |
-| 焦点               | `Private/Harness/FocusBackend.{h,cpp}`   | `FocusBackend`：available/set_allowed/allowed/apply                                   |
-| 健康               | `Private/Harness/HealthMonitor.{h,cpp}`  | alive/connected/commit/presented                                                      |
-| 目标选择           | `Private/Harness/TargetSelector.{h,cpp}` | index 与 `TargetId` 选择                                                              |
-| 启动策略           | `Private/Harness/LaunchStrategy.{h,cpp}` | `LaunchStrategy` 描述/排序；native → XWayland                                         |
+| 能力               | 契约/实现                                      | 说明                                                                                  |
+| ------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 输入设备           | `include/SKL/WCAS/Controller.h`                | `DeviceInfo` / `PointerController` / `KeyboardController` / `GamepadController`       |
+| 输入 provider      | `src/SKL/WCAS/Controller.cpp`                  | native 私有 seat；XWayland 选择 `X11InputDevice`                                      |
+| 应用门面           | `src/SKL/WCAS/ControlledApp.cpp`               | 公共 `ControlledApp` 方法实现                                                         |
+| 会话工厂           | `src/SKL/WCAS/ComputerUse.cpp`                 | 公共 `ComputerUse` / `ComputerUseBuilder` 实现                                        |
+| X11 输入           | `Private/Harness/Linux/X11Input.{h,cpp}`       | Xlib + XTest；实现现有 Controller 能力                                                |
+| 截图               | `include/SKL/WCAS/Capture.h`                   | `CaptureInfo` / `CaptureSource`                                                       |
+| 截图 provider      | `Private/Harness/Linux/CaptureSource.{h,cpp}`  | AutoCaptureSource / shm / DMA-BUF / KMS / grim / X11                                  |
+| 截图后端           | `Private/Capture/{,Linux/}`                    | `ScreenBackend` + `capture_first`；Linux grim/spectacle/gnome/KMS                     |
+| 合成器协议         | `Private/Compositor/Linux/`                    | X11/XComposite 抓取与窗口枚举、XWayland bridge                                        |
+| DMA-BUF 诊断       | `Private/DMABUF/Linux/`                        | `DMABUFSyncProbe`、ioctl/poll/io_uring 能力探针                                       |
+| DMA-BUF 解码       | `Private/Proxy/Linux/DMABUF/Decoder.h`         | `DmaBufDecoder` + Auto/Vulkan/EGL/Mmap                                                |
+| 推帧               | `include/SKL/WCAS/Frame.h`                     | `FrameSink` / `FrameView` / `SinkPolicy`                                              |
+| 推帧调度           | `Private/Harness/POSIX/FrameBus.{h,cpp}`       | per-sink mailbox、worker/shared dispatcher、背压                                      |
+| 窗口枚举/几何      | `include/SKL/WCAS/Window.h`                    | `WindowEnumerator` / `WindowResolver`                                                 |
+| 窗口 runtime       | `Private/Harness/Linux/WindowSource.{h,cpp}`   | native proxy / X11 枚举，geometry 回退                                                |
+| 窗口几何后端       | `Private/Geometry/{,Linux/}`                   | `Resolver` + `find_window`；Linux sway/hyprland/xdotool、/proc 进程树                 |
+| 传输描述           | `include/SKL/WCAS/Transport.h`                 | `TransportKind` / `TransportCapability` / `TargetId` / `LaunchSpec` / `SessionHandle` |
+| `TransportBackend` | `include/SKL/WCAS/Transport.h`                 | 预留描述接口，无生产 provider                                                         |
+| 进程               | `Private/Harness/POSIX/ProcessHost.{h,cpp}`    | fork/exec、进程组、PDEATHSIG、terminate                                               |
+| 会话上下文         | `Private/Harness/Linux/SessionContext.h`       | capture/window/input 共用的 transport/session 状态                                    |
+| 焦点               | `Private/Harness/Linux/FocusBackend.{h,cpp}`   | `FocusBackend`：available/set_allowed/allowed/apply                                   |
+| 健康               | `Private/Harness/Linux/HealthMonitor.{h,cpp}`  | alive/connected/commit/presented                                                      |
+| 目标选择           | `Private/Harness/Linux/TargetSelector.{h,cpp}` | index 与 `TargetId` 选择                                                              |
+| 启动策略           | `Private/Harness/Linux/LaunchStrategy.{h,cpp}` | `LaunchStrategy` 描述/排序；native → XWayland                                         |
 | 专题文档：         |
 
 - [CONTROLLER.md](CONTROLLER.md)：Controller/ABIX 选型与成员适配器
@@ -62,10 +63,14 @@ namespace WCAS_IMPL geometry { ... }
 
 - `Private/Capture/Linux/` → `capture::linux`
 - `Private/Geometry/` → `geometry`
-- `Private/Harness/` → `harness`
-- `Private/Proxy/` → `proxy`
+- `Private/Geometry/Linux/` → `geometry::linux`
+- `Private/Harness/POSIX/` → `harness::posix`（POSIX 兼容平台共享）
+- `Private/Harness/Linux/` → `harness::linux`
+- `Private/Proxy/Linux/` → `proxy::linux`
 - `Private/Compositor/Linux/` → `compositor::linux`
-- `Private/IPC/`、`Private/SDM/` → `ipc`、`sdm`
+- `Private/IPC/POSIX/` → `ipc::posix`
+- `Private/SDM/POSIX/` → `sdm::posix`
+- `Private/DMABUF/Linux/` → `dmabuf::linux`
 
 公共契约类型（`WindowResolver`、`CaptureSource` 等）仍位于 `skl::wcas`；只有公共类的成员定义保留在该命名空间，例如 `ControlledApp.cpp` / `ComputerUse.cpp`。
 

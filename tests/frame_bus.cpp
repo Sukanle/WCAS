@@ -1,6 +1,6 @@
 // FrameBus fan-out/backpressure test. Uses the internal bus header so the
 // threading and queue policy are exercised, not just the ABIX contract.
-#include "SKL/WCAS/Private/Harness/FrameBus.h"
+#include "SKL/WCAS/Private/Harness/POSIX/FrameBus.h"
 
 #include <assert.h>
 #include <chrono>
@@ -13,7 +13,7 @@
 
 #include <opencv2/core.hpp>
 
-using namespace skl::wcas::impl::harness;
+using namespace skl::wcas::impl::harness::posix;
 
 namespace {
 

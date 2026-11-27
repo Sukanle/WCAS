@@ -28,17 +28,18 @@
 #include "SKL/WCAS/Private/Debug.h"
 #include "SKL/WCAS/Private/Compositor/Linux/XWayland.h"
 #include "SKL/WCAS/Private/Compositor/Linux/X11.h"
-#include "SKL/WCAS/Private/Harness/Session.h"
-#include "SKL/WCAS/Private/Harness/ProcessHost.h"
-#include "SKL/WCAS/Private/Harness/LaunchStrategy.h"
-#include "SKL/WCAS/Private/Harness/ControlledAppImpl.h"
+#include "SKL/WCAS/Private/Harness/Linux/Session.h"
+#include "SKL/WCAS/Private/Harness/POSIX/ProcessHost.h"
+#include "SKL/WCAS/Private/Harness/Linux/LaunchStrategy.h"
+#include "SKL/WCAS/Private/Harness/Linux/ControlledAppImpl.h"
 
 #include <fmt/base.h>
 
 namespace skl::wcas {
 
 using namespace impl;
-using namespace impl::harness;
+using namespace impl::harness::linux;
+using namespace impl::harness::posix;
 using namespace impl::compositor::linux;
 
 namespace {
@@ -107,7 +108,7 @@ struct ComputerUse::Impl {
     /// detached let them run during process exit and crash on static state.
     std::mutex connection_mutex;
     std::vector<std::thread> connection_threads;
-    std::vector<std::shared_ptr<proxy::ConnState>> connection_states;
+    std::vector<std::shared_ptr<proxy::linux::ConnState>> connection_states;
     /// Identity applied to the Xwayland root toplevel of the next bridge.
     std::mutex identity_mutex;
     std::optional<std::pair<std::string, std::string>> xwayland_identity;
@@ -272,7 +273,7 @@ result<ComputerUse> ComputerUse::create() {
                 ::close(client);
                 continue;
             }
-            auto session = std::make_shared<proxy::ConnState>();
+            auto session = std::make_shared<proxy::linux::ConnState>();
             session->owner_pid = credentials.pid;
             session->client_fd = client;
             {
@@ -282,7 +283,7 @@ result<ComputerUse> ComputerUse::create() {
                     session->xwayland_title_override = state->xwayland_identity->second;
                 }
             }
-            harness::detail::register_session(credentials.pid, session);
+            harness::linux::detail::register_session(credentials.pid, session);
             debug_trace(
                 DebugCategory::Harness, fmt::format("proxy accepted connection pid={} client_fd={} upstream_fd={}",
                                             credentials.pid, client, upstream));
@@ -290,10 +291,10 @@ result<ComputerUse> ComputerUse::create() {
                 std::lock_guard lock(state->connection_mutex);
                 state->connection_states.push_back(session);
                 state->connection_threads.emplace_back([client, upstream, session] {
-                    proxy::Connection(client, upstream, session).run();
+                    proxy::linux::Connection(client, upstream, session).run();
                     debug_trace(DebugCategory::Harness, fmt::format("proxy connection ended pid={} client_fd={}",
                                                             static_cast<long>(session->owner_pid), client));
-                    harness::detail::erase_session(session);
+                    harness::linux::detail::erase_session(session);
                 });
             }
         }
@@ -379,7 +380,7 @@ result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
         }
 
         // Native Wayland: wait for the proxy session to report a capturable surface.
-        std::shared_ptr<proxy::ConnState> session;
+        std::shared_ptr<proxy::linux::ConnState> session;
         // Whether any proxy session ever connected. A launcher exits after
         // spawning the game; the game's own connections may come and go while it
         // boots, so a momentary "no session right now" must not be read as a
@@ -395,7 +396,7 @@ result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
             // `child`. Matching on pid alone then never finds the session even
             // though it is connected and capturable, the 30s timeout expires and
             // the whole game gets killed and relaunched over XWayland.
-            session = harness::detail::session_for(child, match_regex);
+            session = harness::linux::detail::session_for(child, match_regex);
             if (session && session->connected.load()) session_seen = true;
             if (debug_enabled(DebugCategory::Harness)
                 && std::chrono::steady_clock::now() - last_trace >= std::chrono::seconds(1)) {

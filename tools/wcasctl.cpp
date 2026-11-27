@@ -1,5 +1,5 @@
-#include "SKL/WCAS/Private/IPC/Protocol.h"
-#include "SKL/WCAS/Private/SDM/Channel.h"
+#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
+#include "SKL/WCAS/Private/SDM/POSIX/Channel.h"
 
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/local/stream_protocol.hpp>
@@ -22,11 +22,11 @@
 
 #include <unistd.h>
 
-using namespace skl::wcas::impl::ipc;
-using namespace skl::wcas::impl::sdm;
+using namespace skl::wcas::impl::ipc::posix;
+using namespace skl::wcas::impl::sdm::posix;
 
-namespace ipc = skl::wcas::impl::ipc;
-namespace sdm = skl::wcas::impl::sdm;
+namespace ipc = skl::wcas::impl::ipc::posix;
+namespace sdm = skl::wcas::impl::sdm::posix;
 namespace po = boost::program_options;
 
 namespace {
