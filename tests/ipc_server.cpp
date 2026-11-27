@@ -12,7 +12,9 @@
 #include <thread>
 #include <unistd.h>
 
-namespace ipc = skl::wcas::ipc;
+using namespace skl::wcas::impl::ipc;
+
+namespace ipc = skl::wcas::impl::ipc;
 
 namespace {
 
@@ -36,7 +38,7 @@ int main() {
         std::filesystem::temp_directory_path() / ("wcas-ipc-test-" + std::to_string(::getpid()) + ".sock");
     std::filesystem::remove(socket_path);
 
-    ipc::IpcServer server(socket_path.string(), &handle);
+    ipc::Server server(socket_path.string(), &handle);
     std::string error;
     assert(server.start(error));
     assert(error.empty());

@@ -28,7 +28,7 @@
 #include <fmt/format.h>
 #include <vulkan/vulkan.h>
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 namespace {
 
 constexpr uint32_t drm_argb8888 = 0X34325241U;
@@ -771,7 +771,7 @@ const char *decoder_name(DmaBufDecoderKind kind) {
     return "unknown";
 }
 
-class VulkanDecoder {
+class VKDecoder {
 public:
     std::string name() const { return "vulkan"; }
     DmaBufDecoderKind kind() const { return DmaBufDecoderKind::Vulkan; }
@@ -804,7 +804,7 @@ public:
     }
 };
 
-class EglDecoder {
+class EGLDecoder {
 public:
     std::string name() const { return "egl"; }
     DmaBufDecoderKind kind() const { return DmaBufDecoderKind::Egl; }
@@ -837,7 +837,7 @@ public:
     }
 };
 
-class MmapDecoder {
+class MMAPDecoder {
 public:
     std::string name() const { return "mmap"; }
     DmaBufDecoderKind kind() const { return DmaBufDecoderKind::Mmap; }
@@ -879,9 +879,9 @@ public:
     DmaBufDecoderKind kind() const { return DmaBufDecoderKind::Auto; }
     bool available() const { return true; }
     bool supports(uint32_t fourcc, uint64_t modifier) const {
-        return mmap_.supports(fourcc, modifier)
-            || vulkan_.supports(fourcc, modifier)
-            || (egl_.available() && egl_.supports(fourcc, modifier));
+        return _mmap.supports(fourcc, modifier)
+            || _vulkan.supports(fourcc, modifier)
+            || (_egl.available() && _egl.supports(fourcc, modifier));
     }
 
     result<DmaBufDecoded> decode(const DmaBufDescriptor *descriptor) const {
@@ -895,20 +895,20 @@ public:
         const bool egl_selected = mode == CaptureKind::Egl
                                || (mode == CaptureKind::Auto
                                    && !vulkan_legal
-                                   && egl_.available()
-                                   && egl_.supports(descriptor->format, descriptor->modifier));
+                                   && _egl.available()
+                                   && _egl.supports(descriptor->format, descriptor->modifier));
 
         if (egl_selected) {
-            auto decoded = egl_.decode(descriptor);
+            auto decoded = _egl.decode(descriptor);
             if (decoded) return decoded;
             if (mode == CaptureKind::Egl) return decoder_error(errc::frame_capture_failed);
         }
         if (vulkan_legal) {
-            auto decoded = vulkan_.decode(descriptor);
+            auto decoded = _vulkan.decode(descriptor);
             if (decoded) return decoded;
         }
         if (linear) {
-            auto decoded = mmap_.decode(descriptor);
+            auto decoded = _mmap.decode(descriptor);
             if (decoded) return decoded;
         }
         trace_capture(fmt::format("{} | all DMA-BUF decoders failed", describe_dmabuf(*descriptor)));
@@ -916,31 +916,31 @@ public:
     }
 
 private:
-    VulkanDecoder vulkan_;
-    EglDecoder egl_;
-    MmapDecoder mmap_;
+    VKDecoder _vulkan;
+    EGLDecoder _egl;
+    MMAPDecoder _mmap;
 };
 
 const InterfaceMethod kVulkanMethods[] = {
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &VulkanDecoder::name),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, kind, &VulkanDecoder::kind),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, available, &VulkanDecoder::available),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, supports, &VulkanDecoder::supports),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, decode, &VulkanDecoder::decode),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &VKDecoder::name),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, kind, &VKDecoder::kind),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, available, &VKDecoder::available),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, supports, &VKDecoder::supports),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, decode, &VKDecoder::decode),
 };
 const InterfaceMethod kEglMethods[] = {
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &EglDecoder::name),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, kind, &EglDecoder::kind),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, available, &EglDecoder::available),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, supports, &EglDecoder::supports),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, decode, &EglDecoder::decode),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &EGLDecoder::name),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, kind, &EGLDecoder::kind),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, available, &EGLDecoder::available),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, supports, &EGLDecoder::supports),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, decode, &EGLDecoder::decode),
 };
 const InterfaceMethod kMmapMethods[] = {
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &MmapDecoder::name),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, kind, &MmapDecoder::kind),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, available, &MmapDecoder::available),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, supports, &MmapDecoder::supports),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, decode, &MmapDecoder::decode),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &MMAPDecoder::name),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, kind, &MMAPDecoder::kind),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, available, &MMAPDecoder::available),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, supports, &MMAPDecoder::supports),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, decode, &MMAPDecoder::decode),
 };
 const InterfaceMethod kAutoMethods[] = {
     SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &AutoDecoder::name),
@@ -1016,4 +1016,4 @@ bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride
     return true;
 }
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

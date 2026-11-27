@@ -1,9 +1,11 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
-namespace skl::wcas::proxy::wire {
+namespace WCAS_IMPL proxy::wire {
 
 /// One wire message: the signature uses the Wayland wire alphabet
 /// `i u f s o n a h`, with a leading `?` marking a nullable object/string.
@@ -43,4 +45,4 @@ size_t core_interface_count();
 /// Look up an interface's wire metadata by protocol name, or nullptr.
 const InterfaceMeta *find(const char *name);
 
-}   // namespace skl::wcas::proxy::wire
+}   // namespace proxy::wire

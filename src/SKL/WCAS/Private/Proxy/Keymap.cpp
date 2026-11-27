@@ -9,7 +9,7 @@
 
 #include "SKL/WCAS/Private/Proxy/Keymap.h"
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 uint32_t keysym_for_codepoint(uint32_t codepoint) {
     switch (codepoint) {
@@ -41,25 +41,25 @@ void Keymap::StateDeleter::operator()(xkb_state *value) const noexcept {
 Keymap Keymap::parse(const std::string &text) {
     Keymap result;
     if (text.empty()) return result;
-    result.context_.reset(xkb_context_new(XKB_CONTEXT_NO_FLAGS));
-    if (!result.context_) return Keymap{};
-    result.keymap_.reset(xkb_keymap_new_from_string(
-        result.context_.get(), text.c_str(), XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS));
-    if (!result.keymap_) return Keymap{};
-    result.state_.reset(xkb_state_new(result.keymap_.get()));
-    if (!result.state_) return Keymap{};
+    result._context.reset(xkb_context_new(XKB_CONTEXT_NO_FLAGS));
+    if (!result._context) return Keymap{};
+    result._keymap.reset(xkb_keymap_new_from_string(
+        result._context.get(), text.c_str(), XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS));
+    if (!result._keymap) return Keymap{};
+    result._state.reset(xkb_state_new(result._keymap.get()));
+    if (!result._state) return Keymap{};
     return result;
 }
 
-uint32_t Keymap::min_keycode() const noexcept { return keymap_ ? xkb_keymap_min_keycode(keymap_.get()) : 0; }
+uint32_t Keymap::min_keycode() const noexcept { return _keymap ? xkb_keymap_min_keycode(_keymap.get()) : 0; }
 
-uint32_t Keymap::max_keycode() const noexcept { return keymap_ ? xkb_keymap_max_keycode(keymap_.get()) : 0; }
+uint32_t Keymap::max_keycode() const noexcept { return _keymap ? xkb_keymap_max_keycode(_keymap.get()) : 0; }
 
 std::vector<uint32_t> Keymap::key_syms(uint32_t keycode, uint32_t layout, uint32_t level) const {
     std::vector<uint32_t> symbols;
-    if (!keymap_) return symbols;
+    if (!_keymap) return symbols;
     const xkb_keysym_t *syms = nullptr;
-    const auto count = xkb_keymap_key_get_syms_by_level(keymap_.get(), static_cast<xkb_keycode_t>(keycode),
+    const auto count = xkb_keymap_key_get_syms_by_level(_keymap.get(), static_cast<xkb_keycode_t>(keycode),
         static_cast<xkb_layout_index_t>(layout), static_cast<xkb_level_index_t>(level), &syms);
     for (int i = 0; i < count; ++i)
         symbols.push_back(static_cast<uint32_t>(syms[i]));
@@ -67,7 +67,7 @@ std::vector<uint32_t> Keymap::key_syms(uint32_t keycode, uint32_t layout, uint32
 }
 
 optional<Keymap::CharResolution> Keymap::resolve_char(uint32_t codepoint) const {
-    if (!keymap_) return std::nullopt;
+    if (!_keymap) return std::nullopt;
     const auto target = keysym_for_codepoint(codepoint);
     if (!target) return std::nullopt;
     for (auto keycode = min_keycode(); keycode <= max_keycode(); ++keycode) {
@@ -82,7 +82,7 @@ optional<Keymap::CharResolution> Keymap::resolve_char(uint32_t codepoint) const 
 }
 
 optional<uint32_t> Keymap::find_keysym(uint32_t keysym) const {
-    if (!keymap_) return std::nullopt;
+    if (!_keymap) return std::nullopt;
     for (auto keycode = min_keycode(); keycode <= max_keycode(); ++keycode) {
         for (const auto symbol : key_syms(keycode, 0, 0)) {
             if (symbol == keysym) return keycode;
@@ -102,8 +102,8 @@ uint32_t Keymap::shift_mask() const {
 }
 
 optional<uint32_t> Keymap::modifier_mask(const char *name) const {
-    if (!keymap_ || !name) return std::nullopt;
-    const auto index = xkb_keymap_mod_get_index(keymap_.get(), name);
+    if (!_keymap || !name) return std::nullopt;
+    const auto index = xkb_keymap_mod_get_index(_keymap.get(), name);
     if (index == XKB_MOD_INVALID) return std::nullopt;
     if (index >= 32) return std::nullopt;
     return 1u << index;
@@ -129,4 +129,4 @@ optional<std::string> read_keymap_text(const ConnState &state) {
     return text;
 }
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

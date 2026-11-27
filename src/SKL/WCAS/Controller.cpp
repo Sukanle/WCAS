@@ -23,6 +23,11 @@
 #include <fmt/base.h>
 
 namespace skl::wcas {
+
+using namespace impl;
+using namespace impl::harness;
+using namespace impl::compositor::linux;
+
 namespace {
 
 using skl::abix::poly::InterfaceMethod;
@@ -50,8 +55,8 @@ double to_logical(const std::shared_ptr<proxy::ConnState> &session, uint32_t sur
 class KeyboardMouseDevice {
 public:
     KeyboardMouseDevice(ControlledApp *app, ControlledApp::Impl *state) noexcept
-        : app_(app)
-        , state_(state) {}
+        : _app(app)
+        , _state(state) {}
 
     // DeviceInfo
     //
@@ -102,23 +107,23 @@ private:
         uint32_t mask = 0;
     };
 
-    ControlledApp *app_ = nullptr;
-    ControlledApp::Impl *state_ = nullptr;
-    mutable cv::Point2d last_position_{0.0, 0.0};
-    mutable std::vector<HeldChord> held_chords_;
+    ControlledApp *_app = nullptr;
+    ControlledApp::Impl *_state = nullptr;
+    mutable cv::Point2d _last_position{0.0, 0.0};
+    mutable std::vector<HeldChord> _held_chords;
 };
 
 bool KeyboardMouseDevice::connected() const noexcept {
-    return state_ && state_->session && state_->session->connected.load();
+    return _state && _state->session && _state->session->connected.load();
 }
 
 bool KeyboardMouseDevice::ensure_session() const {
-    if (!app_ || !state_) return false;
-    if (!app_->ensure_active_session()) return false;
-    return state_->session && state_->session->connected.load();
+    if (!_app || !_state) return false;
+    if (!_app->ensure_active_session()) return false;
+    return _state->session && _state->session->connected.load();
 }
 
-std::shared_ptr<proxy::ConnState> KeyboardMouseDevice::session() const { return state_ ? state_->session : nullptr; }
+std::shared_ptr<proxy::ConnState> KeyboardMouseDevice::session() const { return _state ? _state->session : nullptr; }
 
 result<void> KeyboardMouseDevice::move(cv::Point2d pos) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
@@ -133,7 +138,7 @@ result<void> KeyboardMouseDevice::move(cv::Point2d pos) const {
 
     if (!proxy::inject_pointer_motion(state, lx, ly)) return code(errc::input_injection_failed);
     if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
-    last_position_ = pos;
+    _last_position = pos;
     return boost::outcome_v2::success();
 }
 
@@ -186,7 +191,7 @@ result<void> KeyboardMouseDevice::click(cv::Point2d pos, PointerButton button, u
         }
         if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     }
-    last_position_ = pos;
+    _last_position = pos;
     return boost::outcome_v2::success();
 }
 
@@ -383,7 +388,7 @@ result<void> KeyboardMouseDevice::key_down(std::string combination) const {
         if (!keycode || !proxy::inject_key_raw(state, *keycode, true)) return code(errc::input_injection_failed);
         chord.modifiers.push_back(*keycode);
         chord.mask |= *mask;
-        const uint32_t depressed = std::accumulate(held_chords_.begin(), held_chords_.end(), chord.mask,
+        const uint32_t depressed = std::accumulate(_held_chords.begin(), _held_chords.end(), chord.mask,
             [](uint32_t value, const HeldChord &held) { return value | held.mask; });
         if (!proxy::inject_modifiers(state, depressed, 0, 0, 0)) return code(errc::input_injection_failed);
     }
@@ -397,7 +402,7 @@ result<void> KeyboardMouseDevice::key_down(std::string combination) const {
         chord.keys.push_back(*keycode);
     }
 
-    held_chords_.push_back(std::move(chord));
+    _held_chords.push_back(std::move(chord));
     return boost::outcome_v2::success();
 }
 
@@ -433,7 +438,7 @@ result<void> KeyboardMouseDevice::key_up(std::string combination) const {
     const auto is_released = [&released](uint32_t keycode) {
         return std::find(released.begin(), released.end(), keycode) != released.end();
     };
-    for (auto it = held_chords_.begin(); it != held_chords_.end();) {
+    for (auto it = _held_chords.begin(); it != _held_chords.end();) {
         const bool owns = std::any_of(
             it->keys.begin(), it->keys.end(), [&is_released](uint32_t keycode) { return is_released(keycode); });
         if (!owns) {
@@ -445,14 +450,14 @@ result<void> KeyboardMouseDevice::key_up(std::string combination) const {
             for (auto modifier = it->modifiers.rbegin(); modifier != it->modifiers.rend(); ++modifier) {
                 if (!proxy::inject_key_raw(state, *modifier, false)) ok = false;
             }
-            it = held_chords_.erase(it);
+            it = _held_chords.erase(it);
         } else {
             ++it;
         }
     }
 
     uint32_t depressed = 0;
-    for (const auto &held : held_chords_)
+    for (const auto &held : _held_chords)
         depressed |= held.mask;
     if (!proxy::inject_modifiers(state, depressed, 0, 0, 0)) ok = false;
     if (!ok) return code(errc::input_injection_failed);
@@ -511,7 +516,7 @@ result<void> KeyboardMouseDevice::drag(cv::Point2d from, cv::Point2d to, std::ch
 
     if (!proxy::inject_pointer_button(state, 0x110, false)) return code(errc::input_injection_failed);
     if (!proxy::inject_pointer_frame(state)) return code(errc::input_injection_failed);
-    last_position_ = to;
+    _last_position = to;
     return boost::outcome_v2::success();
 }
 
@@ -530,15 +535,15 @@ result<void> KeyboardMouseDevice::relative_move(cv::Point2d delta) const {
     if (!target) return code(errc::input_injection_failed);
     const double scale = proxy::input_scale(state, target);
     const cv::Point2d logical_delta{scale > 0.0 ? delta.x / scale : delta.x, scale > 0.0 ? delta.y / scale : delta.y};
-    const double lx = to_logical(state, target, last_position_.x);
-    const double ly = to_logical(state, target, last_position_.y);
+    const double lx = to_logical(state, target, _last_position.x);
+    const double ly = to_logical(state, target, _last_position.y);
     (void)proxy::ensure_pointer_focus(state, target, lx, ly);
 
     // Pointer-locked wayland clients get the raw protocol delta. Clients that
     // do not bind zwp_relative_pointer_v1 fall back to an absolute move from
     // the last known position, which is still useful for normal desktop apps.
     if (proxy::inject_relative_motion(state, logical_delta.x, logical_delta.y)) return boost::outcome_v2::success();
-    return move(last_position_ + delta);
+    return move(_last_position + delta);
 }
 
 result<void> KeyboardMouseDevice::press_drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const {

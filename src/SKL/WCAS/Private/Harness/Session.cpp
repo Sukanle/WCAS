@@ -19,7 +19,7 @@
 #include "SKL/WCAS/Private/Debug.h"
 #include "SKL/WCAS/Private/Harness/Session.h"
 
-namespace skl::wcas::detail {
+namespace WCAS_IMPL harness::detail {
 namespace {
 
 optional<pid_t> parent_pid(pid_t pid) {
@@ -224,4 +224,4 @@ void terminate_group(pid_t pid) noexcept {
     (void)::waitpid(pid, &status, 0);
 }
 
-}   // namespace skl::wcas::detail
+}   // namespace harness::detail

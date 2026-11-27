@@ -7,6 +7,8 @@
 #include <iterator>
 #include <string>
 
+using namespace skl::wcas::impl::harness;
+
 namespace {
 
 using namespace skl::wcas;
@@ -21,25 +23,25 @@ public:
     bool available() const { return true; }
     result<void> select(int32_t index) {
         if (index != 1) return skl::wcas::from_std_errc(std::errc::invalid_argument);
-        selected_ = 77;
+        _selected = 77;
         return boost::outcome_v2::success();
     }
-    uint32_t selected() const { return selected_; }
+    uint32_t selected() const { return _selected; }
     result<void> clear() {
-        selected_ = 0;
-        target_ = {};
+        _selected = 0;
+        _target = {};
         return boost::outcome_v2::success();
     }
     result<void> select_target(uint64_t value, uint32_t kind) {
-        target_ = TargetId{value, static_cast<TargetKind>(kind)};
-        selected_ = static_cast<uint32_t>(value);
+        _target = TargetId{value, static_cast<TargetKind>(kind)};
+        _selected = static_cast<uint32_t>(value);
         return boost::outcome_v2::success();
     }
-    TargetId selected_target() const { return target_; }
+    TargetId selected_target() const { return _target; }
 
 private:
-    uint32_t selected_ = 0;
-    TargetId target_{};
+    uint32_t _selected = 0;
+    TargetId _target{};
 };
 
 const InterfaceMethod kMethods[] = {

@@ -1,10 +1,12 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <vector>
 
 #include "SKL/WCAS/Types.h"
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 /// True when an EGL/GBM stack able to import DMA-BUFs is available.
 ///
@@ -29,4 +31,4 @@ bool egl_dmabuf_import_supported(uint32_t fourcc, uint64_t modifier);
 optional<std::vector<uint8_t>> egl_read_dmabuf(
     int fd, uint32_t width, uint32_t height, uint32_t stride, uint64_t modifier, uint32_t fourcc, uint32_t offset);
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

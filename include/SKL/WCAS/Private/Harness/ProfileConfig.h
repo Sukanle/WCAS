@@ -1,10 +1,12 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 
 struct ProfileEnv {
     std::string key;
@@ -46,4 +48,4 @@ struct ProfileConfig {
 
 [[nodiscard]] const LaunchProfile *find_profile(const ProfileConfig &config, const std::string &id) noexcept;
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

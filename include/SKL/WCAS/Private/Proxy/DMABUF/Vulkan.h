@@ -1,11 +1,13 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <string>
 #include <vector>
 
 #include "SKL/WCAS/Types.h"
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 /// A frame read back through the GPU. `pixels` is tightly packed
 /// (`width * height * 4`) in the source channel order of the imported format.
@@ -48,4 +50,4 @@ void trace_capture(std::string message);
 bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride, uint64_t modifier, uint32_t format,
     uint32_t offset, cv::Mat &out);
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

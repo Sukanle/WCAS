@@ -1,4 +1,6 @@
 #pragma once
+
+#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Types.h"
 
 #include <memory>
@@ -10,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 enum class Role : uint8_t {
     Generic = 0,
@@ -303,9 +305,9 @@ public:
     void run();
 
 private:
-    int app_fd_;
-    int upstream_fd_;
-    std::shared_ptr<ConnState> state_;
+    int _app_fd;
+    int _upstream_fd;
+    std::shared_ptr<ConnState> _state;
 };
 
 bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image);
@@ -348,4 +350,4 @@ struct SessionCounters {
 };
 SessionCounters session_counters(const std::shared_ptr<ConnState> &state);
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

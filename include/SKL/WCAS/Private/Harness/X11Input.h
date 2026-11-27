@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <chrono>
 #include <string>
 #include <vector>
@@ -7,7 +9,7 @@
 #include "SKL/WCAS/Types.h"
 #include "SKL/WCAS/Private/Harness/SessionContext.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 
 /// X11/XTest input provider. It is selected for the XWayland transport and
 /// implements the same DeviceInfo/Pointer/Keyboard contracts as the Wayland
@@ -47,18 +49,18 @@ private:
     [[nodiscard]] bool ensure_display() const;
     [[nodiscard]] bool target_origin(int &x, int &y) const;
     [[nodiscard]] bool send_key(uint32_t keycode, bool down) const;
-    [[nodiscard]] unsigned int native_button(PointerButton button) const;
+    [[nodiscard]] uint64_t native_button(PointerButton button) const;
 
-    SessionContext *state_ = nullptr;
+    SessionContext *_state = nullptr;
     struct HeldChord {
         std::vector<uint32_t> keys;
         std::vector<uint32_t> modifiers;
     };
 
-    mutable void *display_ = nullptr;   // Display*
-    mutable int screen_ = 0;
-    mutable unsigned long root_ = 0;
-    mutable std::vector<HeldChord> held_chords_;
+    mutable void *_display = nullptr;   // Display*
+    mutable int _screen = 0;
+    mutable uint64_t _root = 0;
+    mutable std::vector<HeldChord> _held_chords;
 };
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

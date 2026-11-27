@@ -9,7 +9,7 @@
 #include "SKL/WCAS/Private/Harness/ControlledAppImpl.h"
 
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 namespace {
 
 using skl::abix::poly::InterfaceMethod;
@@ -19,38 +19,38 @@ using skl::abix::poly::InterfaceStatus;
 class HealthProvider {
 public:
     explicit HealthProvider(SessionContext *state) noexcept
-        : state_(state) {}
+        : _state(state) {}
 
     [[nodiscard]] std::string name() const { return "auto-health"; }
-    [[nodiscard]] bool available() const { return state_ != nullptr; }
+    [[nodiscard]] bool available() const { return _state != nullptr; }
 
     [[nodiscard]] bool alive() const {
-        if (!state_) return false;
+        if (!_state) return false;
         // A connected proxy session is the strongest liveness signal: with
         // Proton/umu the direct child (launcher) may exit while the game keeps
         // running under a descendant.
-        if (state_->session && state_->session->connected.load()) return true;
-        if (state_->transport == Transport::xwayland && state_->bridge && state_->bridge->running()) return true;
-        if (state_->process_handle) return state_->process_handle->alive();
-        return state_->child > 0;
+        if (_state->session && _state->session->connected.load()) return true;
+        if (_state->transport == Transport::xwayland && _state->bridge && _state->bridge->running()) return true;
+        if (_state->process_handle) return _state->process_handle->alive();
+        return _state->child > 0;
     }
 
     [[nodiscard]] bool connected() const {
-        if (!state_) return false;
-        if (state_->transport == Transport::xwayland) return state_->bridge && state_->bridge->running();
-        return state_->session && state_->session->connected.load();
+        if (!_state) return false;
+        if (_state->transport == Transport::xwayland) return _state->bridge && _state->bridge->running();
+        return _state->session && _state->session->connected.load();
     }
 
     [[nodiscard]] uint64_t commit_count() const {
-        return state_ && state_->session ? state_->session->commit_count.load() : 0;
+        return _state && _state->session ? _state->session->commit_count.load() : 0;
     }
 
     [[nodiscard]] uint64_t presented_frames() const {
-        return state_ && state_->session ? state_->session->presented_frames.load() : 0;
+        return _state && _state->session ? _state->session->presented_frames.load() : 0;
     }
 
 private:
-    SessionContext *state_ = nullptr;
+    SessionContext *_state = nullptr;
 };
 
 const InterfaceMethod kMethods[] = {
@@ -110,4 +110,4 @@ uint64_t HealthRuntime::presented_frames() const {
     return _impl && _impl->monitor.valid() ? _impl->monitor.presented_frames() : 0;
 }
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

@@ -1,9 +1,11 @@
 #pragma once
+
+#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Types.h"
 
 #include <string>
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 /// X keysym for a named key.
 /// WCAS Single characters map to their (lower-cased) ASCII value, named keys
@@ -12,4 +14,4 @@ namespace skl::wcas::proxy {
 /// of guessing a keycode.
 optional<uint32_t> keysym_for_key(const std::string &name);
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

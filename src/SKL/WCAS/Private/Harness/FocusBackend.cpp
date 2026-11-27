@@ -8,9 +8,12 @@
 #include "SKL/WCAS/Private/Harness/Session.h"
 #include "SKL/WCAS/Private/Harness/FocusBackend.h"
 #include "SKL/WCAS/Private/Harness/ControlledAppImpl.h"
-#include "SKL/WCAS/Private/X11Capture.h"
+#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
+
+using namespace compositor::linux;
+
 namespace {
 
 using skl::abix::poly::InterfaceMethod;
@@ -24,48 +27,48 @@ skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
 class FocusProvider {
 public:
     explicit FocusProvider(SessionContext *state) noexcept
-        : state_(state) {}
+        : _state(state) {}
 
     [[nodiscard]] std::string name() const { return "auto-focus"; }
     [[nodiscard]] bool available() const {
-        if (!state_) return false;
-        if (state_->transport == Transport::xwayland) return state_->bridge && state_->bridge->running();
+        if (!_state) return false;
+        if (_state->transport == Transport::xwayland) return _state->bridge && _state->bridge->running();
         return true;
     }
 
     result<void> set_allowed(bool value) {
-        if (!state_) return code(errc::unspecified);
-        state_->allow_activation = value;
+        if (!_state) return code(errc::unspecified);
+        _state->allow_activation = value;
         return apply();
     }
 
-    [[nodiscard]] bool allowed() const { return state_ && state_->allow_activation; }
+    [[nodiscard]] bool allowed() const { return _state && _state->allow_activation; }
 
     result<void> apply() {
-        if (!state_) return code(errc::unspecified);
-        if (state_->transport == Transport::xwayland) return apply_x11();
-        if (state_->child > 0) {
-            for (const auto &session : detail::sessions_for(state_->child, state_->match_regex))
-                session->allow_activation = state_->allow_activation && session == state_->session;
+        if (!_state) return code(errc::unspecified);
+        if (_state->transport == Transport::xwayland) return apply_x11();
+        if (_state->child > 0) {
+            for (const auto &session : detail::sessions_for(_state->child, _state->match_regex))
+                session->allow_activation = _state->allow_activation && session == _state->session;
         }
         return boost::outcome_v2::success();
     }
 
 private:
     result<void> apply_x11() {
-        if (!state_->bridge || !state_->bridge->running()) return code(errc::xwayland_bridge_failed);
-        uint64_t target = state_->selected_target.kind == TargetKind::X11Window ? state_->selected_target.value : 0;
+        if (!_state->bridge || !_state->bridge->running()) return code(errc::xwayland_bridge_failed);
+        uint64_t target = _state->selected_target.kind == TargetKind::X11Window ? _state->selected_target.value : 0;
         if (target == 0) {
-            auto selected = x11_default_target(state_->bridge->display(), state_->bridge->xauthority());
+            auto selected = x11_default_target(_state->bridge->display(), _state->bridge->xauthority());
             if (!selected) return code(errc::unspecified);
-            state_->selected_target = selected.value();
+            _state->selected_target = selected.value();
             target = selected.value().value;
         }
-        return x11_focus_window(state_->bridge->display(), state_->bridge->xauthority(), target);
+        return x11_focus_window(_state->bridge->display(), _state->bridge->xauthority(), target);
     }
 
 private:
-    SessionContext *state_ = nullptr;
+    SessionContext *_state = nullptr;
 };
 
 const InterfaceMethod kMethods[] = {
@@ -125,4 +128,4 @@ result<void> FocusRuntime::apply() {
     return _impl->backend.apply();
 }
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

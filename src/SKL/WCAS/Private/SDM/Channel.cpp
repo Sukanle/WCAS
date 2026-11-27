@@ -26,7 +26,7 @@
 #  include <unistd.h>
 #endif
 
-namespace skl::wcas::sdm {
+namespace WCAS_IMPL sdm {
 namespace {
 
 constexpr std::uint64_t kMagic = 0x5743415353444D31ULL;   // "WCASSDM1"
@@ -100,7 +100,7 @@ struct Channel::Impl {
 };
 
 Channel::Channel(std::unique_ptr<Impl> impl) noexcept
-    : impl_(std::move(impl)) {}
+    : _impl(std::move(impl)) {}
 
 Channel::~Channel() = default;
 
@@ -262,12 +262,12 @@ std::unique_ptr<Channel> Channel::open(std::string name, std::string &error) {
     }
 }
 
-const std::string &Channel::name() const noexcept { return impl_->name; }
-std::uint32_t Channel::slot_count() const noexcept { return impl_->slot_count; }
-std::uint32_t Channel::slot_bytes() const noexcept { return impl_->slot_bytes; }
-bool Channel::is_owner() const noexcept { return impl_->owner; }
+const std::string &Channel::name() const noexcept { return _impl->name; }
+std::uint32_t Channel::slot_count() const noexcept { return _impl->slot_count; }
+std::uint32_t Channel::slot_bytes() const noexcept { return _impl->slot_bytes; }
+bool Channel::is_owner() const noexcept { return _impl->owner; }
 std::uint32_t Channel::latest_seq() const noexcept {
-    return impl_->header ? impl_->header->latest_seq.load(std::memory_order_acquire) : 0;
+    return _impl->header ? _impl->header->latest_seq.load(std::memory_order_acquire) : 0;
 }
 
 bool Channel::write(const void *data, std::size_t size, const FrameInfo &info, std::string &error) {
@@ -276,22 +276,22 @@ bool Channel::write(const void *data, std::size_t size, const FrameInfo &info, s
         error = "empty frame";
         return false;
     }
-    if (size > impl_->slot_bytes) {
+    if (size > _impl->slot_bytes) {
         error = "frame larger than slot";
         return false;
     }
     if (info.stride != 0
         && info.height != 0
-        && static_cast<std::uint64_t>(info.stride) * info.height > impl_->slot_bytes) {
+        && static_cast<std::uint64_t>(info.stride) * info.height > _impl->slot_bytes) {
         error = "stride * height larger than slot";
         return false;
     }
 
     auto try_acquire = [&](SlotState expected) -> int {
-        for (std::uint32_t i = 0; i < impl_->slot_count; ++i) {
-            std::uint32_t state = impl_->slots[i].state.load(std::memory_order_acquire);
+        for (std::uint32_t i = 0; i < _impl->slot_count; ++i) {
+            std::uint32_t state = _impl->slots[i].state.load(std::memory_order_acquire);
             if (state != static_cast<std::uint32_t>(expected)) continue;
-            if (impl_->slots[i].state.compare_exchange_strong(
+            if (_impl->slots[i].state.compare_exchange_strong(
                     state, static_cast<std::uint32_t>(SlotState::Writing), std::memory_order_acq_rel)) {
                 return static_cast<int>(i);
             }
@@ -305,11 +305,11 @@ bool Channel::write(const void *data, std::size_t size, const FrameInfo &info, s
         // is currently holding.
         int oldest = -1;
         std::uint32_t oldest_seq = 0;
-        for (std::uint32_t i = 0; i < impl_->slot_count; ++i) {
-            if (impl_->slots[i].state.load(std::memory_order_acquire) != static_cast<std::uint32_t>(SlotState::Ready)) {
+        for (std::uint32_t i = 0; i < _impl->slot_count; ++i) {
+            if (_impl->slots[i].state.load(std::memory_order_acquire) != static_cast<std::uint32_t>(SlotState::Ready)) {
                 continue;
             }
-            const std::uint32_t seq = impl_->slots[i].seq.load(std::memory_order_acquire);
+            const std::uint32_t seq = _impl->slots[i].seq.load(std::memory_order_acquire);
             if (oldest < 0 || is_newer(oldest_seq, seq)) {
                 oldest = static_cast<int>(i);
                 oldest_seq = seq;
@@ -317,7 +317,7 @@ bool Channel::write(const void *data, std::size_t size, const FrameInfo &info, s
         }
         if (oldest >= 0) {
             std::uint32_t expected = static_cast<std::uint32_t>(SlotState::Ready);
-            if (impl_->slots[oldest].state.compare_exchange_strong(
+            if (_impl->slots[oldest].state.compare_exchange_strong(
                     expected, static_cast<std::uint32_t>(SlotState::Writing), std::memory_order_acq_rel)) {
                 index = oldest;
             }
@@ -328,9 +328,9 @@ bool Channel::write(const void *data, std::size_t size, const FrameInfo &info, s
         return false;
     }
 
-    SharedSlot &slot = impl_->slots[index];
-    const std::uint32_t seq = impl_->next_seq++;
-    if (impl_->next_seq == 0) impl_->next_seq = 1;
+    SharedSlot &slot = _impl->slots[index];
+    const std::uint32_t seq = _impl->next_seq++;
+    if (_impl->next_seq == 0) _impl->next_seq = 1;
 
     slot.width = info.width;
     slot.height = info.height;
@@ -338,11 +338,11 @@ bool Channel::write(const void *data, std::size_t size, const FrameInfo &info, s
     slot.format = static_cast<std::uint32_t>(info.format);
     slot.timestamp_ns = info.timestamp_ns;
     slot.data_size = static_cast<std::uint32_t>(size);
-    std::memcpy(impl_->base + slot.data_offset, data, size);
+    std::memcpy(_impl->base + slot.data_offset, data, size);
 
     slot.seq.store(seq, std::memory_order_release);
     slot.state.store(static_cast<std::uint32_t>(SlotState::Ready), std::memory_order_release);
-    impl_->header->latest_seq.store(seq, std::memory_order_release);
+    _impl->header->latest_seq.store(seq, std::memory_order_release);
     return true;
 }
 
@@ -353,11 +353,11 @@ bool Channel::read_latest(FrameView &view, std::string &error) {
     for (int attempt = 0; attempt < 8; ++attempt) {
         int best = -1;
         std::uint32_t best_seq = 0;
-        for (std::uint32_t i = 0; i < impl_->slot_count; ++i) {
-            if (impl_->slots[i].state.load(std::memory_order_acquire) != static_cast<std::uint32_t>(SlotState::Ready)) {
+        for (std::uint32_t i = 0; i < _impl->slot_count; ++i) {
+            if (_impl->slots[i].state.load(std::memory_order_acquire) != static_cast<std::uint32_t>(SlotState::Ready)) {
                 continue;
             }
-            const std::uint32_t seq = impl_->slots[i].seq.load(std::memory_order_acquire);
+            const std::uint32_t seq = _impl->slots[i].seq.load(std::memory_order_acquire);
             if (best < 0 || is_newer(seq, best_seq)) {
                 best = static_cast<int>(i);
                 best_seq = seq;
@@ -366,13 +366,13 @@ bool Channel::read_latest(FrameView &view, std::string &error) {
         if (best < 0) break;
 
         std::uint32_t expected = static_cast<std::uint32_t>(SlotState::Ready);
-        if (!impl_->slots[best].state.compare_exchange_strong(
+        if (!_impl->slots[best].state.compare_exchange_strong(
                 expected, static_cast<std::uint32_t>(SlotState::Reading), std::memory_order_acq_rel)) {
             continue;
         }
 
-        const SharedSlot &slot = impl_->slots[best];
-        view.data = impl_->base + slot.data_offset;
+        const SharedSlot &slot = _impl->slots[best];
+        view.data = _impl->base + slot.data_offset;
         view.size = slot.data_size;
         view.info.width = slot.width;
         view.info.height = slot.height;
@@ -389,8 +389,8 @@ bool Channel::read_latest(FrameView &view, std::string &error) {
 }
 
 void Channel::release(FrameView &view) noexcept {
-    if (!impl_ || view.slot >= impl_->slot_count) return;
-    SharedSlot &slot = impl_->slots[view.slot];
+    if (!_impl || view.slot >= _impl->slot_count) return;
+    SharedSlot &slot = _impl->slots[view.slot];
     if (slot.seq.load(std::memory_order_acquire) == view.seq
         && slot.state.load(std::memory_order_acquire) == static_cast<std::uint32_t>(SlotState::Reading)) {
         slot.state.store(static_cast<std::uint32_t>(SlotState::Free), std::memory_order_release);
@@ -399,13 +399,13 @@ void Channel::release(FrameView &view) noexcept {
 }
 
 bool Channel::wait_for_frame(std::uint32_t previous_seq, std::chrono::milliseconds timeout) {
-    if (!impl_ || !impl_->header) return false;
+    if (!_impl || !_impl->header) return false;
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     for (;;) {
-        if (is_newer(impl_->header->latest_seq.load(std::memory_order_acquire), previous_seq)) return true;
+        if (is_newer(_impl->header->latest_seq.load(std::memory_order_acquire), previous_seq)) return true;
         if (std::chrono::steady_clock::now() >= deadline) return false;
         std::this_thread::sleep_for(std::chrono::microseconds(200));
     }
 }
 
-}   // namespace skl::wcas::sdm
+}   // namespace WCAS_IMPL sdm

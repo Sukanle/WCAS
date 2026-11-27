@@ -1,19 +1,21 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include "SKL/WCAS/Private/IPC/Protocol.h"
 
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/local/stream_protocol.hpp>
 
 #include <atomic>
-#include <functional>
+#include <boost/compat/move_only_function.hpp>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
-namespace skl::wcas::ipc {
+namespace WCAS_IMPL ipc {
 
 /// A small Unix-domain-socket JSON-RPC server. Each accepted connection is
 /// served on its own thread; handler calls are serialized so they can safely
@@ -23,20 +25,20 @@ namespace skl::wcas::ipc {
 /// and returns an object containing either `result` or `error`. The server adds
 /// `jsonrpc` and echoes `id`. Requests without an `id` are treated as
 /// notifications and receive no response.
-class IpcServer {
+class Server {
 public:
-    using Handler = std::function<boost::json::object(const boost::json::object &)>;
+    using Handler = boost::compat::move_only_function<boost::json::object(const boost::json::object &)>;
 
-    IpcServer(std::string socket_path, Handler handler);
-    ~IpcServer();
+    Server(std::string socket_path, Handler handler);
+    ~Server();
 
-    IpcServer(const IpcServer &) = delete;
-    IpcServer &operator=(const IpcServer &) = delete;
+    Server(const Server &) = delete;
+    Server &operator=(const Server &) = delete;
 
     bool start(std::string &error);
     void stop();
 
-    [[nodiscard]] const std::string &path() const noexcept { return path_; }
+    [[nodiscard]] const std::string &path() const noexcept { return _path; }
 
 private:
     struct ClientWorker {
@@ -49,16 +51,16 @@ private:
     void serve_client(local_socket &socket);
     void reap_finished_clients_locked();
 
-    std::string path_;
-    Handler handler_;
-    std::atomic<bool> running_{false};
-    std::unique_ptr<boost::asio::io_context> io_;
-    std::unique_ptr<boost::asio::local::stream_protocol::acceptor> acceptor_;
-    std::thread thread_;
-    std::mutex handler_mutex_;
-    std::mutex clients_mutex_;
-    std::vector<ClientWorker> clients_;
-    bool owns_latest_ = false;
+    std::string _path;
+    Handler _handler;
+    std::unique_ptr<boost::asio::io_context> _io;
+    std::unique_ptr<boost::asio::local::stream_protocol::acceptor> _acceptor;
+    std::thread _thread;
+    std::mutex _handler_mutex;
+    std::mutex _clients_mutex;
+    std::vector<ClientWorker> _clients;
+    std::atomic<bool> _running{false};
+    bool _owns_latest = false;
 };
 
-}   // namespace skl::wcas::ipc
+}   // namespace WCAS_IMPL ipc

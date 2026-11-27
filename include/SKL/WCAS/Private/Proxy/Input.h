@@ -1,11 +1,13 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <memory>
 #include <string>
 
 #include "SKL/WCAS/Private/Proxy/Conn.h"
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 /// Surface synthetic input should be routed to: the keyboard-focused surface
 /// when known, otherwise the most recently committed one. Mirrors the Rust
@@ -110,4 +112,4 @@ inline uint32_t next_serial(const std::shared_ptr<ConnState> &state) {
 /// Returns a monotonically increasing timestamp in milliseconds.
 uint32_t input_timestamp_ms();
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

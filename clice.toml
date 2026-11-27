@@ -1,3 +1,6 @@
+[workers]
+background = 16
+
 # Explicitly load the CMake compilation database. A rule that declares a
 # command source (default_command) disables clice's automatic discovery.
 [[rules]]

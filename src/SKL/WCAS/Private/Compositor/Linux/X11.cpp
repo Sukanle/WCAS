@@ -1,4 +1,4 @@
-#include "SKL/WCAS/Private/X11Capture.h"
+#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
 #include "SKL/WCAS/Error.h"
 
 #include <xcb/composite.h>
@@ -12,8 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace skl {
-namespace wcas {
+namespace WCAS_IMPL compositor::linux {
 namespace {
 
 /// Owns an XCB connection. `XAUTHORITY` is set only for the duration of the
@@ -406,5 +405,4 @@ auto x11_default_target(const std::string &display, const std::string &xauthorit
     return boost::outcome_v2::success(best);
 }
 
-}   // namespace wcas
-}   // namespace skl
+}   // namespace compositor::linux

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -8,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-namespace skl::wcas::sdm {
+namespace WCAS_IMPL sdm {
 
 /// Pixel layout stored in a shared frame slot.
 enum class PixelFormat : std::uint32_t {
@@ -99,7 +101,7 @@ public:
 private:
     struct Impl;
     explicit Channel(std::unique_ptr<Impl> impl) noexcept;
-    std::unique_ptr<Impl> impl_;
+    std::unique_ptr<Impl> _impl;
 };
 
-}   // namespace skl::wcas::sdm
+}   // namespace WCAS_IMPL sdm

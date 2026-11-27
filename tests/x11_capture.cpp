@@ -2,11 +2,13 @@
 // (an XWayland or plain X server) via XComposite + XGetImage and requires a
 // non-empty frame. Skips cleanly when no X display is configured.
 
-#include "SKL/WCAS/Private/X11Capture.h"
+#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+using namespace skl::wcas::impl::compositor::linux;
 
 int main() {
     const char *display = std::getenv("DISPLAY");
@@ -15,7 +17,7 @@ int main() {
         return 0;
     }
 
-    auto frame = skl::wcas::capture_x11_window(display, "");
+    auto frame = capture_x11_window(display, "");
     if (frame.has_value()) {
         assert(frame.value().cols > 0 && frame.value().rows > 0);
         assert(frame.value().type() == CV_8UC3);

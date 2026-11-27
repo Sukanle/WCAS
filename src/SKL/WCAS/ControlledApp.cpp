@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <unordered_map>
 
-#include "SKL/WCAS/DRM.h"
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Error.h"
 #include "SKL/WCAS/Controller.h"
@@ -23,6 +22,11 @@
 #include <fmt/base.h>
 
 namespace skl::wcas {
+
+using namespace impl;
+using namespace impl::harness;
+using namespace impl::compositor::linux;
+
 namespace {
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
 
@@ -48,7 +52,7 @@ bool ensure_active_session_impl(ControlledApp::Impl *impl) {
     // input/capture to a different window than the caller chose.
     if (impl->session && impl->session->connected.load()) return true;
     if (impl->child > 0) {
-        for (const auto &session : detail::sessions_for(impl->child, impl->match_regex)) {
+        for (const auto &session : harness::detail::sessions_for(impl->child, impl->match_regex)) {
             if (session->capturable_surface.load()) {
                 impl->session = session;
                 if (impl->focus) (void)impl->focus->apply();
@@ -56,7 +60,7 @@ bool ensure_active_session_impl(ControlledApp::Impl *impl) {
             }
         }
         if (impl->session && impl->session->connected.load()) return true;
-        if (auto session = detail::session_for(impl->child)) {
+        if (auto session = harness::detail::session_for(impl->child)) {
             impl->session = std::move(session);
             if (impl->focus) (void)impl->focus->apply();
             return true;
@@ -68,7 +72,7 @@ bool ensure_active_session_impl(ControlledApp::Impl *impl) {
 result<cv::Mat> capture_once(ControlledApp::Impl *impl) {
     if (!impl || !impl->capture) return code(errc::frame_capture_failed);
     // XWayland has no proxy session; the capture source talks to the bridge.
-    if (impl->transport == Transport::native_wayland && !ensure_active_session_impl(impl))
+    if (impl->transport == Transport::wayland && !ensure_active_session_impl(impl))
         return code(errc::frame_capture_failed);
     auto frame = impl->capture->capture();
     if (frame && impl->frames) impl->frames->publish(frame.value());
@@ -184,7 +188,7 @@ bool ControlledApp::is_alive() const noexcept {
     if (_impl->process) return _impl->process->alive();
     return _impl->child > 0 && ::kill(_impl->child, 0) == 0;
 }
-Transport ControlledApp::transport() const noexcept { return _impl ? _impl->transport : Transport::native_wayland; }
+Transport ControlledApp::transport() const noexcept { return _impl ? _impl->transport : Transport::wayland; }
 uint64_t ControlledApp::total_commit_count() const {
     if (!_impl) return 0;
     std::lock_guard lock(_impl->capture_mutex);
@@ -325,7 +329,7 @@ std::vector<WindowInfo> ControlledApp::windows() const {
 std::vector<SessionInfo> ControlledApp::sessions() const {
     std::vector<SessionInfo> out;
     if (!_impl) return out;
-    for (const auto &status : detail::session_status(_impl->child, _impl->match_regex)) {
+    for (const auto &status : harness::detail::session_status(_impl->child, _impl->match_regex)) {
         out.push_back(SessionInfo{static_cast<int32_t>(status.owner_pid), status.connected, status.matched,
             static_cast<int32_t>(status.windows), static_cast<int32_t>(status.surfaces),
             static_cast<int32_t>(status.toplevels), status.has_keyboard, status.has_pointer, status.has_keymap,
@@ -336,7 +340,7 @@ std::vector<SessionInfo> ControlledApp::sessions() const {
 std::vector<SurfaceInfo> ControlledApp::surfaces() const {
     std::vector<SurfaceInfo> out;
     if (!_impl || _impl->child <= 0) return out;
-    for (const auto &session : detail::sessions_for(_impl->child, _impl->match_regex)) {
+    for (const auto &session : harness::detail::sessions_for(_impl->child, _impl->match_regex)) {
         for (const auto &surface : proxy::dump_surfaces(session)) {
             SurfaceInfo info;
             info.pid = static_cast<int32_t>(session->owner_pid);
@@ -380,9 +384,9 @@ void ControlledApp::stop() noexcept {
     if (_impl->process) {
         _impl->process->terminate();
     } else if (child > 0) {
-        detail::terminate_group(_impl->process_group > 0 ? _impl->process_group : child);
+        harness::detail::terminate_group(_impl->process_group > 0 ? _impl->process_group : child);
     }
-    if (child > 0) detail::erase_sessions_for(child);
+    if (child > 0) harness::detail::erase_sessions_for(child);
     if (_impl->session) _impl->session->client_fd = -1;
     _impl->child = -1;
 }

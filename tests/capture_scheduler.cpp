@@ -16,6 +16,8 @@
 
 #include <opencv2/core.hpp>
 
+using namespace skl::wcas::impl::proxy;
+
 namespace {
 
 constexpr uint32_t drm_argb8888 = 0X34325241U;
@@ -42,8 +44,8 @@ int make_linear_dmabuf(int width, int height, uint32_t *stride) {
     return fd;
 }
 
-skl::wcas::proxy::CaptureJob make_job(int memfd, int width, int height, uint32_t stride) {
-    skl::wcas::proxy::CaptureJob job;
+skl::wcas::impl::proxy::CaptureJob make_job(int memfd, int width, int height, uint32_t stride) {
+    skl::wcas::impl::proxy::CaptureJob job;
     job.fd = ::dup(memfd);
     assert(job.fd >= 0);
     job.width = width;
@@ -70,7 +72,7 @@ void check_pixels(const cv::Mat &image, int width, int height) {
 }   // namespace
 
 int main() {
-    using namespace skl::wcas::proxy;
+    using namespace skl::wcas::impl::proxy;
     const int width = 4;
     const int height = 3;
     uint32_t stride = 0;

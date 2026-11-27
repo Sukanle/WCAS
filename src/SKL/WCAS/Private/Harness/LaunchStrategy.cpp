@@ -8,7 +8,7 @@
 
 #include "SKL/WCAS/Private/Harness/LaunchStrategy.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 namespace {
 
 using skl::abix::poly::InterfaceMethod;
@@ -91,4 +91,4 @@ std::vector<LaunchStrategy> launch_strategies() {
     return strategies;
 }
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

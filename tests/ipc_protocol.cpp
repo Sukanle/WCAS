@@ -11,7 +11,9 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-namespace ipc = skl::wcas::ipc;
+using namespace skl::wcas::impl::ipc;
+
+namespace ipc = skl::wcas::impl::ipc;
 
 namespace {
 

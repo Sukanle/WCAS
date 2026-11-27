@@ -5,6 +5,8 @@
 #include <fstream>
 #include <string>
 
+using namespace skl::wcas::impl::harness;
+
 namespace {
 
 std::string write_config(const std::string &name, const std::string &contents) {

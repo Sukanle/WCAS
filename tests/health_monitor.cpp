@@ -5,6 +5,8 @@
 #include <iterator>
 #include <string>
 
+using namespace skl::wcas::impl::harness;
+
 namespace {
 
 using namespace skl::wcas;

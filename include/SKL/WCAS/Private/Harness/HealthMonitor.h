@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <memory>
 #include <string>
 
@@ -10,7 +12,7 @@
 
 #include "SKL/ABIX/Interface/Declaration.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 
 // HealthMonitor is a read-only capability: it reports process/session state and
 // the native proxy counters. It never captures or changes selection.
@@ -47,4 +49,4 @@ private:
     std::unique_ptr<Impl> _impl;
 };
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

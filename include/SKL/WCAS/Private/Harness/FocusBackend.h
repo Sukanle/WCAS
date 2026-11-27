@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <memory>
 #include <string>
 
@@ -10,7 +12,7 @@
 
 #include "SKL/ABIX/Interface/Declaration.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 
 // FocusBackend owns the activation policy; KeyboardController only injects keys.
 #define SKL_WCAS_FOCUS_BACKEND_METHODS(X)              \
@@ -47,4 +49,4 @@ private:
     std::unique_ptr<Impl> _impl;
 };
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <boost/asio/local/stream_protocol.hpp>
 #include <boost/json.hpp>
 #include <boost/system/error_code.hpp>
@@ -10,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-namespace skl::wcas::ipc {
+namespace WCAS_IMPL ipc {
 
 /// Wire protocol version reported by `hello`.
 inline constexpr std::uint32_t kProtocolVersion = 1;
@@ -38,4 +40,4 @@ std::string default_socket_path();
 /// Reads the `latest` symlink/file under the runtime directory.
 std::string latest_socket_path();
 
-}   // namespace skl::wcas::ipc
+}   // namespace WCAS_IMPL ipc

@@ -114,7 +114,7 @@ void clear_tracked_dmabuf_fds() {
 
 std::string DMABUFSyncProbe::basic_info() const {
     fmt::memory_buffer info;
-    std::ifstream fdinfo("/proc/self/fdinfo/" + std::to_string(fd_));
+    std::ifstream fdinfo("/proc/self/fdinfo/" + std::to_string(_fd));
     if (fdinfo) {
         std::string line;
         bool found = false;
@@ -130,7 +130,7 @@ std::string DMABUFSyncProbe::basic_info() const {
     }
 
     char target[512]{};
-    const auto link = std::string("/proc/self/fd/") + std::to_string(fd_);
+    const auto link = std::string("/proc/self/fd/") + std::to_string(_fd);
     const auto length = ::readlink(link.c_str(), target, sizeof(target) - 1);
     if (length > 0) {
         fmt::format_to(fmt::appender(info), "  target: {}\n", target);
@@ -142,15 +142,15 @@ ProbeResult DMABUFSyncProbe::validate_fd() const {
     const auto start = Clock::now();
     const std::string name = "FD 有效性验证";
 
-    const int fcntl_result = ::fcntl(fd_, F_GETFD);
+    const int fcntl_result = ::fcntl(_fd, F_GETFD);
     if (fcntl_result < 0)
         return make_result(
-            name, false, fmt::format("fcntl(F_GETFD) 失败: {} — FD={} 在当前进程不可用", strerror(errno), fd_), start);
+            name, false, fmt::format("fcntl(F_GETFD) 失败: {} — FD={} 在当前进程不可用", strerror(errno), _fd), start);
 
     const char *cloexec = (fcntl_result & FD_CLOEXEC) != 0 ? "FD_CLOEXEC" : "0";
 
     struct stat info{};
-    if (::fstat(fd_, &info) < 0) return make_result(name, false, fmt::format("fstat 失败: {}", strerror(errno)), start);
+    if (::fstat(_fd, &info) < 0) return make_result(name, false, fmt::format("fstat 失败: {}", strerror(errno)), start);
 
     const auto detail = fmt::format("fcntl(F_GETFD)={} ({}), fstat: mode={:o} size={} dev={} ino={}", fcntl_result,
         cloexec, info.st_mode, info.st_size, info.st_dev, info.st_ino);
@@ -162,12 +162,12 @@ ProbeResult DMABUFSyncProbe::test_sync_ioctl() const {
     const std::string name = "DMA_BUF_IOCTL_SYNC (CPU sync)";
 
     DmaBufSync sync{dma_buf_sync_read | dma_buf_sync_start};
-    if (::ioctl(fd_, dma_buf_ioctl_sync, &sync) != 0)
+    if (::ioctl(_fd, dma_buf_ioctl_sync, &sync) != 0)
         return make_result(name, false, fmt::format("不支持: {}", strerror(errno)), start);
 
     sync.flags = dma_buf_sync_read | dma_buf_sync_end;
 
-    if (::ioctl(fd_, dma_buf_ioctl_sync, &sync) != 0)
+    if (::ioctl(_fd, dma_buf_ioctl_sync, &sync) != 0)
         return make_result(name, false, fmt::format("START 成功但 END 失败: ", strerror(errno)), start);
     return make_result(name, true, "支持 (START + END)", start);
 }
@@ -177,7 +177,7 @@ ProbeResult DMABUFSyncProbe::test_export_sync_file(uint32_t flags, const char *l
     const std::string name = fmt::format("EXPORT_SYNC_FILE ({})", label);
 
     DmaBufExportSyncFile exported{flags, -1};
-    if (::ioctl(fd_, dma_buf_ioctl_export_sync_file, &exported) != 0) {
+    if (::ioctl(_fd, dma_buf_ioctl_export_sync_file, &exported) != 0) {
         const int error = errno;
         const char *hint = error == ENOTTY ? "ENOTTY: exporter 不支持此 ioctl"
                          : error == EINVAL ? "EINVAL: 参数无效"
@@ -198,7 +198,7 @@ ProbeResult DMABUFSyncProbe::test_poll(int16_t events, const char *label, int ti
     const auto start = Clock::now();
     const auto name = fmt::format("poll({}) timeout={}ms", label, timeout_ms);
 
-    pollfd descriptor{fd_, events, 0};
+    pollfd descriptor{_fd, events, 0};
     const int polled = ::poll(&descriptor, 1, timeout_ms);
     if (polled > 0) {
         std::string flags;
@@ -230,7 +230,7 @@ ProbeResult DMABUFSyncProbe::test_io_uring_poll(uint32_t events, const char *lab
         ::io_uring_queue_exit(&ring);
         return make_result(name, false, "io_uring SQE 申请失败", start);
     }
-    ::io_uring_prep_poll_add(sqe, fd_, static_cast<short>(events));
+    ::io_uring_prep_poll_add(sqe, _fd, static_cast<short>(events));
     ::io_uring_submit(&ring);
 
     int completions = 0;
@@ -266,7 +266,7 @@ ProbeResult DMABUFSyncProbe::test_io_uring_multishot(uint32_t events, const char
         ::io_uring_queue_exit(&ring);
         return make_result(name, false, "io_uring SQE 申请失败", start);
     }
-    ::io_uring_prep_poll_multishot(sqe, fd_, static_cast<short>(events));
+    ::io_uring_prep_poll_multishot(sqe, _fd, static_cast<short>(events));
     ::io_uring_submit(&ring);
 
     int completions = 0;

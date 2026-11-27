@@ -1,12 +1,12 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <string>
 
-#include "SKL/WCAS/DRM.h"
 #include "SKL/WCAS/Window.h"
 
-namespace skl {
-namespace wcas {
+namespace WCAS_IMPL compositor::linux {
 
 /// Capture the largest mapped X11 window on `display` (an XWayland or plain X
 /// server) via XComposite + XGetImage, trying each top-level window until one
@@ -35,5 +35,4 @@ auto x11_default_target(const std::string &display, const std::string &xauthorit
 /// True when `image` contains non-uniform content (not a flat colour).
 bool x11_frame_has_visible_content(const cv::Mat &image);
 
-}   // namespace wcas
-}   // namespace skl
+}   // namespace compositor::linux

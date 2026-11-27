@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Window.h"
 
@@ -7,7 +9,7 @@
 
 #include <memory>
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 
 /// Internal window runtime: owns the WindowEnumerator / WindowResolver proxies
 /// and the provider that implements them for one ControlledApp.
@@ -29,4 +31,4 @@ private:
     std::unique_ptr<Impl> _impl;
 };
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

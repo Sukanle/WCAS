@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include "SKL/WCAS/API.h"
 #include "SKL/WCAS/Types.h"
 
@@ -9,7 +11,7 @@
 
 #include <string>
 
-namespace skl::wcas {
+namespace WCAS_IMPL proxy {
 
 enum class DmaBufDecoderKind : uint32_t {
     Auto = 0,
@@ -53,4 +55,4 @@ SKL_ABIX_INTERFACE_UNIQUE_DECLARE(
 
 #undef SKL_WCAS_DMABUF_DECODER_METHODS
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL proxy

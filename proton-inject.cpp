@@ -37,6 +37,10 @@
 
 #include <unistd.h>
 
+namespace ipc = skl::wcas::impl::ipc;
+namespace sdm = skl::wcas::impl::sdm;
+using namespace skl::wcas::impl::harness;
+
 namespace {
 
 using namespace skl::wcas;
@@ -677,8 +681,6 @@ private:
         Handler handler;
     };
 
-    static const CommandSpec commands_[];
-
     // dispatch / setup
     bool dispatch(const std::string &command, std::istringstream &input);
     void create_terminal();
@@ -737,32 +739,34 @@ private:
     void cmd_type(std::istringstream &input);
     void cmd_testdmabuf(std::istringstream &input);
 
-    Session session_;
-    Options options_;
-    Controller controller_;
-    std::unique_ptr<sdm::Channel> sdm_channel_;
-    sdm::FrameInfo sdm_info_{};
-    std::mutex sdm_mutex_;
-    std::thread sdm_pump_thread_;
-    std::atomic<bool> sdm_pump_stop_{false};
-    std::atomic<std::uint64_t> sdm_pump_attempts_{0};
-    std::atomic<std::uint64_t> sdm_pump_writes_{0};
-    std::atomic<std::uint64_t> sdm_pump_errors_{0};
-    std::string ipc_path_;
-    cv::Size frame_;
-    unsigned screenshot_ = 0;
-    double mouse_x_ = -1;
-    double mouse_y_ = -1;
+    static const CommandSpec _commands[];
+
+    Session _session;
+    Options _options;
+    Controller _controller;
+    std::unique_ptr<sdm::Channel> _sdm_channel;
+    sdm::FrameInfo _sdm_info{};
+    std::mutex _sdm_mutex;
+    std::thread _sdm_pump_thread;
+    std::atomic<bool> _sdm_pump_stop{false};
+    std::atomic<std::uint64_t> _sdm_pump_attempts{0};
+    std::atomic<std::uint64_t> _sdm_pump_writes{0};
+    std::atomic<std::uint64_t> _sdm_pump_errors{0};
+    std::string _ipc_path;
+    cv::Size _frame;
+    uint32_t _screenshot = 0;
+    double _mouse_x = -1;
+    double _mouse_y = -1;
     // Last compositor-reported position we saw, and whether the CLI cursor was
     // last set by the physical device (true) or by our own injection (false).
-    double device_x_ = -1.0;
-    double device_y_ = -1.0;
-    bool cursor_is_device_ = false;
-    std::unique_ptr<cmdly::Terminal> terminal_;
+    double _device_x = -1.0;
+    double _device_y = -1.0;
+    bool _cursor_is_device = false;
+    std::unique_ptr<cmdly::Terminal> _terminal;
 };
 
 // clang-format off
-const Shell::CommandSpec Shell::commands_[] = {
+const Shell::CommandSpec Shell::_commands[] = {
     {"help", &Shell::cmd_help},
     {"?", &Shell::cmd_help},
     {"status", &Shell::cmd_status},
@@ -806,11 +810,11 @@ const Shell::CommandSpec Shell::commands_[] = {
 // clang-format on
 
 Shell::Shell(Session session, Options options)
-    : session_(std::move(session))
-    , options_(std::move(options)) {
-    auto result = session_.app.controller();
+    : _session(std::move(session))
+    , _options(std::move(options)) {
+    auto result = _session.app.controller();
     if (result) {
-        controller_ = std::move(result.value());
+        _controller = std::move(result.value());
     } else {
         fmt::println(stderr, "controller: {}", error_message(result.error()));
     }
@@ -819,9 +823,9 @@ Shell::Shell(Session session, Options options)
 Shell::~Shell() { stop_sdm_pump(); }
 
 void Shell::stop_sdm_pump() {
-    sdm_pump_stop_.store(true, std::memory_order_release);
-    if (sdm_pump_thread_.joinable()) sdm_pump_thread_.join();
-    sdm_pump_stop_.store(false, std::memory_order_release);
+    _sdm_pump_stop.store(true, std::memory_order_release);
+    if (_sdm_pump_thread.joinable()) _sdm_pump_thread.join();
+    _sdm_pump_stop.store(false, std::memory_order_release);
 }
 
 bool Shell::write_sdm_frame(const cv::Mat &image, std::string &error) {
@@ -836,7 +840,7 @@ bool Shell::write_sdm_frame(const cv::Mat &image, std::string &error) {
         return false;
     }
 
-    std::lock_guard lock(sdm_mutex_);
+    std::lock_guard lock(_sdm_mutex);
     if (!ensure_sdm_channel(bytes, error)) return false;
 
     sdm::FrameInfo info;
@@ -847,28 +851,28 @@ bool Shell::write_sdm_frame(const cv::Mat &image, std::string &error) {
     info.timestamp_ns = static_cast<std::uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
             .count());
-    if (!sdm_channel_->write(image.data, bytes, info, error)) return false;
-    sdm_info_ = info;
+    if (!_sdm_channel->write(image.data, bytes, info, error)) return false;
+    _sdm_info = info;
     return true;
 }
 
 boost::json::object Shell::sdm_metadata() {
-    std::lock_guard lock(sdm_mutex_);
+    std::lock_guard lock(_sdm_mutex);
     boost::json::object result;
-    result["running"] = sdm_pump_thread_.joinable() && !sdm_pump_stop_.load(std::memory_order_acquire);
-    result["attempts"] = sdm_pump_attempts_.load(std::memory_order_acquire);
-    result["writes"] = sdm_pump_writes_.load(std::memory_order_acquire);
-    result["errors"] = sdm_pump_errors_.load(std::memory_order_acquire);
-    if (!sdm_channel_) return result;
-    result["channel"] = sdm_channel_->name();
-    result["seq"] = sdm_channel_->latest_seq();
-    result["slot_count"] = sdm_channel_->slot_count();
-    result["slot_bytes"] = sdm_channel_->slot_bytes();
-    if (sdm_info_.width > 0 && sdm_info_.height > 0) {
-        result["width"] = sdm_info_.width;
-        result["height"] = sdm_info_.height;
-        result["stride"] = sdm_info_.stride;
-        result["format"] = sdm_info_.format == sdm::PixelFormat::Bgr8 ? "bgr8" : "bgra8";
+    result["running"] = _sdm_pump_thread.joinable() && !_sdm_pump_stop.load(std::memory_order_acquire);
+    result["attempts"] = _sdm_pump_attempts.load(std::memory_order_acquire);
+    result["writes"] = _sdm_pump_writes.load(std::memory_order_acquire);
+    result["errors"] = _sdm_pump_errors.load(std::memory_order_acquire);
+    if (!_sdm_channel) return result;
+    result["channel"] = _sdm_channel->name();
+    result["seq"] = _sdm_channel->latest_seq();
+    result["slot_count"] = _sdm_channel->slot_count();
+    result["slot_bytes"] = _sdm_channel->slot_bytes();
+    if (_sdm_info.width > 0 && _sdm_info.height > 0) {
+        result["width"] = _sdm_info.width;
+        result["height"] = _sdm_info.height;
+        result["stride"] = _sdm_info.stride;
+        result["format"] = _sdm_info.format == sdm::PixelFormat::Bgr8 ? "bgr8" : "bgra8";
     }
     return result;
 }
@@ -878,15 +882,15 @@ void Shell::run() {
     create_terminal();
 
     std::string line;
-    while (session_.app.is_alive()) {
-        if (terminal_)
-            line = terminal_->readLine("wcas> ");
+    while (_session.app.is_alive()) {
+        if (_terminal)
+            line = _terminal->readLine("wcas> ");
         else if (!std::getline(std::cin, line)) {
             // A desktop shortcut has no terminal and stdin is usually /dev/null.
             // Do not interpret EOF as "quit" unless the caller explicitly asked
             // for CLI mode; otherwise keep supervising the game until it exits.
-            if (!options_.cli) {
-                while (session_.app.is_alive())
+            if (!_options.cli) {
+                while (_session.app.is_alive())
                     std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
             break;
@@ -900,34 +904,34 @@ void Shell::run() {
         if (!dispatch(command, input)) fmt::println("unknown command");
     }
 
-    session_.app.stop();
+    _session.app.stop();
 }
 
 void Shell::serve() {
-    std::string path = options_.socket_path.empty() ? ipc::default_socket_path() : options_.socket_path;
+    std::string path = _options.socket_path.empty() ? ipc::default_socket_path() : _options.socket_path;
     if (path.empty()) {
         fmt::println(stderr, "ipc: XDG_RUNTIME_DIR is not set and no --socket was provided");
-        session_.app.stop();
+        _session.app.stop();
         return;
     }
-    ipc_path_ = path;
-    ipc::IpcServer server(std::move(path), [this](const boost::json::object &request) { return handle_ipc(request); });
+    _ipc_path = path;
+    ipc::Server server(std::move(path), [this](const boost::json::object &request) { return handle_ipc(request); });
     std::string error;
     if (!server.start(error)) {
         fmt::println(stderr, "ipc: {}", error);
-        session_.app.stop();
+        _session.app.stop();
         return;
     }
-    ipc_path_ = server.path();
-    fmt::println("IPC listening on {}", ipc_path_);
+    _ipc_path = server.path();
+    fmt::println("IPC listening on {}", _ipc_path);
     g_ipc_stop = 0;
     std::signal(SIGINT, handle_ipc_stop);
     std::signal(SIGTERM, handle_ipc_stop);
-    while (session_.app.is_alive() && g_ipc_stop == 0)
+    while (_session.app.is_alive() && g_ipc_stop == 0)
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     stop_sdm_pump();
     server.stop();
-    if (session_.app.is_alive()) session_.app.stop();
+    if (_session.app.is_alive()) _session.app.stop();
 }
 
 boost::json::object Shell::handle_ipc(const boost::json::object &request) {
@@ -956,105 +960,105 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
     if (method == "hello") {
         object result;
         result["protocol"] = ipc::kProtocolVersion;
-        result["pid"] = session_.app.pid();
-        result["transport"] = session_.app.transport() == Transport::xwayland ? "xwayland" : "native_wayland";
-        result["socket"] = ipc_path_;
+        result["pid"] = _session.app.pid();
+        result["transport"] = _session.app.transport() == Transport::xwayland ? "xwayland" : "native_wayland";
+        result["socket"] = _ipc_path;
         array capabilities;
         for (const char *capability : {"capture", "input", "pointer", "keyboard", "windows", "stop", "sdm", "frames"}) {
             capabilities.emplace_back(capability);
         }
-        if (controller_.has_relative_pointer()) capabilities.emplace_back("relative_pointer");
-        if (controller_.has_touch()) capabilities.emplace_back("touch");
+        if (_controller.has_relative_pointer()) capabilities.emplace_back("relative_pointer");
+        if (_controller.has_touch()) capabilities.emplace_back("touch");
         result["capabilities"] = std::move(capabilities);
-        result["relative_pointer"] = controller_.has_relative_pointer();
-        result["touch"] = controller_.has_touch();
+        result["relative_pointer"] = _controller.has_relative_pointer();
+        result["touch"] = _controller.has_touch();
         refresh_frame_size();
-        if (frame_.width > 0 && frame_.height > 0) {
+        if (_frame.width > 0 && _frame.height > 0) {
             result["frame"] = object{
-                { "width",  frame_.width},
-                {"height", frame_.height}
+                { "width",  _frame.width},
+                {"height", _frame.height}
             };
         }
-        const auto windows = session_.app.windows();
+        const auto windows = _session.app.windows();
         if (!windows.empty()) result["app_id"] = windows.front().app_id;
         return ok(std::move(result));
     }
 
     if (method == "status") {
         refresh_frame_size();
-        const auto windows = session_.app.windows();
+        const auto windows = _session.app.windows();
         object result;
-        result["pid"] = session_.app.pid();
-        result["alive"] = session_.app.is_alive();
-        result["transport"] = session_.app.transport() == Transport::xwayland ? "xwayland" : "native_wayland";
-        result["commit"] = session_.app.total_commit_count();
-        result["frames"] = session_.app.presented_frames();
+        result["pid"] = _session.app.pid();
+        result["alive"] = _session.app.is_alive();
+        result["transport"] = _session.app.transport() == Transport::xwayland ? "xwayland" : "native_wayland";
+        result["commit"] = _session.app.total_commit_count();
+        result["frames"] = _session.app.presented_frames();
         result["windows"] = static_cast<std::uint64_t>(windows.size());
-        result["socket"] = ipc_path_;
-        result["relative_pointer"] = controller_.has_relative_pointer();
-        result["touch"] = controller_.has_touch();
-        if (frame_.width > 0 && frame_.height > 0) {
+        result["socket"] = _ipc_path;
+        result["relative_pointer"] = _controller.has_relative_pointer();
+        result["touch"] = _controller.has_touch();
+        if (_frame.width > 0 && _frame.height > 0) {
             result["frame"] = object{
-                { "width",  frame_.width},
-                {"height", frame_.height}
+                { "width",  _frame.width},
+                {"height", _frame.height}
             };
         }
         return ok(std::move(result));
     }
 
     if (method == "capture") {
-        auto captured = session_.app.capture();
+        auto captured = _session.app.capture();
         if (!captured) return fail(-32'001, error_message(captured.error()));
         std::vector<unsigned char> encoded;
         if (!cv::imencode(".png", captured.value(), encoded)) return fail(-32'002, "PNG encoding failed");
-        frame_ = cv::Size(captured.value().cols, captured.value().rows);
+        _frame = cv::Size(captured.value().cols, captured.value().rows);
         object result;
         result["format"] = "png";
-        result["width"] = frame_.width;
-        result["height"] = frame_.height;
+        result["width"] = _frame.width;
+        result["height"] = _frame.height;
         result["data"] =
             ipc::base64_encode(std::string_view(reinterpret_cast<const char *>(encoded.data()), encoded.size()));
         return ok(std::move(result));
     }
 
     if (method == "capture_sdm") {
-        auto captured = session_.app.capture();
+        auto captured = _session.app.capture();
         if (!captured) return fail(-32'001, error_message(captured.error()));
         std::string error;
         if (!write_sdm_frame(captured.value(), error)) return fail(-32'006, std::move(error));
-        frame_ = cv::Size(captured.value().cols, captured.value().rows);
+        _frame = cv::Size(captured.value().cols, captured.value().rows);
         return ok(sdm_metadata());
     }
 
     if (method == "frames.subscribe") {
         stop_sdm_pump();
-        auto captured = session_.app.capture();
+        auto captured = _session.app.capture();
         if (!captured) return fail(-32'001, error_message(captured.error()));
         std::string error;
         if (!write_sdm_frame(captured.value(), error)) return fail(-32'006, std::move(error));
 
         const double fps = std::clamp(number("fps", 30.0), 1.0, 240.0);
         const auto interval = std::chrono::milliseconds(std::max(1, static_cast<int>(1000.0 / fps)));
-        sdm_pump_stop_.store(false, std::memory_order_release);
-        sdm_pump_attempts_.store(0, std::memory_order_release);
-        sdm_pump_writes_.store(0, std::memory_order_release);
-        sdm_pump_errors_.store(0, std::memory_order_release);
-        sdm_pump_thread_ = std::thread([this, interval] {
-            while (!sdm_pump_stop_.load(std::memory_order_acquire)) {
-                sdm_pump_attempts_.fetch_add(1, std::memory_order_acq_rel);
-                auto frame = session_.app.capture();
+        _sdm_pump_stop.store(false, std::memory_order_release);
+        _sdm_pump_attempts.store(0, std::memory_order_release);
+        _sdm_pump_writes.store(0, std::memory_order_release);
+        _sdm_pump_errors.store(0, std::memory_order_release);
+        _sdm_pump_thread = std::thread([this, interval] {
+            while (!_sdm_pump_stop.load(std::memory_order_acquire)) {
+                _sdm_pump_attempts.fetch_add(1, std::memory_order_acq_rel);
+                auto frame = _session.app.capture();
                 if (frame) {
                     std::string error;
                     if (write_sdm_frame(frame.value(), error)) {
-                        sdm_pump_writes_.fetch_add(1, std::memory_order_acq_rel);
+                        _sdm_pump_writes.fetch_add(1, std::memory_order_acq_rel);
                     } else {
-                        sdm_pump_errors_.fetch_add(1, std::memory_order_acq_rel);
+                        _sdm_pump_errors.fetch_add(1, std::memory_order_acq_rel);
                     }
                 } else {
-                    sdm_pump_errors_.fetch_add(1, std::memory_order_acq_rel);
+                    _sdm_pump_errors.fetch_add(1, std::memory_order_acq_rel);
                 }
                 const auto deadline = std::chrono::steady_clock::now() + interval;
-                while (!sdm_pump_stop_.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < deadline) {
+                while (!_sdm_pump_stop.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < deadline) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(5));
                 }
             }
@@ -1077,23 +1081,23 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
 
     if (method == "pointer.move" || method == "pointer.click") {
         refresh_frame_size();
-        const double x = clamp_axis(number("x", frame_.width / 2.0), frame_.width);
-        const double y = clamp_axis(number("y", frame_.height / 2.0), frame_.height);
-        auto result = method == "pointer.click" ? controller_.click({x, y}) : controller_.move({x, y});
+        const double x = clamp_axis(number("x", _frame.width / 2.0), _frame.width);
+        const double y = clamp_axis(number("y", _frame.height / 2.0), _frame.height);
+        auto result = method == "pointer.click" ? _controller.click({x, y}) : _controller.move({x, y});
         if (!result) return fail(-32'003, error_message(result.error()));
-        mouse_x_ = x;
-        mouse_y_ = y;
-        cursor_is_device_ = false;
+        _mouse_x = x;
+        _mouse_y = y;
+        _cursor_is_device = false;
         return ok();
     }
 
     if (method == "pointer.scroll") {
         refresh_frame_size();
-        const double x = clamp_axis(number("x", frame_.width / 2.0), frame_.width);
-        const double y = clamp_axis(number("y", frame_.height / 2.0), frame_.height);
+        const double x = clamp_axis(number("x", _frame.width / 2.0), _frame.width);
+        const double y = clamp_axis(number("y", _frame.height / 2.0), _frame.height);
         const int dx = static_cast<int>(number("dx", 0.0));
         const int dy = static_cast<int>(number("dy", 0.0));
-        auto result = controller_.scroll({x, y}, {dx, dy});
+        auto result = _controller.scroll({x, y}, {dx, dy});
         if (!result) return fail(-32'003, error_message(result.error()));
         return ok();
     }
@@ -1101,11 +1105,11 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
     if (method == "pointer.relative") {
         const double dx = number("dx", 0.0);
         const double dy = number("dy", 0.0);
-        const bool native_relative = controller_.has_relative_pointer();
-        auto result = controller_.relative_move({dx, dy});
+        const bool native_relative = _controller.has_relative_pointer();
+        auto result = _controller.relative_move({dx, dy});
         if (!result) return fail(-32'003, error_message(result.error()));
         object metadata;
-        metadata["mode"] = session_.app.transport() == Transport::xwayland
+        metadata["mode"] = _session.app.transport() == Transport::xwayland
                              ? "x11"
                              : (native_relative ? "relative" : "absolute_fallback");
         metadata["relative_pointer"] = native_relative;
@@ -1116,14 +1120,14 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
         refresh_frame_size();
         const int contact = static_cast<int>(number("contact", 0.0));
         if (method == "touch.up") {
-            auto result = controller_.touch_up(contact);
+            auto result = _controller.touch_up(contact);
             if (!result) return fail(-32'003, error_message(result.error()));
             return ok();
         }
-        const double x = clamp_axis(number("x", frame_.width / 2.0), frame_.width);
-        const double y = clamp_axis(number("y", frame_.height / 2.0), frame_.height);
+        const double x = clamp_axis(number("x", _frame.width / 2.0), _frame.width);
+        const double y = clamp_axis(number("y", _frame.height / 2.0), _frame.height);
         auto result =
-            method == "touch.down" ? controller_.touch_down(contact, {x, y}) : controller_.touch_move(contact, {x, y});
+            method == "touch.down" ? _controller.touch_down(contact, {x, y}) : _controller.touch_move(contact, {x, y});
         if (!result) return fail(-32'003, error_message(result.error()));
         return ok();
     }
@@ -1137,38 +1141,38 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
             return PointerButton::left;
         }();
         if (method == "pointer.up") {
-            auto result = controller_.pointer_up(button);
+            auto result = _controller.pointer_up(button);
             if (!result) return fail(-32'003, error_message(result.error()));
             return ok();
         }
         if (method == "pointer.drag") {
-            const double from_x = clamp_axis(number("from_x", frame_.width / 2.0), frame_.width);
-            const double from_y = clamp_axis(number("from_y", frame_.height / 2.0), frame_.height);
-            const double to_x = clamp_axis(number("to_x", from_x), frame_.width);
-            const double to_y = clamp_axis(number("to_y", from_y), frame_.height);
+            const double from_x = clamp_axis(number("from_x", _frame.width / 2.0), _frame.width);
+            const double from_y = clamp_axis(number("from_y", _frame.height / 2.0), _frame.height);
+            const double to_x = clamp_axis(number("to_x", from_x), _frame.width);
+            const double to_y = clamp_axis(number("to_y", from_y), _frame.height);
             const auto hold =
                 std::chrono::milliseconds(std::clamp(static_cast<int>(number("hold_ms", 0.0)), 0, 60'000));
-            auto result = controller_.press_drag({from_x, from_y}, {to_x, to_y}, hold);
+            auto result = _controller.press_drag({from_x, from_y}, {to_x, to_y}, hold);
             if (!result) return fail(-32'003, error_message(result.error()));
-            mouse_x_ = to_x;
-            mouse_y_ = to_y;
-            cursor_is_device_ = false;
+            _mouse_x = to_x;
+            _mouse_y = to_y;
+            _cursor_is_device = false;
             return ok();
         }
-        const double x = clamp_axis(number("x", frame_.width / 2.0), frame_.width);
-        const double y = clamp_axis(number("y", frame_.height / 2.0), frame_.height);
-        auto result = controller_.pointer_down({x, y}, button);
+        const double x = clamp_axis(number("x", _frame.width / 2.0), _frame.width);
+        const double y = clamp_axis(number("y", _frame.height / 2.0), _frame.height);
+        auto result = _controller.pointer_down({x, y}, button);
         if (!result) return fail(-32'003, error_message(result.error()));
-        mouse_x_ = x;
-        mouse_y_ = y;
-        cursor_is_device_ = false;
+        _mouse_x = x;
+        _mouse_y = y;
+        _cursor_is_device = false;
         return ok();
     }
 
     if (method == "key.down" || method == "key.up") {
         const std::string combination = text("combo");
         if (combination.empty()) return fail(-32'602, "missing combo");
-        auto result = method == "key.down" ? controller_.key_down(combination) : controller_.key_up(combination);
+        auto result = method == "key.down" ? _controller.key_down(combination) : _controller.key_up(combination);
         if (!result) return fail(-32'003, error_message(result.error()));
         return ok();
     }
@@ -1177,7 +1181,7 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
         const std::string combination = text("combo");
         if (combination.empty()) return fail(-32'602, "missing combo");
         const auto hold = std::chrono::milliseconds(static_cast<int>(number("hold_ms", 50.0)));
-        auto result = controller_.key(combination, hold);
+        auto result = _controller.key(combination, hold);
         if (!result) return fail(-32'003, error_message(result.error()));
         return ok();
     }
@@ -1185,13 +1189,13 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
     if (method == "type") {
         const std::string value = text("text");
         if (value.empty()) return fail(-32'602, "missing text");
-        auto result = controller_.type_text(value);
+        auto result = _controller.type_text(value);
         if (!result) return fail(-32'003, error_message(result.error()));
         return ok();
     }
 
     if (method == "window.list") {
-        const auto windows = session_.app.windows();
+        const auto windows = _session.app.windows();
         array result;
         for (std::size_t index = 0; index < windows.size(); ++index) {
             const auto &window = windows[index];
@@ -1211,14 +1215,14 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
     if (method == "window.select") {
         const int index = static_cast<int>(number("index", -1.0));
         if (index < 0) return fail(-32'602, "missing index");
-        auto result = session_.app.select_window(index);
+        auto result = _session.app.select_window(index);
         if (!result) return fail(-32'004, error_message(result.error()));
         return ok();
     }
 
     if (method == "stop") {
         stop_sdm_pump();
-        session_.app.stop();
+        _session.app.stop();
         return ok();
     }
 
@@ -1228,8 +1232,8 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
 }
 
 bool Shell::ensure_sdm_channel(std::size_t bytes, std::string &error) {
-    if (sdm_channel_ && sdm_channel_->slot_bytes() >= bytes) return true;
-    sdm_channel_.reset();
+    if (_sdm_channel && _sdm_channel->slot_bytes() >= bytes) return true;
+    _sdm_channel.reset();
     if (bytes == 0 || bytes > std::numeric_limits<std::uint32_t>::max()) {
         error = "invalid SDM slot size";
         return false;
@@ -1239,12 +1243,12 @@ bool Shell::ensure_sdm_channel(std::size_t bytes, std::string &error) {
     config.slot_bytes = static_cast<std::uint32_t>(bytes);
     auto channel = sdm::Channel::create(sdm::Channel::unique_name("wcas-sdm"), config, error);
     if (!channel) return false;
-    sdm_channel_ = std::move(channel);
+    _sdm_channel = std::move(channel);
     return true;
 }
 
 bool Shell::dispatch(const std::string &command, std::istringstream &input) {
-    for (const auto &spec : commands_) {
+    for (const auto &spec : _commands) {
         if (spec.name != command) continue;
         (this->*spec.handler)(input);
         return true;
@@ -1258,18 +1262,18 @@ void Shell::create_terminal() {
     auto io = std::make_shared<cmdly::StandardIO>();
     auto history = std::make_shared<cmdly::MemoryHistory>();
     auto completion = std::make_shared<cmdly::Completion>();
-    for (const auto &spec : commands_)
+    for (const auto &spec : _commands)
         completion->insert(std::string(spec.name));
 
-    terminal_ = std::make_unique<cmdly::Terminal>(io, history, completion);
-    terminal_->setPromptStyle(cmdly::TextStyle(cmdly::Color::Cyan));
+    _terminal = std::make_unique<cmdly::Terminal>(io, history, completion);
+    _terminal->setPromptStyle(cmdly::TextStyle(cmdly::Color::Cyan));
 }
 
 void Shell::print_startup() const {
-    fmt::println("started pid= {} socket= {} transport= {}", session_.app.pid(), session_.harness.socket_name(),
-        (session_.app.transport() == Transport::xwayland ? "xwayland" : "native"));
-    fmt::println("capture-backend set, debug={}, output-dir={}, stale-timeout={}s", options_.debug.describe(),
-        options_.output_dir, options_.stale_timeout);
+    fmt::println("started pid= {} socket= {} transport= {}", _session.app.pid(), _session.harness.socket_name(),
+        (_session.app.transport() == Transport::xwayland ? "xwayland" : "native"));
+    fmt::println("capture-backend set, debug={}, output-dir={}, stale-timeout={}s", _options.debug.describe(),
+        _options.output_dir, _options.stale_timeout);
     fmt::println("type `help` for the command list, `quit` to stop");
 }
 
@@ -1279,42 +1283,42 @@ void Shell::print_startup() const {
 /// happens, so movement tracks a window that was resized after launch instead of
 /// staying bounded by its startup size.
 void Shell::refresh_frame_size() {
-    if (const auto size = session_.app.frame_size()) frame_ = *size;
+    if (const auto size = _session.app.frame_size()) _frame = *size;
 }
 
 void Shell::clamp_cursor() {
-    mouse_x_ = clamp_axis(mouse_x_, frame_.width);
-    mouse_y_ = clamp_axis(mouse_y_, frame_.height);
+    _mouse_x = clamp_axis(_mouse_x, _frame.width);
+    _mouse_y = clamp_axis(_mouse_y, _frame.height);
 }
 
 void Shell::sync_cursor_from_device() {
-    auto device = session_.app.cursor_position();
+    auto device = _session.app.cursor_position();
     if (!device) return;
-    if (device_x_ < 0) {
+    if (_device_x < 0) {
         // First observation: adopt it only if the CLI has no position yet.
-        device_x_ = device->x;
-        device_y_ = device->y;
-        if (mouse_x_ < 0 || mouse_y_ < 0) {
-            mouse_x_ = device->x;
-            mouse_y_ = device->y;
-            cursor_is_device_ = true;
+        _device_x = device->x;
+        _device_y = device->y;
+        if (_mouse_x < 0 || _mouse_y < 0) {
+            _mouse_x = device->x;
+            _mouse_y = device->y;
+            _cursor_is_device = true;
         }
         return;
     }
     // Only a *change* in the device position re-seeds the cursor, so a move we
     // just injected (which does not move the physical pointer) is not clobbered
     // by the stale device position.
-    if (device->x == device_x_ && device->y == device_y_) return;
+    if (device->x == _device_x && device->y == _device_y) return;
     // The physical mouse moved: adopt where the user actually is.
-    device_x_ = device->x;
-    device_y_ = device->y;
-    mouse_x_ = device->x;
-    mouse_y_ = device->y;
-    cursor_is_device_ = true;
+    _device_x = device->x;
+    _device_y = device->y;
+    _mouse_x = device->x;
+    _mouse_y = device->y;
+    _cursor_is_device = true;
 }
 
 FrameBarrier Shell::frame_barrier() const {
-    return FrameBarrier{session_.app.total_commit_count(), session_.app.presented_frames()};
+    return FrameBarrier{_session.app.total_commit_count(), _session.app.presented_frames()};
 }
 
 /// After injecting input the app redraws asynchronously; block until a new
@@ -1324,12 +1328,12 @@ FrameBarrier Shell::frame_barrier() const {
 /// presented" signal; fall back to commits for apps that never request frame
 /// callbacks. No-op for XWayland (both counters are Wayland-only).
 bool Shell::wait_for_new_frame(const FrameBarrier &before, int timeout_ms) const {
-    if (session_.app.transport() != Transport::native_wayland) return false;
+    if (_session.app.transport() != Transport::wayland) return false;
     const bool use_frames = before.frames > 0;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
     while (std::chrono::steady_clock::now() < deadline) {
-        if (session_.app.presented_frames() > before.frames) return true;
-        if (!use_frames && session_.app.total_commit_count() > before.commits) {
+        if (_session.app.presented_frames() > before.frames) return true;
+        if (!use_frames && _session.app.total_commit_count() > before.commits) {
             // Give the commit handler a beat to publish the frame metadata.
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             return true;
@@ -1346,78 +1350,78 @@ void Shell::report_error(const skl::epcd::ErrorCode &error) const {
 }
 
 void Shell::sleep_for_key_delay() const {
-    if (options_.key_delay <= 0.0) return;
-    fmt::println("key-delay: waiting {:.1f}s — focus the target window now", options_.key_delay);
-    std::this_thread::sleep_for(std::chrono::duration<double>(options_.key_delay));
+    if (_options.key_delay <= 0.0) return;
+    fmt::println("key-delay: waiting {:.1f}s — focus the target window now", _options.key_delay);
+    std::this_thread::sleep_for(std::chrono::duration<double>(_options.key_delay));
 }
 
 void Shell::move_cursor() {
     const auto barrier = frame_barrier();
-    auto result = controller_.move({mouse_x_, mouse_y_});
+    auto result = _controller.move({_mouse_x, _mouse_y});
     if (!result) {
         report_error(result.error());
         return;
     }
-    cursor_is_device_ = false;
+    _cursor_is_device = false;
     wait_for_new_frame(barrier, 1'000);
 }
 
 void Shell::move_to(double x, double y) {
     const auto barrier = frame_barrier();
-    auto result = controller_.move({x, y});
+    auto result = _controller.move({x, y});
     if (!result) {
         report_error(result.error());
         return;
     }
-    mouse_x_ = x;
-    mouse_y_ = y;
-    cursor_is_device_ = false;
+    _mouse_x = x;
+    _mouse_y = y;
+    _cursor_is_device = false;
     wait_for_new_frame(barrier, 1'000);
 }
 
 void Shell::click_at(const std::string &arguments) {
-    double x = mouse_x_;
-    double y = mouse_y_;
+    double x = _mouse_x;
+    double y = _mouse_y;
     std::istringstream nums(arguments);
     if (!(nums >> x >> y)) {
-        if (mouse_x_ < 0 || mouse_y_ < 0) {
+        if (_mouse_x < 0 || _mouse_y < 0) {
             fmt::println(stderr, "no known cursor position yet; run screenshot or move X Y");
             return;
         }
-        x = mouse_x_;
-        y = mouse_y_;
+        x = _mouse_x;
+        y = _mouse_y;
     }
-    x = clamp_axis(x, frame_.width);
-    y = clamp_axis(y, frame_.height);
+    x = clamp_axis(x, _frame.width);
+    y = clamp_axis(y, _frame.height);
     const auto barrier = frame_barrier();
-    auto result = controller_.click({x, y});
+    auto result = _controller.click({x, y});
     if (!result) {
         report_error(result.error());
         return;
     }
-    mouse_x_ = x;
-    mouse_y_ = y;
-    cursor_is_device_ = false;
+    _mouse_x = x;
+    _mouse_y = y;
+    _cursor_is_device = false;
     wait_for_new_frame(barrier, 1'000);
 }
 
 void Shell::nudge(bool vertical, bool positive) {
     refresh_frame_size();
     sync_cursor_from_device();
-    if (mouse_x_ < 0 || mouse_y_ < 0) {
+    if (_mouse_x < 0 || _mouse_y < 0) {
         fmt::println(stderr, "no known cursor position yet; run screenshot first");
         return;
     }
     // Scale the step with the current window so a full traversal takes a similar
     // number of key presses at any window size (8% of the axis, matching the old
     // 100px step on a 1280px window).
-    const double step = vertical ? (frame_.height > 0 ? frame_.height * 0.08 : 100.0)
-                                 : (frame_.width > 0 ? frame_.width * 0.08 : 100.0);
+    const double step = vertical ? (_frame.height > 0 ? _frame.height * 0.08 : 100.0)
+                                 : (_frame.width > 0 ? _frame.width * 0.08 : 100.0);
     const double delta = positive ? step : -step;
     if (vertical)
-        mouse_y_ += delta;
+        _mouse_y += delta;
     else
-        mouse_x_ += delta;
+        _mouse_x += delta;
     clamp_cursor();
     move_cursor();
 }
@@ -1425,7 +1429,7 @@ void Shell::nudge(bool vertical, bool positive) {
 void Shell::inject_key(const std::string &combination, std::chrono::milliseconds hold) {
     const auto barrier = frame_barrier();
     sleep_for_key_delay();
-    auto result = controller_.key(combination, hold);
+    auto result = _controller.key(combination, hold);
     if (!result) {
         report_error(result.error());
         return;
@@ -1470,37 +1474,37 @@ bool Shell::try_click_hold(const std::string &token, std::istringstream &args) {
         return true;
     }
 
-    double x = mouse_x_;
-    double y = mouse_y_;
+    double x = _mouse_x;
+    double y = _mouse_y;
     if (x < 0 || y < 0) {
-        x = frame_.width > 0 ? frame_.width / 2.0 : 0.0;
-        y = frame_.height > 0 ? frame_.height / 2.0 : 0.0;
+        x = _frame.width > 0 ? _frame.width / 2.0 : 0.0;
+        y = _frame.height > 0 ? _frame.height / 2.0 : 0.0;
     }
     const auto barrier = frame_barrier();
-    auto result = controller_.press_drag({x, y}, {x + dx, y + dy}, *hold);
+    auto result = _controller.press_drag({x, y}, {x + dx, y + dy}, *hold);
     if (!result) {
         report_error(result.error());
         return true;
     }
-    mouse_x_ = x + dx;
-    mouse_y_ = y + dy;
-    cursor_is_device_ = false;
+    _mouse_x = x + dx;
+    _mouse_y = y + dy;
+    _cursor_is_device = false;
     wait_for_new_frame(barrier, 1'000);
     return true;
 }
 
 std::string Shell::target_app_id() const {
-    for (const auto &w : session_.app.windows()) {
+    for (const auto &w : _session.app.windows()) {
         if (w.selected && !w.app_id.empty()) return w.app_id;
     }
-    for (const auto &w : session_.app.windows()) {
+    for (const auto &w : _session.app.windows()) {
         if (!w.app_id.empty()) return w.app_id;
     }
     return {};
 }
 
 void Shell::select_index(int index) {
-    auto result = session_.app.select_window(index);
+    auto result = _session.app.select_window(index);
     if (!result) {
         report_error(result.error());
         return;
@@ -1509,7 +1513,7 @@ void Shell::select_index(int index) {
 }
 
 void Shell::select_by_name(const std::string &name) {
-    const auto wins = session_.app.windows();
+    const auto wins = _session.app.windows();
     int found = -1;
     for (size_t i = 0; i < wins.size(); ++i) {
         if (wins[i].app_id == name || wins[i].title == name) {
@@ -1521,7 +1525,7 @@ void Shell::select_by_name(const std::string &name) {
         fmt::println(stderr, "no window matches '{}' (run `list`)", name);
         return;
     }
-    auto result = session_.app.select_window(found);
+    auto result = _session.app.select_window(found);
     if (!result) {
         report_error(result.error());
         return;
@@ -1536,27 +1540,27 @@ void Shell::capture_screenshot(bool wait_fresh) {
     // wait_for_new_frame uses `presented_frames` (wl_surface.frame ->
     // wl_callback.done) when the app requests those, otherwise it falls back to
     // the commit counter (apps that only use wl_display.sync).
-    if (wait_fresh && session_.app.transport() == Transport::native_wayland) {
+    if (wait_fresh && _session.app.transport() == Transport::wayland) {
         attempted = true;
         fresh = wait_for_new_frame(frame_barrier(), 1'000);
     }
 
-    auto captured = session_.app.capture();
+    auto captured = _session.app.capture();
     if (!captured) {
         fmt::println(stderr, "capture failed: [{}:{}] {}", captured.error().domain, captured.error().value,
             error_message(captured.error()));
         return;
     }
-    auto name = fmt::format("screenshot-{:02}.png", ++screenshot_);
-    const auto path = std::filesystem::path(options_.output_dir) / name;
+    auto name = fmt::format("screenshot-{:02}.png", ++_screenshot);
+    const auto path = std::filesystem::path(_options.output_dir) / name;
     cv::imwrite(path.string(), captured.value());
     auto log = std::format("saved {} ({}x{})", path.string(), captured.value().cols, captured.value().rows);
     if (attempted) log += fmt::format("{}", fresh ? " fresh" : " stale");
     fmt::println("{}", log);
-    frame_ = cv::Size(captured.value().cols, captured.value().rows);
-    if (mouse_x_ < 0 || mouse_y_ < 0) {
-        mouse_x_ = frame_.width / 2.0;
-        mouse_y_ = frame_.height / 2.0;
+    _frame = cv::Size(captured.value().cols, captured.value().rows);
+    if (_mouse_x < 0 || _mouse_y < 0) {
+        _mouse_x = _frame.width / 2.0;
+        _mouse_y = _frame.height / 2.0;
     }
 }
 
@@ -1601,10 +1605,10 @@ void Shell::cmd_help(std::istringstream &) {
 
 void Shell::cmd_status(std::istringstream &) {
     refresh_frame_size();
-    fmt::print("pid={} alive={} commit={} frames={}", session_.app.pid(), session_.app.is_alive(),
-        session_.app.total_commit_count(), session_.app.presented_frames());
-    if (frame_.width > 0 && frame_.height > 0) fmt::print(" window={}x{}", frame_.width, frame_.height);
-    for (const auto &w : session_.app.windows()) {
+    fmt::print("pid={} alive={} commit={} frames={}", _session.app.pid(), _session.app.is_alive(),
+        _session.app.total_commit_count(), _session.app.presented_frames());
+    if (_frame.width > 0 && _frame.height > 0) fmt::print(" window={}x{}", _frame.width, _frame.height);
+    for (const auto &w : _session.app.windows()) {
         if (!w.selected) continue;
         fmt::print(" target_pid={} target='{}'", w.pid, w.title.empty() ? w.app_id : w.title);
     }
@@ -1619,10 +1623,10 @@ void Shell::cmd_cursor(std::istringstream &) {
     // Adopt the physical position only if the mouse actually moved since we last
     // looked; otherwise report where we last injected.
     sync_cursor_from_device();
-    if (mouse_x_ >= 0 && mouse_y_ >= 0) {
-        cx = mouse_x_;
-        cy = mouse_y_;
-        source = cursor_is_device_ ? "device" : "injected";
+    if (_mouse_x >= 0 && _mouse_y >= 0) {
+        cx = _mouse_x;
+        cy = _mouse_y;
+        source = _cursor_is_device ? "device" : "injected";
     }
     if (!cx || !cy) {
         fmt::println(
@@ -1631,14 +1635,14 @@ void Shell::cmd_cursor(std::istringstream &) {
         return;
     }
     fmt::print("cursor={},{} source={}", static_cast<ssize_t>(*cx), static_cast<ssize_t>(*cy), source);
-    if (frame_.width > 0 && frame_.height > 0) fmt::print(" window={}x{}", frame_.width, frame_.height);
+    if (_frame.width > 0 && _frame.height > 0) fmt::print(" window={}x{}", _frame.width, _frame.height);
     fmt::println("");
 }
 
 void Shell::cmd_list(std::istringstream &) {
-    const auto wins = session_.app.windows();
+    const auto wins = _session.app.windows();
     if (wins.empty()) {
-        fmt::println("no windows ({} sessions, none rendered) — try `sessions`", session_.app.sessions().size());
+        fmt::println("no windows ({} sessions, none rendered) — try `sessions`", _session.app.sessions().size());
         return;
     }
     for (size_t i = 0; i < wins.size(); ++i) {
@@ -1652,7 +1656,7 @@ void Shell::cmd_list(std::istringstream &) {
 }
 
 void Shell::cmd_surfaces(std::istringstream &) {
-    const auto surfaces = session_.app.surfaces();
+    const auto surfaces = _session.app.surfaces();
     if (surfaces.empty()) {
         fmt::println("no tracked surfaces");
         return;
@@ -1668,11 +1672,11 @@ void Shell::cmd_activation(std::istringstream &input) {
     std::string value;
     input >> value;
     if (value == "on")
-        options_.allow_activation = true;
+        _options.allow_activation = true;
     else if (value == "off")
-        options_.allow_activation = false;
-    session_.app.set_allow_activation(options_.allow_activation);
-    fmt::println("activation = {}", options_.allow_activation ? "on" : "off");
+        _options.allow_activation = false;
+    _session.app.set_allow_activation(_options.allow_activation);
+    fmt::println("activation = {}", _options.allow_activation ? "on" : "off");
 }
 
 void Shell::cmd_monitor(std::istringstream &input) {
@@ -1692,7 +1696,7 @@ void Shell::cmd_monitor(std::istringstream &input) {
 }
 
 void Shell::cmd_sessions(std::istringstream &) {
-    const auto sessions = session_.app.sessions();
+    const auto sessions = _session.app.sessions();
     if (sessions.empty()) {
         fmt::println("no sessions");
         return;
@@ -1741,38 +1745,38 @@ void Shell::cmd_drag(std::istringstream &input) {
         fmt::println(stderr, "usage: drag <dx> <dy>  e.g. `drag 300 -120`");
         return;
     }
-    double x = mouse_x_;
-    double y = mouse_y_;
+    double x = _mouse_x;
+    double y = _mouse_y;
     if (x < 0 || y < 0) {
-        x = frame_.width > 0 ? frame_.width / 2.0 : 0.0;
-        y = frame_.height > 0 ? frame_.height / 2.0 : 0.0;
+        x = _frame.width > 0 ? _frame.width / 2.0 : 0.0;
+        y = _frame.height > 0 ? _frame.height / 2.0 : 0.0;
     }
     const auto barrier = frame_barrier();
-    auto result = controller_.rel_drag({x, y}, {x + dx, y + dy});
+    auto result = _controller.rel_drag({x, y}, {x + dx, y + dy});
     if (!result) {
         report_error(result.error());
         return;
     }
-    mouse_x_ = x + dx;
-    mouse_y_ = y + dy;
-    cursor_is_device_ = false;
+    _mouse_x = x + dx;
+    _mouse_y = y + dy;
+    _cursor_is_device = false;
     wait_for_new_frame(barrier, 1'000);
 }
 
 void Shell::cmd_move(std::istringstream &input) {
     refresh_frame_size();
     sync_cursor_from_device();
-    double x = mouse_x_;
-    double y = mouse_y_;
+    double x = _mouse_x;
+    double y = _mouse_y;
     if (!(input >> x >> y)) {
-        if (mouse_x_ < 0 || mouse_y_ < 0) {
+        if (_mouse_x < 0 || _mouse_y < 0) {
             fmt::println(stderr, "no known cursor position yet; run screenshot or move X Y");
             return;
         }
-        x = mouse_x_;
-        y = mouse_y_;
+        x = _mouse_x;
+        y = _mouse_y;
     }
-    move_to(clamp_axis(x, frame_.width), clamp_axis(y, frame_.height));
+    move_to(clamp_axis(x, _frame.width), clamp_axis(y, _frame.height));
 }
 
 void Shell::cmd_click(std::istringstream &input) {
@@ -1795,21 +1799,21 @@ void Shell::cmd_left(std::istringstream &) { nudge(false, false); }
 void Shell::cmd_right(std::istringstream &) { nudge(false, true); }
 
 void Shell::cmd_center(std::istringstream &) {
-    auto captured = session_.app.capture();
+    auto captured = _session.app.capture();
     if (!captured) {
         fmt::println("capture failed: {}", error_message(captured.error()));
         return;
     }
-    frame_ = cv::Size(captured.value().cols, captured.value().rows);
-    mouse_x_ = frame_.width / 2.0;
-    mouse_y_ = frame_.height / 2.0;
+    _frame = cv::Size(captured.value().cols, captured.value().rows);
+    _mouse_x = _frame.width / 2.0;
+    _mouse_y = _frame.height / 2.0;
     const auto barrier = frame_barrier();
-    auto result = controller_.move({mouse_x_, mouse_y_});
+    auto result = _controller.move({_mouse_x, _mouse_y});
     if (!result) {
         report_error(result.error());
         return;
     }
-    cursor_is_device_ = false;
+    _cursor_is_device = false;
     wait_for_new_frame(barrier, 1'000);
 }
 
@@ -1837,7 +1841,7 @@ void Shell::cmd_hold(std::istringstream &input) {
     }
     const auto barrier = frame_barrier();
     sleep_for_key_delay();
-    auto result = controller_.key_down(combination);
+    auto result = _controller.key_down(combination);
     if (!result) {
         report_error(result.error());
         return;
@@ -1853,7 +1857,7 @@ void Shell::cmd_release(std::istringstream &input) {
         return;
     }
     const auto barrier = frame_barrier();
-    auto result = controller_.key_up(combination);
+    auto result = _controller.key_up(combination);
     if (!result) {
         report_error(result.error());
         return;
@@ -1868,7 +1872,7 @@ void Shell::cmd_type(std::istringstream &input) {
     std::getline(input >> std::ws, text);
     const auto barrier = frame_barrier();
     sleep_for_key_delay();
-    auto result = controller_.type_text(text);
+    auto result = _controller.type_text(text);
     if (!result) {
         report_error(result.error());
         return;
@@ -1877,7 +1881,7 @@ void Shell::cmd_type(std::istringstream &input) {
 }
 
 void Shell::cmd_testdmabuf(std::istringstream &input) {
-    int fd = options_.test_dmabuf_fd.value_or(-1);
+    int fd = _options.test_dmabuf_fd.value_or(-1);
     input >> fd;
     if (fd >= 0) {
         run_dmabuf_probe(fd);

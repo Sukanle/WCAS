@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <thread>
 
+using namespace skl::wcas::impl::harness;
+
 using namespace skl::wcas;
 
 int main() {

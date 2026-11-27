@@ -19,15 +19,20 @@ WCAS 的后端不是一棵继承树：capture、输入、窗口、传输和帧�
 | 能力               | 契约/实现                                | 说明                                                                                  |
 | ------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------- |
 | 输入设备           | `include/SKL/WCAS/Controller.h`          | `DeviceInfo` / `PointerController` / `KeyboardController` / `GamepadController`       |
-| 输入 provider      | `Private/Harness/Controller.cpp`         | native 私有 seat；XWayland 选择 `X11InputDevice`                                      |
+| 输入 provider      | `src/SKL/WCAS/Controller.cpp`            | native 私有 seat；XWayland 选择 `X11InputDevice`                                      |
+| 应用门面           | `src/SKL/WCAS/ControlledApp.cpp`         | 公共 `ControlledApp` 方法实现                                                         |
+| 会话工厂           | `src/SKL/WCAS/ComputerUse.cpp`           | 公共 `ComputerUse` / `ComputerUseBuilder` 实现                                        |
 | X11 输入           | `Private/Harness/X11Input.{h,cpp}`       | Xlib + XTest；实现现有 Controller 能力                                                |
 | 截图               | `include/SKL/WCAS/Capture.h`             | `CaptureInfo` / `CaptureSource`                                                       |
 | 截图 provider      | `Private/Harness/CaptureSource.{h,cpp}`  | AutoCaptureSource / shm / DMA-BUF / KMS / grim / X11                                  |
+| 截图后端           | `Private/Capture/{,Linux/}`              | `ScreenBackend` + `capture_first`；Linux grim/spectacle/gnome/KMS                     |
+| 合成器协议         | `Private/Compositor/Linux/`              | X11/XComposite 抓取与窗口枚举、XWayland bridge                                        |
 | DMA-BUF 解码       | `Private/Proxy/DMABUF/Decoder.h`         | `DmaBufDecoder` + Auto/Vulkan/EGL/Mmap                                                |
 | 推帧               | `include/SKL/WCAS/Frame.h`               | `FrameSink` / `FrameView` / `SinkPolicy`                                              |
 | 推帧调度           | `Private/Harness/FrameBus.{h,cpp}`       | per-sink mailbox、worker/shared dispatcher、背压                                      |
 | 窗口枚举/几何      | `include/SKL/WCAS/Window.h`              | `WindowEnumerator` / `WindowResolver`                                                 |
 | 窗口 runtime       | `Private/Harness/WindowSource.{h,cpp}`   | native proxy / X11 枚举，geometry 回退                                                |
+| 窗口几何后端       | `Private/Geometry/{,Linux/}`             | `Resolver` + `find_window`；Linux sway/hyprland/xdotool、/proc 进程树                 |
 | 传输描述           | `include/SKL/WCAS/Transport.h`           | `TransportKind` / `TransportCapability` / `TargetId` / `LaunchSpec` / `SessionHandle` |
 | `TransportBackend` | `include/SKL/WCAS/Transport.h`           | 预留描述接口，无生产 provider                                                         |
 | 进程               | `Private/Harness/ProcessHost.{h,cpp}`    | fork/exec、进程组、PDEATHSIG、terminate                                               |
@@ -41,6 +46,33 @@ WCAS 的后端不是一棵继承树：capture、输入、窗口、传输和帧�
 - [CONTROLLER.md](CONTROLLER.md)：Controller/ABIX 选型与成员适配器
 - [FRAMES.md](FRAMES.md)：FrameSink/FrameBus 线程与背压
 - [CAPTURE.md](CAPTURE.md)：DMA-BUF 解码与回退
+
+## 私有命名空间
+
+私有实现统一放在 `skl::wcas::impl` 下，并通过 `Private/Config.h` 的宏书写：
+
+```cpp
+#include "SKL/WCAS/Private/Config.h"
+
+namespace WCAS_IMPL capture::linux { ... }
+namespace WCAS_IMPL geometry { ... }
+```
+
+`WCAS_IMPL` 展开为 `skl::wcas::impl::`。命名空间路径与 `Private/` 下的模块目录对应：
+
+- `Private/Capture/Linux/` → `capture::linux`
+- `Private/Geometry/` → `geometry`
+- `Private/Harness/` → `harness`
+- `Private/Proxy/` → `proxy`
+- `Private/Compositor/Linux/` → `compositor::linux`
+- `Private/IPC/`、`Private/SDM/` → `ipc`、`sdm`
+
+公共契约类型（`WindowResolver`、`CaptureSource` 等）仍位于 `skl::wcas`；只有公共类的成员定义保留在该命名空间，例如 `ControlledApp.cpp` / `ComputerUse.cpp`。
+
+公共实现与私有实现分界：
+
+- `src/SKL/WCAS/`：公共类的成员定义与公共工具（`Error.cpp`、`DMABUF.cpp`、`ControlledApp.cpp`、`ComputerUse.cpp`、`Controller.cpp`）；
+- `src/SKL/WCAS/Private/`：provider、runtime、协议代理、平台实现，不对外暴露。
 
 ## 设计规则
 

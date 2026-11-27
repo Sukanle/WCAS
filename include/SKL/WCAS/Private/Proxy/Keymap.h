@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <stdint.h>
 #include <memory>
 #include <string>
@@ -15,7 +17,7 @@
 
 #include "SKL/WCAS/Private/Proxy/Conn.h"
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 /// Keysym a character is injected with. Control characters map to their
 /// dedicated keysyms (`\n` -> Return, `\t` -> Tab, `\b` -> BackSpace,
@@ -35,7 +37,7 @@ public:
     Keymap(Keymap &&other) noexcept;
     Keymap &operator=(Keymap &&other) noexcept;
 
-    [[nodiscard]] bool valid() const noexcept { return keymap_ != nullptr; }
+    [[nodiscard]] bool valid() const noexcept { return _keymap != nullptr; }
 
     /// Parse `text` (the keymap memfd contents, NUL-terminated region) into a
     /// compiled keymap. Returns an invalid Keymap when parsing fails.
@@ -83,10 +85,10 @@ private:
     using KeymapPtr = std::unique_ptr<xkb_keymap, KeymapDeleter>;
     using StatePtr = std::unique_ptr<xkb_state, StateDeleter>;
 
-    ContextPtr context_;
-    KeymapPtr keymap_;
+    ContextPtr _context;
+    KeymapPtr _keymap;
     /// Per-query scratch state; only used from the injection thread.
-    mutable StatePtr state_;
+    mutable StatePtr _state;
 };
 
 /// Read the keymap text captured from `wl_keyboard.keymap`. Returns
@@ -94,4 +96,4 @@ private:
 /// cannot be established.
 optional<std::string> read_keymap_text(const ConnState &state);
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

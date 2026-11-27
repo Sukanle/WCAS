@@ -23,9 +23,11 @@
 
 #include <opencv2/core.hpp>
 
+using namespace skl::wcas::impl::proxy;
+
 namespace {
 
-using skl::wcas::proxy::ConnState;
+using skl::wcas::impl::proxy::ConnState;
 constexpr uint32_t drm_argb8888 = 0x34325241u;
 
 void put(std::vector<char> &message, uint32_t value) {
@@ -129,7 +131,7 @@ struct Fake {
         assert(::socketpair(AF_UNIX, SOCK_STREAM, 0, app) == 0);
         assert(::socketpair(AF_UNIX, SOCK_STREAM, 0, compositor) == 0);
         proxy = std::thread([this] {
-            skl::wcas::proxy::Connection bridge(app[0], compositor[0], state);
+            skl::wcas::impl::proxy::Connection bridge(app[0], compositor[0], state);
             bridge.run();
         });
     }

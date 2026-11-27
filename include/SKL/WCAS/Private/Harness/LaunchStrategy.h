@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <string>
 #include <vector>
 
@@ -8,7 +10,7 @@
 
 #include "SKL/ABIX/Interface/Declaration.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 
 /// Launch strategy identity. `Custom` is reserved for future transports or
 /// platform launchers; the executor still needs to understand a custom kind.
@@ -37,4 +39,4 @@ SKL_ABIX_INTERFACE_UNIQUE_DECLARE(
 /// Bound, priority-sorted launch strategy descriptors.
 [[nodiscard]] std::vector<LaunchStrategy> launch_strategies();
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

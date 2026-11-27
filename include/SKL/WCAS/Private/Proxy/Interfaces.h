@@ -1,8 +1,10 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <string>
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 /// Registry global filtering. `is_allowed_global` is true for the interface
 /// names the proxy knows how to forward; `is_denied_global` is an explicit
@@ -14,4 +16,4 @@ namespace skl::wcas::proxy {
 bool is_allowed_global(const std::string &name);
 bool is_denied_global(const std::string &name);
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

@@ -3,7 +3,7 @@
 
 #include "SKL/WCAS/Private/Proxy/Interfaces.h"
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 namespace {
 
 /// Interface names the proxy forwards (core Wayland + the extensions the
@@ -110,4 +110,4 @@ bool is_allowed_global(const std::string &name) { return in_list(name.c_str(), a
 
 bool is_denied_global(const std::string &name) { return in_list(name.c_str(), denied_globals, denied_global_count); }
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

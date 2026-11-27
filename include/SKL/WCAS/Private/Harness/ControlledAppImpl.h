@@ -19,6 +19,8 @@
 
 namespace skl::wcas {
 
+using namespace impl::harness;
+
 /// Shared out-of-class definition of `ControlledApp::Impl`. It lives in a
 /// header because `ComputerUse::launch` (a friend) constructs the app while
 /// `ControlledApp`'s own methods live in a separate translation unit.

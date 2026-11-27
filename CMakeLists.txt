@@ -185,10 +185,21 @@ add_library(
     WCAS
     SHARED
         src/SKL/WCAS/Error.cpp
-        src/SKL/WCAS/DRM.cpp
         src/SKL/WCAS/DMABUF.cpp
-        src/SKL/WCAS/Private/X11Capture.cpp
-        src/SKL/WCAS/Private/XWayland.cpp
+        src/SKL/WCAS/ControlledApp.cpp
+        src/SKL/WCAS/ComputerUse.cpp
+        src/SKL/WCAS/Controller.cpp
+        src/SKL/WCAS/Private/Capture/Fallback.cpp
+        src/SKL/WCAS/Private/Capture/Linux/Backends.cpp
+        src/SKL/WCAS/Private/Capture/Linux/Compositor.cpp
+        src/SKL/WCAS/Private/Capture/Linux/KMS.cpp
+        src/SKL/WCAS/Private/Compositor/Linux/X11.cpp
+        src/SKL/WCAS/Private/Compositor/Linux/XWayland.cpp
+        src/SKL/WCAS/Private/Geometry/Lookup.cpp
+        src/SKL/WCAS/Private/Geometry/ProcessTree.cpp
+        src/SKL/WCAS/Private/Geometry/Linux/Compositor.cpp
+        src/SKL/WCAS/Private/Geometry/Linux/Parsers.cpp
+        src/SKL/WCAS/Private/Geometry/Linux/ProcessTree.cpp
         src/SKL/WCAS/Private/Proxy/Conn.cpp
         src/SKL/WCAS/Private/Proxy/Input.cpp
         src/SKL/WCAS/Private/Proxy/Interfaces.cpp
@@ -201,8 +212,6 @@ add_library(
         src/SKL/WCAS/Private/Proxy/DMABUF/EGL.cpp
         ${WCAS_WIRE_META_SOURCES}
         src/SKL/WCAS/Private/Harness/Session.cpp
-        src/SKL/WCAS/Private/Harness/ComputerUse.cpp
-        src/SKL/WCAS/Private/Harness/Controller.cpp
         src/SKL/WCAS/Private/Harness/ProcessHost.cpp
         src/SKL/WCAS/Private/Harness/FocusBackend.cpp
         src/SKL/WCAS/Private/Harness/LaunchStrategy.cpp
@@ -211,8 +220,7 @@ add_library(
         src/SKL/WCAS/Private/Harness/TargetSelector.cpp
         src/SKL/WCAS/Private/Harness/CaptureSource.cpp
         src/SKL/WCAS/Private/Harness/WindowSource.cpp
-        src/SKL/WCAS/Private/Harness/FrameBus.cpp
-        src/SKL/WCAS/Private/Harness/ControlledApp.cpp)
+        src/SKL/WCAS/Private/Harness/FrameBus.cpp)
 add_library(WCAS::WCAS ALIAS WCAS)
 add_library(wcas-ipc STATIC src/SKL/WCAS/Private/IPC/Protocol.cpp src/SKL/WCAS/Private/IPC/Server.cpp)
 target_include_directories(wcas-ipc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -330,7 +338,9 @@ if(BUILD_TESTING)
     endif()
 endif()
 install(TARGETS WCAS LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(DIRECTORY include/SKL DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+# Private implementation headers (Geometry/Capture/Harness/Proxy/...) are not
+# part of the public contract and must not be installed.
+install(DIRECTORY include/SKL DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} PATTERN "Private" EXCLUDE)
 # WCAS public headers include SKL/ABIX/...; ABIX itself is not installed into this prefix (the fetched dependency is
 # built runtime-only for WCAS). Consumers must provide ABIX themselves, e.g. find_package(ABIX 0.2.3 CONFIG REQUIRED).
 if(WCAS_DRMTAP_FETCHED)

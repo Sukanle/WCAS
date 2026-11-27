@@ -5,11 +5,11 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
-#include <functional>
+#include <boost/compat/move_only_function.hpp>
 #include <unordered_map>
 #include <unordered_set>
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 namespace {
 
 [[nodiscard]] std::optional<std::string> string_value(const toml::table &table, const char *key) {
@@ -134,7 +134,7 @@ namespace {
     }
 
     std::vector<int> state(config.profiles.size(), 0);
-    std::function<bool(std::size_t)> visit = [&](std::size_t index) {
+    boost::compat::move_only_function<bool(std::size_t)> visit = [&](std::size_t index) {
         if (state[index] == 1) {
             error = "dependency cycle at profile '" + config.profiles[index].id + "'";
             return false;
@@ -216,4 +216,4 @@ const LaunchProfile *find_profile(const ProfileConfig &config, const std::string
     return nullptr;
 }
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

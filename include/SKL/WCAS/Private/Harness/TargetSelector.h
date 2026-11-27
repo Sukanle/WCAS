@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <memory>
 #include <string>
 
@@ -10,7 +12,7 @@
 
 #include "SKL/ABIX/Interface/Declaration.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 
 // TargetSelector owns the persistent window/surface selection. It does not
 // enumerate windows or implement capture/focus; those remain separate
@@ -49,4 +51,4 @@ private:
     std::unique_ptr<Impl> _impl;
 };
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

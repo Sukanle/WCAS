@@ -15,7 +15,7 @@
 #include "SKL/WCAS/Private/Proxy/Keymap.h"
 #include "SKL/WCAS/Private/Proxy/Keysym.h"
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 namespace {
 
 // Wayland wire helper: pack a wl_fixed_t from a double
@@ -506,4 +506,4 @@ bool inject_text(const std::shared_ptr<ConnState> &state, const std::string &tex
     return true;
 }
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

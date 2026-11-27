@@ -223,7 +223,7 @@ public:
     }
 
 private:
-    int fd_ = -1;
+    int _fd = -1;
 };
 
 const InterfaceMethod kGamepadInfo[] = {

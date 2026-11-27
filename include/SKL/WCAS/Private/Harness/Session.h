@@ -1,12 +1,14 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "SKL/WCAS/Private/Proxy/Conn.h"
 
-namespace skl::wcas::detail {
+namespace WCAS_IMPL harness::detail {
 
 /// Locate the proxy session belonging to `pid` or one of its descendants,
 /// preferring a connection that already has a capturable surface. A launched
@@ -58,4 +60,4 @@ void erase_sessions_for(pid_t pid);
 /// leader process.
 void terminate_group(pid_t pid) noexcept;
 
-}   // namespace skl::wcas::detail
+}   // namespace harness::detail

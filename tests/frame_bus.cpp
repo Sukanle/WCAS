@@ -13,6 +13,8 @@
 
 #include <opencv2/core.hpp>
 
+using namespace skl::wcas::impl::harness;
+
 namespace {
 
 using namespace skl::wcas;
@@ -24,96 +26,96 @@ using skl::abix::poly::InterfaceStatus;
 class FakeSink {
 public:
     explicit FakeSink(int sleep_ms = 0, bool retain = false)
-        : sleep_ms_(sleep_ms)
-        , retain_(retain) {}
+        : _sleep_ms(sleep_ms)
+        , _retain(retain) {}
 
     SinkStatus on_frame(const FrameView *view) {
         {
-            std::lock_guard lock(mutex_);
-            ++frames_;
-            last_sequence_ = view->sequence;
-            last_width_ = view->width;
-            last_height_ = view->height;
-            last_stride_ = view->stride;
-            last_format_ = view->format;
+            std::lock_guard lock(_mutex);
+            ++_frames;
+            _last_sequence = view->sequence;
+            _last_width = view->width;
+            _last_height = view->height;
+            _last_stride = view->stride;
+            _last_format = view->format;
         }
-        if (retain_ && view->owner != nullptr && view->retain != nullptr) {
+        if (_retain && view->owner != nullptr && view->retain != nullptr) {
             view->retain(view->owner);
-            retained_ = *view;
+            _retained = *view;
         }
-        cv_.notify_all();
-        if (sleep_ms_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(sleep_ms_));
+        _cv.notify_all();
+        if (_sleep_ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(_sleep_ms));
         return SinkStatus::Accepted;
     }
 
     SinkStatus on_state(const FrameState *state) {
         {
-            std::lock_guard lock(mutex_);
-            ++states_;
-            last_state_ = *state;
+            std::lock_guard lock(_mutex);
+            ++_states;
+            _last_state = *state;
         }
-        cv_.notify_all();
+        _cv.notify_all();
         return SinkStatus::Accepted;
     }
 
     SinkStatus on_error(int32_t code, std::string) {
         {
-            std::lock_guard lock(mutex_);
-            ++errors_;
-            last_error_ = code;
+            std::lock_guard lock(_mutex);
+            ++_errors;
+            _last_error = code;
         }
-        cv_.notify_all();
+        _cv.notify_all();
         return SinkStatus::Accepted;
     }
 
     bool wait_for_frames(int count, std::chrono::milliseconds timeout) {
-        std::unique_lock lock(mutex_);
-        return cv_.wait_for(lock, timeout, [this, count] { return frames_ >= count; });
+        std::unique_lock lock(_mutex);
+        return _cv.wait_for(lock, timeout, [this, count] { return _frames >= count; });
     }
 
     int frames() const {
-        std::lock_guard lock(mutex_);
-        return frames_;
+        std::lock_guard lock(_mutex);
+        return _frames;
     }
     uint64_t last_sequence() const {
-        std::lock_guard lock(mutex_);
-        return last_sequence_;
+        std::lock_guard lock(_mutex);
+        return _last_sequence;
     }
 
     FrameView retained() const {
-        std::lock_guard lock(mutex_);
-        return retained_;
+        std::lock_guard lock(_mutex);
+        return _retained;
     }
 
     int states() const {
-        std::lock_guard lock(mutex_);
-        return states_;
+        std::lock_guard lock(_mutex);
+        return _states;
     }
     int errors() const {
-        std::lock_guard lock(mutex_);
-        return errors_;
+        std::lock_guard lock(_mutex);
+        return _errors;
     }
     int last_error() const {
-        std::lock_guard lock(mutex_);
-        return last_error_;
+        std::lock_guard lock(_mutex);
+        return _last_error;
     }
 
 private:
-    int sleep_ms_ = 0;
-    bool retain_ = false;
-    FrameView retained_;
-    mutable std::mutex mutex_;
-    std::condition_variable cv_;
-    int frames_ = 0;
-    int states_ = 0;
-    int errors_ = 0;
-    int last_error_ = 0;
-    FrameState last_state_;
-    uint64_t last_sequence_ = 0;
-    int32_t last_width_ = 0;
-    int32_t last_height_ = 0;
-    int32_t last_stride_ = 0;
-    uint32_t last_format_ = 0;
+    int _sleep_ms = 0;
+    bool _retain = false;
+    FrameView _retained;
+    mutable std::mutex _mutex;
+    std::condition_variable _cv;
+    int _frames = 0;
+    int _states = 0;
+    int _errors = 0;
+    int _last_error = 0;
+    FrameState _last_state;
+    uint64_t _last_sequence = 0;
+    int32_t _last_width = 0;
+    int32_t _last_height = 0;
+    int32_t _last_stride = 0;
+    uint32_t _last_format = 0;
 };
 
 const InterfaceMethod kSinkMethods[] = {

@@ -26,8 +26,8 @@
 #include "SKL/WCAS/Error.h"
 
 #include "SKL/WCAS/Private/Debug.h"
-#include "SKL/WCAS/Private/XWayland.h"
-#include "SKL/WCAS/Private/X11Capture.h"
+#include "SKL/WCAS/Private/Compositor/Linux/XWayland.h"
+#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
 #include "SKL/WCAS/Private/Harness/Session.h"
 #include "SKL/WCAS/Private/Harness/ProcessHost.h"
 #include "SKL/WCAS/Private/Harness/LaunchStrategy.h"
@@ -36,6 +36,11 @@
 #include <fmt/base.h>
 
 namespace skl::wcas {
+
+using namespace impl;
+using namespace impl::harness;
+using namespace impl::compositor::linux;
+
 namespace {
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
 
@@ -129,7 +134,7 @@ struct ComputerUse::Impl {
 };
 
 LaunchConfig::LaunchConfig(std::string p)
-    : program_(std::move(p)) {}
+    : _program(std::move(p)) {}
 LaunchConfig LaunchConfig::wine(std::string p) {
     LaunchConfig c(std::move(p));
     return c.env("PROTON_ENABLE_WAYLAND", "1").env("WINE_GST_REGISTRY_DIR", "/tmp/wine-gst").gpu_accelerated();
@@ -146,48 +151,48 @@ LaunchConfig LaunchConfig::umu(std::string p) {
         .gpu_accelerated();
 }
 LaunchConfig &LaunchConfig::arg(std::string v) {
-    args_.push_back(std::move(v));
+    _args.push_back(std::move(v));
     return *this;
 }
 LaunchConfig &LaunchConfig::env(std::string k, std::string v) {
-    env_.push_back({std::move(k), std::move(v)});
+    _env.push_back({std::move(k), std::move(v)});
     return *this;
 }
 LaunchConfig &LaunchConfig::env_remove(std::string k) {
-    env_.push_back({std::move(k), std::nullopt});
+    _env.push_back({std::move(k), std::nullopt});
     return *this;
 }
 LaunchConfig &LaunchConfig::current_dir(std::string v) {
-    current_dir_ = std::move(v);
+    _curdir = std::move(v);
     return *this;
 }
 LaunchConfig &LaunchConfig::inherit_diagnostics(bool v) noexcept {
-    inherit_diagnostics_ = v;
+    _inherit_diagnostics = v;
     return *this;
 }
 LaunchConfig &LaunchConfig::gpu_accelerated(bool v) noexcept {
-    gpu_accelerated_ = v;
+    _gpu_accelerated = v;
     return *this;
 }
 LaunchConfig &LaunchConfig::graphics_api(GraphicsApi v) noexcept {
-    graphics_api_ = v;
+    _graphics_api = v;
     return *this;
 }
 LaunchConfig &LaunchConfig::transport(LaunchTransport v) noexcept {
-    transport_ = v;
+    _transport = v;
     return *this;
 }
 LaunchConfig &LaunchConfig::match_regex(std::string value) {
-    match_regex_ = std::move(value);
+    _regex = std::move(value);
     return *this;
 }
-const std::string &LaunchConfig::program() const noexcept { return program_; }
+const std::string &LaunchConfig::program() const noexcept { return _program; }
 ComputerUseBuilder &ComputerUseBuilder::native_timeout(std::chrono::milliseconds v) noexcept {
-    native_timeout_ = v;
+    _native_timeout = v;
     return *this;
 }
 ComputerUseBuilder &ComputerUseBuilder::fallback_timeout(std::chrono::milliseconds v) noexcept {
-    fallback_timeout_ = v;
+    _fallback_timeout = v;
     return *this;
 }
 ComputerUseBuilder &ComputerUseBuilder::content_timeout(std::chrono::milliseconds v) noexcept {
@@ -195,32 +200,32 @@ ComputerUseBuilder &ComputerUseBuilder::content_timeout(std::chrono::millisecond
     return *this;
 }
 ComputerUseBuilder &ComputerUseBuilder::bridge_geometry(int w, int h) noexcept {
-    bridge_window = cv::Size(w, h);
+    _bridge_window = cv::Size(w, h);
     return *this;
 }
 ComputerUseBuilder &ComputerUseBuilder::for_proton() noexcept {
-    native_timeout_ = fallback_timeout_ = content_timeout_ = std::chrono::seconds(120);
+    _native_timeout = _fallback_timeout = content_timeout_ = std::chrono::seconds(120);
     return *this;
 }
 result<ComputerUse> ComputerUseBuilder::build() const {
-    if (native_timeout_.count() <= 0
-        || fallback_timeout_.count() <= 0
+    if (_native_timeout.count() <= 0
+        || _fallback_timeout.count() <= 0
         || content_timeout_.count() <= 0
-        || bridge_window.width < 160
-        || bridge_window.height < 120)
+        || _bridge_window.width < 160
+        || _bridge_window.height < 120)
         return code(errc::unspecified);
     auto out = ComputerUse::create();
     if (out) {
-        out.value().impl_->native_timeout = native_timeout_;
-        out.value().impl_->fallback_timeout = fallback_timeout_;
-        out.value().impl_->content_timeout = content_timeout_;
-        out.value().impl_->bridge_width = bridge_window.width;
-        out.value().impl_->bridge_height = bridge_window.height;
+        out.value()._impl->native_timeout = _native_timeout;
+        out.value()._impl->fallback_timeout = _fallback_timeout;
+        out.value()._impl->content_timeout = content_timeout_;
+        out.value()._impl->bridge_width = _bridge_window.width;
+        out.value()._impl->bridge_height = _bridge_window.height;
     }
     return out;
 }
 ComputerUse::ComputerUse(std::unique_ptr<Impl> p) noexcept
-    : impl_(std::move(p)) {}
+    : _impl(std::move(p)) {}
 ComputerUse::ComputerUse(ComputerUse &&) noexcept = default;
 ComputerUse &ComputerUse::operator=(ComputerUse &&) noexcept = default;
 ComputerUse::~ComputerUse() = default;
@@ -277,7 +282,7 @@ result<ComputerUse> ComputerUse::create() {
                     session->xwayland_title_override = state->xwayland_identity->second;
                 }
             }
-            detail::register_session(credentials.pid, session);
+            harness::detail::register_session(credentials.pid, session);
             debug_trace(
                 DebugCategory::Harness, fmt::format("proxy accepted connection pid={} client_fd={} upstream_fd={}",
                                             credentials.pid, client, upstream));
@@ -288,7 +293,7 @@ result<ComputerUse> ComputerUse::create() {
                     proxy::Connection(client, upstream, session).run();
                     debug_trace(DebugCategory::Harness, fmt::format("proxy connection ended pid={} client_fd={}",
                                                             static_cast<long>(session->owner_pid), client));
-                    detail::erase_session(session);
+                    harness::detail::erase_session(session);
                 });
             }
         }
@@ -296,35 +301,35 @@ result<ComputerUse> ComputerUse::create() {
     return ComputerUse(std::move(impl));
 }
 ComputerUseBuilder ComputerUse::builder() noexcept { return {}; }
-std::string ComputerUse::socket_name() const { return impl_ ? impl_->socket_name : ""; }
+std::string ComputerUse::socket_name() const { return _impl ? _impl->socket_name : ""; }
 void ComputerUse::close() noexcept {
-    if (impl_ && !impl_->closed) {
-        impl_->closed = true;
-        if (impl_->socket_fd >= 0) {
-            ::shutdown(impl_->socket_fd, SHUT_RDWR);
-            ::close(impl_->socket_fd);
-            impl_->socket_fd = -1;
+    if (_impl && !_impl->closed) {
+        _impl->closed = true;
+        if (_impl->socket_fd >= 0) {
+            ::shutdown(_impl->socket_fd, SHUT_RDWR);
+            ::close(_impl->socket_fd);
+            _impl->socket_fd = -1;
         }
-        ::unlink(impl_->socket_path.c_str());
+        ::unlink(_impl->socket_path.c_str());
     }
 }
 result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
-    if (!impl_ || impl_->closed || config.program_.empty()) return code(errc::process_spawn_failed);
+    if (!_impl || _impl->closed || config._program.empty()) return code(errc::process_spawn_failed);
 
     const std::string identity_program =
-        (std::filesystem::path(config.program_).filename() == "umu-run" && !config.args_.empty()) ? config.args_.front()
-                                                                                                  : config.program_;
+        (std::filesystem::path(config._program).filename() == "umu-run" && !config._args.empty()) ? config._args.front()
+                                                                                                  : config._program;
     {
-        std::lock_guard lock(impl_->identity_mutex);
-        impl_->xwayland_identity = std::make_pair(xwayland_app_id(identity_program), xwayland_title(identity_program));
+        std::lock_guard lock(_impl->identity_mutex);
+        _impl->xwayland_identity = std::make_pair(xwayland_app_id(identity_program), xwayland_title(identity_program));
     }
 
     // Extra matcher for child windows launched later (e.g. a game overlay that
     // lives beside the main exe). Defaults to the program's parent directory;
     // descendant matching still runs on top of this.
-    std::string match_regex = config.match_regex_.value_or("");
+    std::string match_regex = config._regex.value_or("");
     if (match_regex.empty()) {
-        const auto parent = std::filesystem::path(config.program_).parent_path().string();
+        const auto parent = std::filesystem::path(config._program).parent_path().string();
         if (!parent.empty()) match_regex = escape_regex(parent);
     }
 
@@ -333,17 +338,17 @@ result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
     auto attempt = [&](bool use_x11, const std::string &display, const std::string &xauthority,
                        std::unique_ptr<XwaylandBridge> bridge) -> result<ControlledApp> {
         ProcessSpec spec;
-        spec.program = config.program_;
-        spec.args = config.args_;
-        spec.env = config.env_;
-        spec.current_dir = config.current_dir_;
-        spec.inherit_diagnostics = config.inherit_diagnostics_;
-        spec.gpu_accelerated = config.gpu_accelerated_;
-        spec.graphics_api = config.graphics_api_;
+        spec.program = config._program;
+        spec.args = config._args;
+        spec.env = config._env;
+        spec.current_dir = config._curdir;
+        spec.inherit_diagnostics = config._inherit_diagnostics;
+        spec.gpu_accelerated = config._gpu_accelerated;
+        spec.graphics_api = config._graphics_api;
         spec.use_x11 = use_x11;
         spec.display = display;
         spec.xauthority = xauthority;
-        spec.wayland_socket = impl_->socket_name;
+        spec.wayland_socket = _impl->socket_name;
 
         auto process = std::make_unique<ProcessHost>();
         if (!process->spawn(spec)) return code(errc::process_spawn_failed);
@@ -354,7 +359,7 @@ result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
             // success condition is visible content on the bridge display,
             // bounded by content_timeout.
             const auto content_start = std::chrono::steady_clock::now();
-            while (std::chrono::steady_clock::now() - content_start < impl_->content_timeout) {
+            while (std::chrono::steady_clock::now() - content_start < _impl->content_timeout) {
                 if (process->poll_exited()) return code(errc::process_spawn_failed);
                 auto frame = capture_x11_window(display, xauthority);
                 if (frame.has_value() && x11_frame_has_visible_content(frame.value())) {
@@ -380,7 +385,7 @@ result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
         // boots, so a momentary "no session right now" must not be read as a
         // spawn failure.
         bool session_seen = false;
-        const auto timeout = impl_->native_timeout;
+        const auto timeout = _impl->native_timeout;
         auto last_trace = start_time;
         while (std::chrono::steady_clock::now() - start_time < timeout) {
             // `match_regex` matters here, not just for `list`/`target`: the
@@ -390,7 +395,7 @@ result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
             // `child`. Matching on pid alone then never finds the session even
             // though it is connected and capturable, the 30s timeout expires and
             // the whole game gets killed and relaunched over XWayland.
-            session = detail::session_for(child, match_regex);
+            session = harness::detail::session_for(child, match_regex);
             if (session && session->connected.load()) session_seen = true;
             if (debug_enabled(DebugCategory::Harness)
                 && std::chrono::steady_clock::now() - last_trace >= std::chrono::seconds(1)) {
@@ -439,7 +444,7 @@ result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
         app->child = child;
         app->process_group = child;
         app->session = std::move(session);
-        app->transport = Transport::native_wayland;
+        app->transport = Transport::wayland;
         app->match_regex = match_regex;
         debug_trace(DebugCategory::Harness, "native session ready (capturable)");
         return ControlledApp(std::move(app));
@@ -450,8 +455,8 @@ result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
     skl::epcd::ErrorCode last_error = code(errc::native_wayland_timeout);
     for (const auto &strategy : launch_strategies()) {
         if (!strategy.available()) continue;
-        if (config.transport_ == LaunchTransport::XWayland && strategy.kind() == LaunchKind::Wayland) continue;
-        if (config.transport_ == LaunchTransport::Wayland && strategy.kind() == LaunchKind::XWayland) continue;
+        if (config._transport == LaunchTransport::XWayland && strategy.kind() == LaunchKind::Wayland) continue;
+        if (config._transport == LaunchTransport::Wayland && strategy.kind() == LaunchKind::XWayland) continue;
         switch (strategy.kind()) {
             case LaunchKind::Wayland: {
                 auto native = attempt(false, "", "", nullptr);
@@ -461,9 +466,9 @@ result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
                 break;
             }
             case LaunchKind::XWayland: {
-                if (impl_->fallback_timeout.count() <= 0) continue;
+                if (_impl->fallback_timeout.count() <= 0) continue;
                 auto bridge = std::make_unique<XwaylandBridge>();
-                if (!bridge->start(impl_->socket_name, 5, impl_->bridge_width, impl_->bridge_height)) {
+                if (!bridge->start(_impl->socket_name, 5, _impl->bridge_width, _impl->bridge_height)) {
                     debug_trace(DebugCategory::Harness, "XWayland bridge start failed");
                     last_error = code(errc::xwayland_bridge_failed);
                     continue;

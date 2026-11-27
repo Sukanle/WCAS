@@ -1,12 +1,14 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <string>
 
 #ifndef _WIN32
 #  include <sys/types.h>
 #endif
 
-namespace skl::wcas {
+namespace WCAS_IMPL compositor::linux {
 
 /// An authenticated XWayland bridge bound to a private Wayland display.
 ///
@@ -27,16 +29,16 @@ public:
     bool start(const std::string &wayland_display, int display_number, int width = 1'920, int height = 1'080);
     void stop() noexcept;
 
-    [[nodiscard]] bool running() const noexcept { return child_ > 0; }
-    [[nodiscard]] const std::string &display() const noexcept { return display_; }
-    [[nodiscard]] const std::string &xauthority() const noexcept { return xauthority_; }
-    [[nodiscard]] const std::string &runtime_dir() const noexcept { return runtime_dir_; }
+    [[nodiscard]] bool running() const noexcept { return _child > 0; }
+    [[nodiscard]] const std::string &display() const noexcept { return _display; }
+    [[nodiscard]] const std::string &xauthority() const noexcept { return _xauthority; }
+    [[nodiscard]] const std::string &runtime_dir() const noexcept { return _runtime_dir; }
 
 private:
-    pid_t child_ = -1;
-    std::string runtime_dir_;
-    std::string display_;
-    std::string xauthority_;
+    pid_t _child = -1;
+    std::string _runtime_dir;
+    std::string _display;
+    std::string _xauthority;
 };
 
-}   // namespace skl::wcas
+}   // namespace compositor::linux

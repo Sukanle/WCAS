@@ -10,14 +10,14 @@
 #include <vector>
 #include <utility>
 #include <optional>
-#include <functional>   //TODO: boost function
+#include <boost/compat/move_only_function.hpp>
 #include <unordered_map>
 #include <condition_variable>
 
 #include "SKL/WCAS/Error.h"
 #include "SKL/WCAS/Private/Harness/FrameBus.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 namespace {
 
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
@@ -36,22 +36,22 @@ struct FrameHandle {
 class FramePool : public std::enable_shared_from_this<FramePool> {
 public:
     explicit FramePool(size_t capacity)
-        : capacity_(capacity) {
-        free_.reserve(capacity);
+        : _capacity(capacity) {
+        _free.reserve(capacity);
         for (size_t i = 0; i < capacity; ++i)
-            free_.push_back(std::make_unique<Frame>());
+            _free.push_back(std::make_unique<Frame>());
     }
 
     std::shared_ptr<Frame> acquire() {
         std::unique_ptr<Frame> frame;
         {
-            std::lock_guard lock(mutex_);
-            if (free_.empty()) {
+            std::lock_guard lock(_mutex);
+            if (_free.empty()) {
                 ++misses_;
                 return nullptr;
             }
-            frame = std::move(free_.back());
-            free_.pop_back();
+            frame = std::move(_free.back());
+            _free.pop_back();
         }
         auto self = shared_from_this();
         return std::shared_ptr<Frame>(
@@ -59,7 +59,7 @@ public:
     }
 
     size_t misses() const {
-        std::lock_guard lock(mutex_);
+        std::lock_guard lock(_mutex);
         return misses_;
     }
 
@@ -69,56 +69,56 @@ private:
         frame->image.release();
         frame->sequence = 0;
         frame->timestamp_ns = 0;
-        std::lock_guard lock(mutex_);
-        if (free_.size() < capacity_)
-            free_.emplace_back(frame);
+        std::lock_guard lock(_mutex);
+        if (_free.size() < _capacity)
+            _free.emplace_back(frame);
         else
             delete frame;
     }
 
-    size_t capacity_ = 0;
-    mutable std::mutex mutex_;
-    std::vector<std::unique_ptr<Frame>> free_;
+    size_t _capacity = 0;
+    mutable std::mutex _mutex;
+    std::vector<std::unique_ptr<Frame>> _free;
     size_t misses_ = 0;
 };
 
 class SharedDispatcher {
 public:
     SharedDispatcher() {
-        worker_ = std::thread([this] { run(); });
+        _worker = std::thread([this] { run(); });
     }
     ~SharedDispatcher() { stop(); }
 
     SharedDispatcher(const SharedDispatcher &) = delete;
     SharedDispatcher &operator=(const SharedDispatcher &) = delete;
 
-    void post(std::function<void()> task) {
-        std::lock_guard lock(mutex_);
+    void post(boost::compat::move_only_function<void()> task) {
+        std::lock_guard lock(_mutex);
         if (stopping_) return;
-        tasks_.push_back(std::move(task));
-        cv_.notify_one();
+        _tasks.push_back(std::move(task));
+        _cv.notify_one();
     }
 
     void stop() {
         {
-            std::lock_guard lock(mutex_);
+            std::lock_guard lock(_mutex);
             stopping_ = true;
-            tasks_.clear();
+            _tasks.clear();
         }
-        cv_.notify_all();
-        if (worker_.joinable() && worker_.get_id() != std::this_thread::get_id()) worker_.join();
+        _cv.notify_all();
+        if (_worker.joinable() && _worker.get_id() != std::this_thread::get_id()) _worker.join();
     }
 
 private:
     void run() {
         for (;;) {
-            std::function<void()> task;
+            boost::compat::move_only_function<void()> task;
             {
-                std::unique_lock lock(mutex_);
-                cv_.wait(lock, [this] { return stopping_ || !tasks_.empty(); });
+                std::unique_lock lock(_mutex);
+                _cv.wait(lock, [this] { return stopping_ || !_tasks.empty(); });
                 if (stopping_) break;
-                task = std::move(tasks_.front());
-                tasks_.pop_front();
+                task = std::move(_tasks.front());
+                _tasks.pop_front();
             }
             try {
                 task();
@@ -129,11 +129,11 @@ private:
         }
     }
 
-    std::mutex mutex_;
-    std::condition_variable cv_;
-    std::deque<std::function<void()>> tasks_;
+    std::mutex _mutex;
+    std::condition_variable _cv;
+    std::deque<boost::compat::move_only_function<void()>> _tasks;
     bool stopping_ = false;
-    std::thread worker_;
+    std::thread _worker;
 };
 
 void frame_retain(void *owner) {
@@ -531,4 +531,4 @@ optional<SinkStats> FrameBus::stats(uint64_t id) const {
     return it->second->snapshot();
 }
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

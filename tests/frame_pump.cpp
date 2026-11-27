@@ -23,43 +23,43 @@ class CountingSink {
 public:
     SinkStatus on_frame(const FrameView *view) {
         {
-            std::lock_guard lock(mutex_);
-            ++frames_;
-            last_sequence_ = view->sequence;
-            last_width_ = view->width;
-            last_height_ = view->height;
+            std::lock_guard lock(_mutex);
+            ++_frames;
+            _last_sequence = view->sequence;
+            _last_width = view->width;
+            _last_height = view->height;
         }
-        cv_.notify_all();
+        _cv.notify_all();
         return SinkStatus::Accepted;
     }
     SinkStatus on_state(const FrameState *) { return SinkStatus::Accepted; }
     SinkStatus on_error(int32_t, std::string) { return SinkStatus::Accepted; }
 
     bool wait_for_frame(std::chrono::milliseconds timeout) {
-        std::unique_lock lock(mutex_);
-        return cv_.wait_for(lock, timeout, [this] { return frames_ > 0; });
+        std::unique_lock lock(_mutex);
+        return _cv.wait_for(lock, timeout, [this] { return _frames > 0; });
     }
 
     int frames() const {
-        std::lock_guard lock(mutex_);
-        return frames_;
+        std::lock_guard lock(_mutex);
+        return _frames;
     }
     int width() const {
-        std::lock_guard lock(mutex_);
-        return last_width_;
+        std::lock_guard lock(_mutex);
+        return _last_width;
     }
     int height() const {
-        std::lock_guard lock(mutex_);
-        return last_height_;
+        std::lock_guard lock(_mutex);
+        return _last_height;
     }
 
 private:
-    mutable std::mutex mutex_;
-    std::condition_variable cv_;
-    int frames_ = 0;
-    uint64_t last_sequence_ = 0;
-    int last_width_ = 0;
-    int last_height_ = 0;
+    mutable std::mutex _mutex;
+    std::condition_variable _cv;
+    int _frames = 0;
+    uint64_t _last_sequence = 0;
+    int _last_width = 0;
+    int _last_height = 0;
 };
 
 const InterfaceMethod kSinkMethods[] = {

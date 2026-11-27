@@ -20,7 +20,7 @@
 #  include <X11/keysym.h>
 #endif
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 namespace {
 
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
@@ -61,12 +61,12 @@ std::vector<uint32_t> decode_utf8(std::string_view text) {
 }   // namespace
 
 X11InputDevice::X11InputDevice(SessionContext *state)
-    : state_(state) {}
+    : _state(state) {}
 X11InputDevice::~X11InputDevice() {
 #ifdef WCAS_HAVE_XTEST
-    if (display_ != nullptr) XCloseDisplay(static_cast<DisplayHandle *>(display_));
+    if (_display != nullptr) XCloseDisplay(static_cast<DisplayHandle *>(_display));
 #endif
-    display_ = nullptr;
+    _display = nullptr;
 }
 
 DeviceKind X11InputDevice::kind() { return DeviceKind::KeyboardMouse; }
@@ -76,18 +76,18 @@ DeviceCapability X11InputDevice::capabilities() {
     return DeviceCapability::Pointer | DeviceCapability::Keyboard | DeviceCapability::Text;
 }
 
-bool X11InputDevice::connected() const { return state_ && state_->bridge && state_->bridge->running(); }
+bool X11InputDevice::connected() const { return _state && _state->bridge && _state->bridge->running(); }
 
 bool X11InputDevice::ensure_display() const {
 #ifdef WCAS_HAVE_XTEST
-    if (display_ != nullptr) return true;
-    if (!state_ || !state_->bridge || !state_->bridge->running()) return false;
+    if (_display != nullptr) return true;
+    if (!_state || !_state->bridge || !_state->bridge->running()) return false;
 
-    const std::string &xauthority = state_->bridge->xauthority();
+    const std::string &xauthority = _state->bridge->xauthority();
     const char *previous = std::getenv("XAUTHORITY");
     const std::string saved = previous != nullptr ? previous : "";
     if (!xauthority.empty()) ::setenv("XAUTHORITY", xauthority.c_str(), 1);
-    auto *display = XOpenDisplay(state_->bridge->display().c_str());
+    auto *display = XOpenDisplay(_state->bridge->display().c_str());
     if (!xauthority.empty()) {
         if (previous != nullptr)
             ::setenv("XAUTHORITY", saved.c_str(), 1);
@@ -95,9 +95,9 @@ bool X11InputDevice::ensure_display() const {
             ::unsetenv("XAUTHORITY");
     }
     if (display == nullptr) return false;
-    display_ = display;
-    screen_ = DefaultScreen(display);
-    root_ = RootWindow(display, screen_);
+    _display = display;
+    _screen = DefaultScreen(display);
+    _root = RootWindow(display, _screen);
     return true;
 #else
     return false;
@@ -107,7 +107,7 @@ bool X11InputDevice::ensure_display() const {
 bool X11InputDevice::target_origin(int &x, int &y) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return false;
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     Window root = 0;
     Window parent = 0;
     Window *children = nullptr;
@@ -115,19 +115,19 @@ bool X11InputDevice::target_origin(int &x, int &y) const {
 
     // Input coordinates are frame-local. The selected X11 target defines that
     // frame; fall back to the largest window only when no target is selected.
-    if (state_ && state_->selected_target.kind == TargetKind::X11Window && state_->selected_target.value != 0) {
+    if (_state && _state->selected_target.kind == TargetKind::X11Window && _state->selected_target.value != 0) {
         int dest_x = 0;
         int dest_y = 0;
         Window child = 0;
         if (XTranslateCoordinates(
-                display, static_cast<Window>(state_->selected_target.value), root_, 0, 0, &dest_x, &dest_y, &child)) {
+                display, static_cast<Window>(_state->selected_target.value), _root, 0, 0, &dest_x, &dest_y, &child)) {
             x = dest_x;
             y = dest_y;
             return true;
         }
     }
 
-    if (!XQueryTree(display, root_, &root, &parent, &children, &count)) return false;
+    if (!XQueryTree(display, _root, &root, &parent, &children, &count)) return false;
 
     Window best = 0;
     unsigned long best_area = 0;
@@ -159,7 +159,7 @@ bool X11InputDevice::target_origin(int &x, int &y) const {
     int dest_x = 0;
     int dest_y = 0;
     Window child = 0;
-    if (!XTranslateCoordinates(display, best, root_, 0, 0, &dest_x, &dest_y, &child)) return false;
+    if (!XTranslateCoordinates(display, best, _root, 0, 0, &dest_x, &dest_y, &child)) return false;
     x = dest_x;
     y = dest_y;
     return true;
@@ -173,7 +173,7 @@ bool X11InputDevice::target_origin(int &x, int &y) const {
 bool X11InputDevice::send_key(uint32_t keycode, bool down) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return false;
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     XTestFakeKeyEvent(display, keycode, down ? True : False, CurrentTime);
     XFlush(display);
     return true;
@@ -187,12 +187,12 @@ bool X11InputDevice::send_key(uint32_t keycode, bool down) const {
 result<void> X11InputDevice::move(cv::Point2d pos) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     int origin_x = 0;
     int origin_y = 0;
     if (!target_origin(origin_x, origin_y)) return code(errc::input_injection_failed);
     XTestFakeMotionEvent(
-        display, screen_, origin_x + static_cast<int>(pos.x), origin_y + static_cast<int>(pos.y), CurrentTime);
+        display, _screen, origin_x + static_cast<int>(pos.x), origin_y + static_cast<int>(pos.y), CurrentTime);
     XFlush(display);
     return boost::outcome_v2::success();
 #else
@@ -201,7 +201,7 @@ result<void> X11InputDevice::move(cv::Point2d pos) const {
 #endif
 }
 
-unsigned int X11InputDevice::native_button(PointerButton button) const {
+uint64_t X11InputDevice::native_button(PointerButton button) const {
     return button == PointerButton::right ? 3u : button == PointerButton::middle ? 2u : 1u;
 }
 
@@ -209,7 +209,7 @@ result<void> X11InputDevice::click(cv::Point2d pos, PointerButton button, uint64
 #ifdef WCAS_HAVE_XTEST
     auto moved = move(pos);
     if (!moved) return moved;
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     const unsigned int native = native_button(button);
     for (uint64_t i = 0; i < count; ++i) {
         XTestFakeButtonEvent(display, native, True, CurrentTime);
@@ -229,7 +229,7 @@ result<void> X11InputDevice::scroll(cv::Point2d pos, cv::Point2i dpos) const {
 #ifdef WCAS_HAVE_XTEST
     auto moved = move(pos);
     if (!moved) return moved;
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     const auto press = [&](unsigned int button, int count) {
         for (int i = 0; i < count; ++i) {
             XTestFakeButtonEvent(display, button, True, CurrentTime);
@@ -251,7 +251,7 @@ result<void> X11InputDevice::abs_drag(cv::Point2d from, cv::Point2d to) const {
 #ifdef WCAS_HAVE_XTEST
     auto moved = move(from);
     if (!moved) return moved;
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     XTestFakeButtonEvent(display, 1, True, CurrentTime);
     XFlush(display);
     auto target = move(to);
@@ -268,7 +268,7 @@ result<void> X11InputDevice::abs_drag(cv::Point2d from, cv::Point2d to) const {
 result<void> X11InputDevice::rel_drag(cv::Point2d from, cv::Point2d to) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     XTestFakeRelativeMotionEvent(
         display, static_cast<int>(to.x - from.x), static_cast<int>(to.y - from.y), CurrentTime);
     XFlush(display);
@@ -283,7 +283,7 @@ result<void> X11InputDevice::rel_drag(cv::Point2d from, cv::Point2d to) const {
 result<void> X11InputDevice::relative_move(cv::Point2d delta) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     XTestFakeRelativeMotionEvent(display, static_cast<int>(delta.x), static_cast<int>(delta.y), CurrentTime);
     XFlush(display);
     return boost::outcome_v2::success();
@@ -297,7 +297,7 @@ result<void> X11InputDevice::press_drag(cv::Point2d from, cv::Point2d to, std::c
 #ifdef WCAS_HAVE_XTEST
     auto moved = move(from);
     if (!moved) return moved;
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     XTestFakeButtonEvent(display, 1, True, CurrentTime);
     XFlush(display);
 
@@ -333,7 +333,7 @@ result<void> X11InputDevice::pointer_down(cv::Point2d pos, PointerButton button)
 #ifdef WCAS_HAVE_XTEST
     auto moved = move(pos);
     if (!moved) return moved;
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     XTestFakeButtonEvent(display, native_button(button), True, CurrentTime);
     XFlush(display);
     return boost::outcome_v2::success();
@@ -347,7 +347,7 @@ result<void> X11InputDevice::pointer_down(cv::Point2d pos, PointerButton button)
 result<void> X11InputDevice::pointer_up(PointerButton button) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     XTestFakeButtonEvent(display, native_button(button), False, CurrentTime);
     XFlush(display);
     return boost::outcome_v2::success();
@@ -360,7 +360,7 @@ result<void> X11InputDevice::pointer_up(PointerButton button) const {
 result<void> X11InputDevice::key(std::string combination, std::chrono::milliseconds hold) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     const auto parsed = proxy::parse_key_combination(combination);
     if (parsed.keys.empty()) return code(errc::input_injection_failed);
 
@@ -401,7 +401,7 @@ result<void> X11InputDevice::key(std::string combination, std::chrono::milliseco
 result<void> X11InputDevice::key_down(std::string combination) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     const auto parsed = proxy::parse_key_combination(combination);
     if (parsed.keys.empty()) return code(errc::input_injection_failed);
 
@@ -422,7 +422,7 @@ result<void> X11InputDevice::key_down(std::string combination) const {
         chord.keys.push_back(keycode);
     }
 
-    held_chords_.push_back(std::move(chord));
+    _held_chords.push_back(std::move(chord));
     return boost::outcome_v2::success();
 #else
     (void)combination;
@@ -433,7 +433,7 @@ result<void> X11InputDevice::key_down(std::string combination) const {
 result<void> X11InputDevice::key_up(std::string combination) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     const auto parsed = proxy::parse_key_combination(combination);
     if (parsed.keys.empty()) return code(errc::input_injection_failed);
 
@@ -449,7 +449,7 @@ result<void> X11InputDevice::key_up(std::string combination) const {
     const auto is_released = [&released](uint32_t keycode) {
         return std::find(released.begin(), released.end(), keycode) != released.end();
     };
-    for (auto it = held_chords_.begin(); it != held_chords_.end();) {
+    for (auto it = _held_chords.begin(); it != _held_chords.end();) {
         const bool owns = std::any_of(
             it->keys.begin(), it->keys.end(), [&is_released](uint32_t keycode) { return is_released(keycode); });
         if (!owns) {
@@ -461,7 +461,7 @@ result<void> X11InputDevice::key_up(std::string combination) const {
             for (auto modifier = it->modifiers.rbegin(); modifier != it->modifiers.rend(); ++modifier) {
                 if (!send_key(*modifier, false)) return code(errc::input_injection_failed);
             }
-            it = held_chords_.erase(it);
+            it = _held_chords.erase(it);
         } else {
             ++it;
         }
@@ -476,7 +476,7 @@ result<void> X11InputDevice::key_up(std::string combination) const {
 result<void> X11InputDevice::type_text(std::string text) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
-    auto *display = static_cast<DisplayHandle *>(display_);
+    auto *display = static_cast<DisplayHandle *>(_display);
     for (const auto codepoint : decode_utf8(text)) {
         bool shift = false;
         uint32_t keysym = proxy::keysym_for_codepoint(codepoint);
@@ -500,4 +500,4 @@ result<void> X11InputDevice::type_text(std::string text) const {
 #endif
 }
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

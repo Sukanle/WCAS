@@ -1,12 +1,14 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <memory>
 
 #include "SKL/WCAS/Capture.h"
 
 #include "SKL/WCAS/Private/Harness/SessionContext.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 
 /// Internal capture runtime: owns the `CaptureInfo` / `CaptureSource` proxies
 /// and the provider that implements them for one ControlledApp.
@@ -28,4 +30,4 @@ private:
     std::unique_ptr<Impl> _impl;
 };
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

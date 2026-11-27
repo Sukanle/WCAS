@@ -8,12 +8,14 @@
 #include <string>
 #include <vector>
 
+using namespace skl::wcas::impl::sdm;
+
 #ifndef _WIN32
 #  include <sys/wait.h>
 #  include <unistd.h>
 #endif
 
-namespace sdm = skl::wcas::sdm;
+namespace sdm = skl::wcas::impl::sdm;
 
 namespace {
 

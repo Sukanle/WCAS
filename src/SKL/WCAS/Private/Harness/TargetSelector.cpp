@@ -11,11 +11,14 @@
 #include "SKL/WCAS/Private/Harness/Session.h"
 #include "SKL/WCAS/Private/Harness/FocusBackend.h"
 #include "SKL/WCAS/Private/Harness/ControlledAppImpl.h"
-#include "SKL/WCAS/Private/X11Capture.h"
+#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
 #include "SKL/WCAS/Private/Harness/TargetSelector.h"
 
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
+
+using namespace compositor::linux;
+
 namespace {
 
 using skl::abix::poly::InterfaceMethod;
@@ -27,21 +30,21 @@ skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
 class TargetProvider {
 public:
     explicit TargetProvider(SessionContext *state) noexcept
-        : state_(state) {}
+        : _state(state) {}
 
     [[nodiscard]] std::string name() const { return "auto-target"; }
     [[nodiscard]] bool available() const {
-        if (!state_) return false;
-        if (state_->transport == Transport::xwayland) return state_->bridge && state_->bridge->running();
-        return state_->child > 0;
+        if (!_state) return false;
+        if (_state->transport == Transport::xwayland) return _state->bridge && _state->bridge->running();
+        return _state->child > 0;
     }
 
     result<void> select(int32_t index) {
-        if (!state_) return code(errc::unspecified);
-        if (state_->transport == Transport::xwayland) return select_x11(index);
-        if (state_->child <= 0) return code(errc::unspecified);
+        if (!_state) return code(errc::unspecified);
+        if (_state->transport == Transport::xwayland) return select_x11(index);
+        if (_state->child <= 0) return code(errc::unspecified);
         int32_t current = 0;
-        for (const auto &session : detail::sessions_for(state_->child, state_->match_regex)) {
+        for (const auto &session : detail::sessions_for(_state->child, _state->match_regex)) {
             const auto windows = proxy::list_windows(session);
             for (size_t i = 0; i < windows.size(); ++i) {
                 if (current++ != index) continue;
@@ -74,21 +77,21 @@ public:
                     else if (fallback)
                         surface = fallback;
                 }
-                state_->session = session;
-                state_->selected_target = TargetId{surface, TargetKind::WaylandSurface};
+                _state->session = session;
+                _state->selected_target = TargetId{surface, TargetKind::WaylandSurface};
                 {
                     std::lock_guard lock(session->data_mutex);
                     session->preferred_surface = surface;
                 }
-                if (state_->focus_runtime) (void)state_->focus_runtime->apply();
+                if (_state->focus_runtime) (void)_state->focus_runtime->apply();
                 // Re-apply the requested backend to the newly selected session.
-                const bool supported = state_->backend == CaptureKind::SHM
-                                    || state_->backend == CaptureKind::CLIENTBUF
-                                    || state_->backend == CaptureKind::DMABUF
-                                    || state_->backend == CaptureKind::KMS;
+                const bool supported = _state->backend == CaptureKind::SHM
+                                    || _state->backend == CaptureKind::CLIENTBUF
+                                    || _state->backend == CaptureKind::DMABUF
+                                    || _state->backend == CaptureKind::KMS;
                 session->backend_unsupported = !supported;
-                session->capture_backend = static_cast<int32_t>(state_->backend);
-                session->background_capture = supported && state_->backend == CaptureKind::DMABUF;
+                session->capture_backend = static_cast<int32_t>(_state->backend);
+                session->background_capture = supported && _state->backend == CaptureKind::DMABUF;
                 return boost::outcome_v2::success();
             }
         }
@@ -96,44 +99,44 @@ public:
     }
 
     [[nodiscard]] uint32_t selected() const {
-        if (!state_) return 0;
-        if (state_->selected_target.kind == TargetKind::X11Window)
-            return static_cast<uint32_t>(state_->selected_target.value);
-        if (!state_->session) return 0;
-        return state_->session->preferred_surface;
+        if (!_state) return 0;
+        if (_state->selected_target.kind == TargetKind::X11Window)
+            return static_cast<uint32_t>(_state->selected_target.value);
+        if (!_state->session) return 0;
+        return _state->session->preferred_surface;
     }
 
     result<void> clear() {
-        if (!state_) return code(errc::unspecified);
-        state_->selected_target = TargetId{};
-        if (!state_->session) return boost::outcome_v2::success();
-        std::lock_guard lock(state_->session->data_mutex);
-        state_->session->preferred_surface = 0;
+        if (!_state) return code(errc::unspecified);
+        _state->selected_target = TargetId{};
+        if (!_state->session) return boost::outcome_v2::success();
+        std::lock_guard lock(_state->session->data_mutex);
+        _state->session->preferred_surface = 0;
         return boost::outcome_v2::success();
     }
 
     result<void> select_target(uint64_t value, uint32_t kind) {
-        if (!state_ || value == 0) return code(errc::unspecified);
+        if (!_state || value == 0) return code(errc::unspecified);
         if (kind == static_cast<uint32_t>(TargetKind::X11Window)) return select_x11_target(value);
         if (kind != static_cast<uint32_t>(TargetKind::WaylandSurface)) return code(errc::feature_not_implemented);
 
-        for (const auto &session : detail::sessions_for(state_->child, state_->match_regex)) {
+        for (const auto &session : detail::sessions_for(_state->child, _state->match_regex)) {
             for (const auto &window : proxy::list_windows(session)) {
                 if (window.surface_id != value) continue;
-                state_->session = session;
-                state_->selected_target = TargetId{value, TargetKind::WaylandSurface};
+                _state->session = session;
+                _state->selected_target = TargetId{value, TargetKind::WaylandSurface};
                 {
                     std::lock_guard lock(session->data_mutex);
                     session->preferred_surface = static_cast<uint32_t>(value);
                 }
-                if (state_->focus_runtime) (void)state_->focus_runtime->apply();
-                const bool supported = state_->backend == CaptureKind::SHM
-                                    || state_->backend == CaptureKind::CLIENTBUF
-                                    || state_->backend == CaptureKind::DMABUF
-                                    || state_->backend == CaptureKind::KMS;
+                if (_state->focus_runtime) (void)_state->focus_runtime->apply();
+                const bool supported = _state->backend == CaptureKind::SHM
+                                    || _state->backend == CaptureKind::CLIENTBUF
+                                    || _state->backend == CaptureKind::DMABUF
+                                    || _state->backend == CaptureKind::KMS;
                 session->backend_unsupported = !supported;
-                session->capture_backend = static_cast<int32_t>(state_->backend);
-                session->background_capture = supported && state_->backend == CaptureKind::DMABUF;
+                session->capture_backend = static_cast<int32_t>(_state->backend);
+                session->background_capture = supported && _state->backend == CaptureKind::DMABUF;
                 return boost::outcome_v2::success();
             }
         }
@@ -141,41 +144,41 @@ public:
     }
 
     [[nodiscard]] TargetId selected_target() const {
-        if (!state_) return {};
-        if (state_->selected_target.value != 0) return state_->selected_target;
-        if (state_->session && state_->session->preferred_surface != 0)
-            return TargetId{state_->session->preferred_surface, TargetKind::WaylandSurface};
+        if (!_state) return {};
+        if (_state->selected_target.value != 0) return _state->selected_target;
+        if (_state->session && _state->session->preferred_surface != 0)
+            return TargetId{_state->session->preferred_surface, TargetKind::WaylandSurface};
         return {};
     }
 
 private:
     result<void> select_x11(int32_t index) {
-        if (!state_->bridge || !state_->bridge->running()) return code(errc::xwayland_bridge_failed);
+        if (!_state->bridge || !_state->bridge->running()) return code(errc::xwayland_bridge_failed);
         if (index < 0) {
-            auto selected = x11_default_target(state_->bridge->display(), state_->bridge->xauthority());
+            auto selected = x11_default_target(_state->bridge->display(), _state->bridge->xauthority());
             if (!selected) return code(errc::unspecified);
             return select_x11_target(selected.value().value);
         }
-        const auto windows = list_x11_windows(state_->bridge->display(), state_->bridge->xauthority());
+        const auto windows = list_x11_windows(_state->bridge->display(), _state->bridge->xauthority());
         if (!windows) return code(errc::unspecified);
         if (static_cast<size_t>(index) >= windows.value().size()) return code(errc::unspecified);
         return select_x11_target(windows.value()[static_cast<size_t>(index)].target.value);
     }
 
     result<void> select_x11_target(uint64_t value) {
-        if (!state_->bridge || !state_->bridge->running()) return code(errc::xwayland_bridge_failed);
-        const auto windows = list_x11_windows(state_->bridge->display(), state_->bridge->xauthority());
+        if (!_state->bridge || !_state->bridge->running()) return code(errc::xwayland_bridge_failed);
+        const auto windows = list_x11_windows(_state->bridge->display(), _state->bridge->xauthority());
         if (!windows) return code(errc::unspecified);
         for (const auto &window : windows.value()) {
             if (window.target.value != value) continue;
-            state_->selected_target = window.target;
-            if (state_->focus_runtime) (void)state_->focus_runtime->apply();
+            _state->selected_target = window.target;
+            if (_state->focus_runtime) (void)_state->focus_runtime->apply();
             return boost::outcome_v2::success();
         }
         return code(errc::unspecified);
     }
 
-    SessionContext *state_ = nullptr;
+    SessionContext *_state = nullptr;
 };
 
 const InterfaceMethod kMethods[] = {
@@ -243,4 +246,4 @@ TargetId TargetRuntime::selected_target() const {
     return _impl && _impl->selector.valid() ? _impl->selector.selected_target() : TargetId{};
 }
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

@@ -16,10 +16,9 @@
 #endif
 
 #include "SKL/WCAS/Private/Debug.h"
-#include "SKL/WCAS/Private/XWayland.h"
+#include "SKL/WCAS/Private/Compositor/Linux/XWayland.h"
 
-namespace skl {
-namespace wcas {
+namespace WCAS_IMPL compositor::linux {
 namespace {
 
 /// 128-bit MIT-MAGIC-COOKIE-1 value rendered as hex.
@@ -70,24 +69,24 @@ bool XwaylandBridge::start(const std::string &wayland_display, int display_numbe
     }
 
     const char *runtime = std::getenv("XDG_RUNTIME_DIR");
-    runtime_dir_ =
+    _runtime_dir =
         std::string(runtime != nullptr ? runtime : "/tmp") + "/wcas-xwayland-" + std::to_string(display_number);
-    if (::mkdir(runtime_dir_.c_str(), 0700) != 0 && errno != EEXIST) return false;
+    if (::mkdir(_runtime_dir.c_str(), 0700) != 0 && errno != EEXIST) return false;
 
-    display_ = ":" + std::to_string(display_number);
-    xauthority_ = runtime_dir_ + "/Xauthority";
+    _display = ":" + std::to_string(display_number);
+    _xauthority = _runtime_dir + "/Xauthority";
     debug_trace(
-        DebugCategory::Xwayland, fmt::format("bridge starting display={} wayland={}", display_, wayland_display));
+        DebugCategory::Xwayland, fmt::format("bridge starting display={} wayland={}", _display, wayland_display));
     const std::string cookie = generate_cookie();
-    if (!write_xauthority(xauthority_, cookie)) return false;
+    if (!write_xauthority(_xauthority, cookie)) return false;
 
-    child_ = ::fork();
-    if (child_ < 0) {
-        child_ = -1;
+    _child = ::fork();
+    if (_child < 0) {
+        _child = -1;
         stop();
         return false;
     }
-    if (child_ == 0) {
+    if (_child == 0) {
         // Child: bind the bridge to the private Wayland display and serve X.
         ::setenv("WAYLAND_DISPLAY", wayland_display.c_str(), 1);
         ::unsetenv("DISPLAY");
@@ -101,36 +100,35 @@ bool XwaylandBridge::start(const std::string &wayland_display, int display_numbe
             }
         }
         const std::string geometry = std::to_string(width) + "x" + std::to_string(height);
-        ::execlp("Xwayland", "Xwayland", display_.c_str(), "-auth", xauthority_.c_str(), "-geometry", geometry.c_str(),
+        ::execlp("Xwayland", "Xwayland", _display.c_str(), "-auth", _xauthority.c_str(), "-geometry", geometry.c_str(),
             "-noreset", static_cast<char *>(nullptr));
         _exit(127);
     }
 
-    if (!wait_until_serving(display_, 5'000)) {
-        debug_trace(DebugCategory::Xwayland, fmt::format("bridge failed to serve display={}", display_));
+    if (!wait_until_serving(_display, 5'000)) {
+        debug_trace(DebugCategory::Xwayland, fmt::format("bridge failed to serve display={}", _display));
         stop();
         return false;
     }
     debug_trace(DebugCategory::Xwayland,
-        fmt::format("bridge serving display={} (child pid={})", display_, static_cast<long>(child_)));
+        fmt::format("bridge serving display={} (child pid={})", _display, static_cast<long>(_child)));
     return true;
 }
 
 void XwaylandBridge::stop() noexcept {
-    if (child_ > 0) {
-        ::kill(child_, SIGTERM);
+    if (_child > 0) {
+        ::kill(_child, SIGTERM);
         int status = 0;
-        while (::waitpid(child_, &status, 0) < 0 && errno == EINTR) {}
-        child_ = -1;
+        while (::waitpid(_child, &status, 0) < 0 && errno == EINTR) {}
+        _child = -1;
     }
-    if (!runtime_dir_.empty()) {
-        if (!xauthority_.empty()) ::unlink(xauthority_.c_str());
-        ::rmdir(runtime_dir_.c_str());
-        runtime_dir_.clear();
-        xauthority_.clear();
+    if (!_runtime_dir.empty()) {
+        if (!_xauthority.empty()) ::unlink(_xauthority.c_str());
+        ::rmdir(_runtime_dir.c_str());
+        _runtime_dir.clear();
+        _xauthority.clear();
     }
-    display_.clear();
+    _display.clear();
 }
 
-}   // namespace wcas
-}   // namespace skl
+}   // namespace compositor::linux

@@ -1,10 +1,12 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <memory>
 
 #include "SKL/WCAS/Frame.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 
 /// Internal push fan-out bus. The capture path calls publish() with a frame;
 /// each attached sink has an independent runtime (mailbox/queue + worker) and
@@ -31,4 +33,4 @@ private:
     std::unique_ptr<Impl> _impl;
 };
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

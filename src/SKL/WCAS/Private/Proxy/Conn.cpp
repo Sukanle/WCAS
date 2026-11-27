@@ -33,7 +33,7 @@
 
 #include <fmt/format.h>
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 Role role_from_interface(const std::string &name) {
     if (name == "wl_registry") return Role::Registry;
@@ -1109,13 +1109,13 @@ ConnState::~ConnState() {
 }
 
 Connection::Connection(int app_fd, int upstream_fd, std::shared_ptr<ConnState> state)
-    : app_fd_(app_fd)
-    , upstream_fd_(upstream_fd)
-    , state_(std::move(state)) {}
+    : _app_fd(app_fd)
+    , _upstream_fd(upstream_fd)
+    , _state(std::move(state)) {}
 
 Connection::~Connection() {
-    if (app_fd_ >= 0) ::close(app_fd_);
-    if (upstream_fd_ >= 0) ::close(upstream_fd_);
+    if (_app_fd >= 0) ::close(_app_fd);
+    if (_upstream_fd >= 0) ::close(_upstream_fd);
 }
 
 bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image) {
@@ -1549,8 +1549,8 @@ void capture_worker_loop(const std::shared_ptr<ConnState> &state) {
 void Connection::run() {
     ObjectMap map;
     map.link(1, 1);
-    state_->connected = true;
-    debug_trace(DebugCategory::Proxy, fmt::format("connection started pid={}", static_cast<long>(state_->owner_pid)));
+    _state->connected = true;
+    debug_trace(DebugCategory::Proxy, fmt::format("connection started pid={}", static_cast<long>(_state->owner_pid)));
     std::vector<char> app_pending;
     std::vector<char> upstream_pending;
     std::vector<int> app_pending_fds;
@@ -1558,17 +1558,17 @@ void Connection::run() {
 
     Reactor reactor;
     if (reactor.valid()) {
-        reactor.add_fd(key_server, app_fd_);
-        reactor.add_fd(key_upstream, upstream_fd_);
+        reactor.add_fd(key_server, _app_fd);
+        reactor.add_fd(key_upstream, _upstream_fd);
     }
 
     // The capture pipeline runs on its own thread with its own reactor, so this
     // forwarding loop is never blocked by a slow GPU import/readback (which would
     // stall the app's frame callbacks and buffer releases).
-    std::thread capture_thread([state = state_] { capture_worker_loop(state); });
+    std::thread capture_thread([state = _state] { capture_worker_loop(state); });
 
     while (true) {
-        if (state_->stop.load()) break;
+        if (_state->stop.load()) break;
         std::vector<ReactorEvent> events;
         if (reactor.wait(events, 200) < 0) break;
 
@@ -1581,22 +1581,22 @@ void Connection::run() {
                 upstream_ready = true;
         }
 
-        if (server_ready && !transfer(app_fd_, upstream_fd_, true, map, state_, app_pending, app_pending_fds)) break;
+        if (server_ready && !transfer(_app_fd, _upstream_fd, true, map, _state, app_pending, app_pending_fds)) break;
         if (upstream_ready
-            && !transfer(upstream_fd_, app_fd_, false, map, state_, upstream_pending, upstream_pending_fds))
+            && !transfer(_upstream_fd, _app_fd, false, map, _state, upstream_pending, upstream_pending_fds))
             break;
     }
 
     // Stop the capture worker and join it before tearing down the state it reads.
-    state_->stop = true;
+    _state->stop = true;
     if (capture_thread.joinable()) capture_thread.join();
 
     for (const auto fd : app_pending_fds)
         ::close(fd);
     for (const auto fd : upstream_pending_fds)
         ::close(fd);
-    state_->connected = false;
-    debug_trace(DebugCategory::Proxy, fmt::format("connection ended pid={}", static_cast<long>(state_->owner_pid)));
+    _state->connected = false;
+    debug_trace(DebugCategory::Proxy, fmt::format("connection ended pid={}", static_cast<long>(_state->owner_pid)));
 }
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

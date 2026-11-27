@@ -1,15 +1,19 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <memory>
 #include <string>
 
 #include "SKL/WCAS/Capture.h"
 #include "SKL/WCAS/WCAS.h"
 
-#include "SKL/WCAS/Private/XWayland.h"
+#include "SKL/WCAS/Private/Compositor/Linux/XWayland.h"
 #include "SKL/WCAS/Private/Proxy/Conn.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
+
+using compositor::linux::XwaylandBridge;
 
 class FocusRuntime;
 class ProcessHost;
@@ -19,7 +23,7 @@ class WindowRuntime;
 /// not include the process host, frame bus, pump or UI policy: those belong to
 /// the app runtime, not to a transport/session.
 struct SessionContext {
-    Transport transport = Transport::native_wayland;
+    Transport transport = Transport::wayland;
     std::shared_ptr<proxy::ConnState> session;
     std::unique_ptr<XwaylandBridge> bridge;
     std::string match_regex;
@@ -39,4 +43,4 @@ struct SessionContext {
     FocusRuntime *focus_runtime = nullptr;
 };
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

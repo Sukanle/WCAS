@@ -4,9 +4,12 @@
 #include <utility>
 
 #include "SKL/WCAS/Error.h"
-#include "SKL/WCAS/DRM.h"
 
-#include "SKL/WCAS/Private/X11Capture.h"
+#include "SKL/WCAS/Private/Capture/Fallback.h"
+#include "SKL/WCAS/Private/Capture/Linux/Backends.h"
+#include "SKL/WCAS/Private/Capture/Linux/KMS.h"
+#include "SKL/WCAS/Private/Geometry/Lookup.h"
+#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
 #include "SKL/WCAS/Private/Proxy/Conn.h"
 #include "SKL/WCAS/Private/Proxy/Input.h"
 #include "SKL/WCAS/Private/Harness/CaptureSource.h"
@@ -14,7 +17,13 @@
 
 #include <fmt/base.h>
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
+
+using namespace capture;
+using namespace capture::linux;
+using namespace geometry;
+using namespace compositor::linux;
+
 namespace {
 
 using skl::abix::poly::InterfaceMethod;
@@ -52,7 +61,7 @@ optional<cv::Size> session_frame_size(const std::shared_ptr<proxy::ConnState> &s
 class AutoCaptureSource {
 public:
     explicit AutoCaptureSource(SessionContext *state) noexcept
-        : state_(state) {}
+        : _state(state) {}
 
     // CaptureInfo
     // Keep these non-noexcept: Clang sees the const and const-noexcept
@@ -78,48 +87,48 @@ public:
     [[nodiscard]] optional<cv::Size> frame_size() const;
 
 private:
-    SessionContext *state_ = nullptr;
+    SessionContext *_state = nullptr;
 
     [[nodiscard]] result<cv::Mat> capture_native() const;
     [[nodiscard]] result<cv::Mat> capture_x11() const;
 };
 
 bool AutoCaptureSource::connected() const {
-    if (!state_) return false;
-    if (state_->transport == Transport::xwayland) return state_->bridge && state_->bridge->running();
-    return state_->session && state_->session->connected.load();
+    if (!_state) return false;
+    if (_state->transport == Transport::xwayland) return _state->bridge && _state->bridge->running();
+    return _state->session && _state->session->connected.load();
 }
 
 CaptureKind AutoCaptureSource::kind() const {
-    if (!state_) return CaptureKind::UNKNOWN;
-    if (state_->transport == Transport::xwayland) return CaptureKind::X11;
-    return state_->backend;
+    if (!_state) return CaptureKind::UNKNOWN;
+    if (_state->transport == Transport::xwayland) return CaptureKind::X11;
+    return _state->backend;
 }
 
 result<void> AutoCaptureSource::set_target(std::string app_id, std::string title) {
-    if (!state_) return code(errc::feature_not_implemented);
-    state_->capture_target.app_id = app_id.empty() ? std::nullopt : optional<std::string>(std::move(app_id));
-    state_->capture_target.title = title.empty() ? std::nullopt : optional<std::string>(std::move(title));
-    if (state_->session)
-        proxy::set_capture_target(state_->session, state_->capture_target.app_id, state_->capture_target.title);
+    if (!_state) return code(errc::feature_not_implemented);
+    _state->capture_target.app_id = app_id.empty() ? std::nullopt : optional<std::string>(std::move(app_id));
+    _state->capture_target.title = title.empty() ? std::nullopt : optional<std::string>(std::move(title));
+    if (_state->session)
+        proxy::set_capture_target(_state->session, _state->capture_target.app_id, _state->capture_target.title);
     return boost::outcome_v2::success();
 }
 
 result<cv::Mat> AutoCaptureSource::capture_x11() const {
-    if (!state_ || !state_->bridge || !state_->bridge->running()) return code(errc::frame_capture_failed);
-    if (state_->selected_target.kind == TargetKind::X11Window && state_->selected_target.value != 0) {
+    if (!_state || !_state->bridge || !_state->bridge->running()) return code(errc::frame_capture_failed);
+    if (_state->selected_target.kind == TargetKind::X11Window && _state->selected_target.value != 0) {
         auto frame =
-            capture_x11_window(state_->bridge->display(), state_->bridge->xauthority(), state_->selected_target.value);
+            capture_x11_window(_state->bridge->display(), _state->bridge->xauthority(), _state->selected_target.value);
         if (frame.has_value()) return cv::Mat{std::move(frame.value())};
     }
-    auto frame = capture_x11_window(state_->bridge->display(), state_->bridge->xauthority());
+    auto frame = capture_x11_window(_state->bridge->display(), _state->bridge->xauthority());
     if (!frame.has_value()) return code(errc::frame_capture_failed);
     return cv::Mat{std::move(frame.value())};
 }
 
 result<cv::Mat> AutoCaptureSource::capture_native() const {
-    if (!state_ || !state_->session) return code(errc::frame_capture_failed);
-    const auto session = state_->session;
+    if (!_state || !_state->session) return code(errc::frame_capture_failed);
+    const auto session = _state->session;
     if (session->backend_unsupported.load()) return code(errc::feature_not_implemented);
 
     cv::Mat image;
@@ -131,9 +140,9 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
     }
     if (!image.empty()) return cv::Mat{std::move(image)};
 
-    const auto backend = state_->backend;
+    const auto backend = _state->backend;
     if (backend == CaptureKind::KMS) {
-        auto frame = capture_kms_screen(std::nullopt);
+        auto frame = kms_screen(std::nullopt);
         if (!frame.has_value()) return code(errc::frame_capture_failed);
         return cv::Mat{std::move(frame.value())};
     }
@@ -155,51 +164,51 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
     fmt::print(stderr, "[wcas] capture: window buffer undecodable, falling back to compositor capture\n");
     optional<cv::Rect> geometry;
     if (const auto size = frame_size()) {
-        optional<std::string> title = state_->capture_target.title;
+        optional<std::string> title = _state->capture_target.title;
         if (!title.has_value()) {
             std::scoped_lock lock(session->data_mutex);
             title = session->capture_title;
         }
-        if (state_->window_runtime) {
+        if (_state->window_runtime) {
             if (auto rect =
-                    state_->window_runtime->find_by_size_and_title(size->width, size->height, title.value_or(""));
+                    _state->window_runtime->find_by_size_and_title(size->width, size->height, title.value_or(""));
                 rect)
                 geometry = rect.value();
         } else {
             const optional<std::string_view> title_view =
                 title.has_value() ? optional<std::string_view>(*title) : std::nullopt;
-            geometry = find_window_position_by_size_and_title(cv::Size(size->width, size->height), title_view);
+            geometry = find_window(cv::Size(size->width, size->height), title_view);
         }
     }
     // grim takes compositor layout coordinates, so it stays aligned under
     // output scaling; KMS is the in-process fallback (its crop is in raw
     // framebuffer pixels). Both are window-scoped when `geometry` is known.
-    if (auto frame = capture_via_grim(geometry); frame.has_value()) return cv::Mat{std::move(frame.value())};
-    if (auto frame = capture_kms_screen(geometry); frame.has_value()) return cv::Mat{std::move(frame.value())};
+    if (auto frame = capture_first(window_backends(), geometry); frame.has_value())
+        return cv::Mat{std::move(frame.value())};
     return code(errc::frame_capture_failed);
 }
 
 result<cv::Mat> AutoCaptureSource::capture() const {
-    if (!state_) return code(errc::frame_capture_failed);
-    if (state_->transport == Transport::xwayland) return capture_x11();
+    if (!_state) return code(errc::frame_capture_failed);
+    if (_state->transport == Transport::xwayland) return capture_x11();
     return capture_native();
 }
 
 optional<cv::Size> AutoCaptureSource::frame_size() const {
-    if (!state_) return std::nullopt;
-    if (state_->transport == Transport::xwayland) {
-        if (!state_->bridge || !state_->bridge->running()) return std::nullopt;
-        uint64_t target = state_->selected_target.kind == TargetKind::X11Window ? state_->selected_target.value : 0;
+    if (!_state) return std::nullopt;
+    if (_state->transport == Transport::xwayland) {
+        if (!_state->bridge || !_state->bridge->running()) return std::nullopt;
+        uint64_t target = _state->selected_target.kind == TargetKind::X11Window ? _state->selected_target.value : 0;
         if (target == 0) {
-            auto selected = x11_default_target(state_->bridge->display(), state_->bridge->xauthority());
+            auto selected = x11_default_target(_state->bridge->display(), _state->bridge->xauthority());
             if (!selected) return std::nullopt;
             target = selected.value().value;
         }
-        auto rect = x11_window_rect(state_->bridge->display(), state_->bridge->xauthority(), target);
+        auto rect = x11_window_rect(_state->bridge->display(), _state->bridge->xauthority(), target);
         if (!rect) return std::nullopt;
         return cv::Size{rect.value().width, rect.value().height};
     }
-    return session_frame_size(state_->session);
+    return session_frame_size(_state->session);
 }
 
 #define SKL_WCAS_ACS_BIND_CAPTURE_INFO_LIST(X)                     \
@@ -275,4 +284,4 @@ void CaptureRuntime::set_target(const CaptureTarget &target) {
     (void)_impl->source.set_target(target.app_id.value_or(""), target.title.value_or(""));
 }
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

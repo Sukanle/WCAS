@@ -11,6 +11,8 @@
 
 #include <opencv2/core.hpp>
 
+using namespace skl::wcas::impl::proxy;
+
 namespace {
 
 using namespace skl::wcas;

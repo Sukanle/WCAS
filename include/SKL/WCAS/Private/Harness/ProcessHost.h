@@ -1,11 +1,13 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <string>
 
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Transport.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 
 /// Platform-specific process launch description. The POSIX implementation
 /// forks/execs and owns the child process group; a future Windows provider can
@@ -34,20 +36,20 @@ public:
     ProcessHost &operator=(ProcessHost &&) = delete;
 
     [[nodiscard]] result<void> spawn(const ProcessSpec &spec);
-    [[nodiscard]] pid_t pid() const noexcept { return child_; }
-    [[nodiscard]] pid_t process_group() const noexcept { return process_group_; }
+    [[nodiscard]] pid_t pid() const noexcept { return _child; }
+    [[nodiscard]] pid_t process_group() const noexcept { return _process_group; }
     [[nodiscard]] bool alive() const noexcept;
     /// Reap the child if it exited. Returns true once it has exited.
     [[nodiscard]] bool poll_exited() noexcept;
-    [[nodiscard]] int exit_status() const noexcept { return exit_status_; }
+    [[nodiscard]] int exit_status() const noexcept { return _exit_status; }
 
     void terminate() noexcept;
 
 private:
-    pid_t child_ = -1;
-    pid_t process_group_ = -1;
-    bool exited_ = false;
-    int exit_status_ = 0;
+    pid_t _child = -1;
+    pid_t _process_group = -1;
+    bool _exited = false;
+    int _exit_status = 0;
 };
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

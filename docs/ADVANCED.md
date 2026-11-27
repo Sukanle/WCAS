@@ -504,19 +504,24 @@ WCAS **不**为受控应用提供沙箱：被控应用仍拥有调用方用户�
 ```
 include/SKL/               skl 公共头
   WCAS/                    WCAS 公共契约（WCAS / Controller / Capture / Frame / Window /
-                           Transport / Types / Error / DRM / DMABUF）
-  WCAS/Private/            内部头（Debug、Harness、Proxy、DMABUF、X11Capture、XWayland）
+                           Transport / Types / Error / DMABUF）
+  WCAS/Private/            内部头（Capture、Compositor、Geometry、Debug、Harness、Proxy、
+                           DMABUF、X11、XWayland）
 src/SKL/WCAS/
   Error.cpp                WCAS EPCD 静态错误域、CategoryRegistry 注册与错误描述
-  DRM.cpp                  DRM/KMS 与窗口几何
   DMABUF.cpp               DMA-BUF 能力探测
+  ControlledApp.cpp        公共 ControlledApp 方法实现
+  ComputerUse.cpp          公共 ComputerUse / ComputerUseBuilder 实现
+  Controller.cpp           公共 Controller 门面与 provider 选择
+  Private/Capture/         通用截图回退（ScreenBackend / capture_first）
+  Private/Capture/Linux/   grim / spectacle / gnome-screenshot / libdrmtap KMS
+  Private/Compositor/Linux/ X11/XComposite 抓取与窗口枚举、XWayland bridge
+  Private/Geometry/        通用窗口几何查找与进程树 BFS
+  Private/Geometry/Linux/  swaymsg / hyprctl / xdotool 解析、/proc 子进程读取
   Private/Proxy/           Wayland 代理：Reactor、wire 翻译、Interfaces、surface 观察、
                            输入、截图槽位/调度、DMA-BUF 解码、Vulkan / EGL+GBM 导入
-  Private/Harness/         ComputerUse、ControlledApp、ProcessHost、SessionContext、
-                           Capture/Window/Focus/Health/Target/FrameBus/LaunchStrategy、
-                           X11 XTest 输入
-  Private/XWayland.cpp     XWayland bridge
-  Private/X11Capture.cpp   X11/XComposite 抓取与窗口枚举
+  Private/Harness/         ProcessHost、SessionContext、Capture/Window/Focus/Health/
+                           Target/FrameBus/LaunchStrategy、X11 XTest 输入
 cmake/
   Dependencies.cmake       find_package / FetchContent 依赖引导（EPCD、ABIX、cmdly、libdrmtap）
   Findlibdrmtap.cmake      已安装 libdrmtap 的查找模块

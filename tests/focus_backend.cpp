@@ -5,6 +5,8 @@
 #include <iterator>
 #include <string>
 
+using namespace skl::wcas::impl::harness;
+
 namespace {
 
 using namespace skl::wcas;
@@ -18,19 +20,19 @@ public:
     std::string name() const { return "fake-focus"; }
     bool available() const { return true; }
     result<void> set_allowed(bool value) {
-        allowed_ = value;
+        _allowed = value;
         return boost::outcome_v2::success();
     }
-    bool allowed() const { return allowed_; }
+    bool allowed() const { return _allowed; }
     result<void> apply() {
-        ++applied_;
+        ++_applied;
         return boost::outcome_v2::success();
     }
-    int applied() const { return applied_; }
+    int applied() const { return _applied; }
 
 private:
-    bool allowed_ = false;
-    int applied_ = 0;
+    bool _allowed = false;
+    int _applied = 0;
 };
 
 const InterfaceMethod kMethods[] = {

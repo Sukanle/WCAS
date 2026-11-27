@@ -22,8 +22,11 @@
 
 #include <unistd.h>
 
-namespace ipc = skl::wcas::ipc;
-namespace sdm = skl::wcas::sdm;
+using namespace skl::wcas::impl::ipc;
+using namespace skl::wcas::impl::sdm;
+
+namespace ipc = skl::wcas::impl::ipc;
+namespace sdm = skl::wcas::impl::sdm;
 namespace po = boost::program_options;
 
 namespace {

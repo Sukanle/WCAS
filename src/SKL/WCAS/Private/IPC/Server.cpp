@@ -18,26 +18,26 @@
 #include <utility>
 #include <vector>
 
-namespace skl::wcas::ipc {
+namespace WCAS_IMPL ipc {
 
-IpcServer::IpcServer(std::string socket_path, Handler handler)
-    : path_(std::move(socket_path))
-    , handler_(std::move(handler)) {}
+Server::Server(std::string socket_path, Handler handler)
+    : _path(std::move(socket_path))
+    , _handler(std::move(handler)) {}
 
-IpcServer::~IpcServer() { stop(); }
+Server::~Server() { stop(); }
 
-bool IpcServer::start(std::string &error) {
-    if (path_.empty()) {
+bool Server::start(std::string &error) {
+    if (_path.empty()) {
         error = "empty IPC socket path";
         return false;
     }
-    if (!handler_) {
+    if (!_handler) {
         error = "empty IPC handler";
         return false;
     }
 
     std::error_code fs_error;
-    const std::filesystem::path socket_path(path_);
+    const std::filesystem::path socket_path(_path);
     const std::filesystem::path directory = socket_path.parent_path();
     if (!directory.empty()) {
         std::filesystem::create_directories(directory, fs_error);
@@ -64,32 +64,32 @@ bool IpcServer::start(std::string &error) {
         }
     }
 
-    ::unlink(path_.c_str());
+    ::unlink(_path.c_str());
 
-    io_ = std::make_unique<boost::asio::io_context>();
-    acceptor_ = std::make_unique<boost::asio::local::stream_protocol::acceptor>(*io_);
+    _io = std::make_unique<boost::asio::io_context>();
+    _acceptor = std::make_unique<boost::asio::local::stream_protocol::acceptor>(*_io);
 
     boost::system::error_code asio_error;
-    const boost::asio::local::stream_protocol::endpoint endpoint(path_);
-    acceptor_->open(endpoint.protocol(), asio_error);
+    const boost::asio::local::stream_protocol::endpoint endpoint(_path);
+    _acceptor->open(endpoint.protocol(), asio_error);
     if (asio_error) {
-        error = "open " + path_ + ": " + asio_error.message();
+        error = "open " + _path + ": " + asio_error.message();
         return false;
     }
-    acceptor_->bind(endpoint, asio_error);
+    _acceptor->bind(endpoint, asio_error);
     if (asio_error) {
-        error = "bind " + path_ + ": " + asio_error.message();
+        error = "bind " + _path + ": " + asio_error.message();
         return false;
     }
-    ::chmod(path_.c_str(), 0600);
-    acceptor_->listen(boost::asio::socket_base::max_listen_connections, asio_error);
+    ::chmod(_path.c_str(), 0600);
+    _acceptor->listen(boost::asio::socket_base::max_listen_connections, asio_error);
     if (asio_error) {
-        error = "listen " + path_ + ": " + asio_error.message();
+        error = "listen " + _path + ": " + asio_error.message();
         return false;
     }
-    acceptor_->non_blocking(true, asio_error);
+    _acceptor->non_blocking(true, asio_error);
     if (asio_error) {
-        error = "non-blocking " + path_ + ": " + asio_error.message();
+        error = "non-blocking " + _path + ": " + asio_error.message();
         return false;
     }
 
@@ -97,40 +97,40 @@ bool IpcServer::start(std::string &error) {
         const std::filesystem::path latest = directory / "latest";
         std::filesystem::remove(latest, fs_error);
         std::filesystem::create_symlink(socket_path.filename(), latest, fs_error);
-        owns_latest_ = !fs_error;
+        _owns_latest = !fs_error;
     }
 
-    running_.store(true, std::memory_order_release);
-    thread_ = std::thread([this] { run(); });
-    std::fprintf(stderr, "[wcas-ipc] listening on %s\n", path_.c_str());
+    _running.store(true, std::memory_order_release);
+    _thread = std::thread([this] { run(); });
+    std::fprintf(stderr, "[wcas-ipc] listening on %s\n", _path.c_str());
     return true;
 }
 
-void IpcServer::reap_finished_clients_locked() {
-    for (auto it = clients_.begin(); it != clients_.end();) {
+void Server::reap_finished_clients_locked() {
+    for (auto it = _clients.begin(); it != _clients.end();) {
         if (it->done && it->done->load(std::memory_order_acquire)) {
             if (it->thread.joinable()) it->thread.join();
-            it = clients_.erase(it);
+            it = _clients.erase(it);
         } else {
             ++it;
         }
     }
 }
 
-void IpcServer::run() {
-    while (running_.load(std::memory_order_acquire)) {
-        auto socket = std::make_shared<local_socket>(*io_);
+void Server::run() {
+    while (_running.load(std::memory_order_acquire)) {
+        auto socket = std::make_shared<local_socket>(*_io);
         boost::system::error_code error;
-        acceptor_->accept(*socket, error);
+        _acceptor->accept(*socket, error);
         if (error) {
-            if (!running_.load(std::memory_order_acquire)) break;
+            if (!_running.load(std::memory_order_acquire)) break;
             if (error != boost::asio::error::would_block && error != boost::asio::error::try_again) {
                 continue;
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
         }
-        if (!running_.load(std::memory_order_acquire)) {
+        if (!_running.load(std::memory_order_acquire)) {
             boost::system::error_code ignored;
             socket->close(ignored);
             break;
@@ -146,14 +146,14 @@ void IpcServer::run() {
         });
 
         {
-            std::lock_guard lock(clients_mutex_);
+            std::lock_guard lock(_clients_mutex);
             reap_finished_clients_locked();
-            clients_.push_back(std::move(worker));
+            _clients.push_back(std::move(worker));
         }
     }
 }
 
-void IpcServer::serve_client(local_socket &socket) {
+void Server::serve_client(local_socket &socket) {
     struct ucred credentials{};
     socklen_t length = sizeof(credentials);
     if (::getsockopt(socket.native_handle(), SOL_SOCKET, SO_PEERCRED, &credentials, &length) != 0
@@ -162,7 +162,7 @@ void IpcServer::serve_client(local_socket &socket) {
         return;
     }
 
-    while (running_.load(std::memory_order_acquire)) {
+    while (_running.load(std::memory_order_acquire)) {
         boost::json::value request;
         boost::system::error_code io_error;
         if (!read_message(socket, request, io_error)) break;
@@ -175,8 +175,8 @@ void IpcServer::serve_client(local_socket &socket) {
         const auto &request_object = request.as_object();
         boost::json::object response;
         try {
-            std::lock_guard lock(handler_mutex_);
-            response = handler_(request_object);
+            std::lock_guard lock(_handler_mutex);
+            response = _handler(request_object);
         } catch (const std::exception &exception) {
             response = ipc::error(-32'603, exception.what());
         } catch (...) {
@@ -191,45 +191,45 @@ void IpcServer::serve_client(local_socket &socket) {
     }
 }
 
-void IpcServer::stop() {
-    running_.store(false, std::memory_order_release);
+void Server::stop() {
+    _running.store(false, std::memory_order_release);
 
-    if (acceptor_) {
+    if (_acceptor) {
         boost::system::error_code ignored;
-        acceptor_->close(ignored);
+        _acceptor->close(ignored);
     }
     {
-        std::lock_guard lock(clients_mutex_);
-        for (auto &client : clients_) {
+        std::lock_guard lock(_clients_mutex);
+        for (auto &client : _clients) {
             if (!client.socket) continue;
             boost::system::error_code ignored;
             client.socket->close(ignored);
         }
     }
-    if (thread_.joinable()) thread_.join();
+    if (_thread.joinable()) _thread.join();
 
     std::vector<ClientWorker> workers;
     {
-        std::lock_guard lock(clients_mutex_);
+        std::lock_guard lock(_clients_mutex);
         // A connection may have been accepted just before the acceptor closed.
-        for (auto &client : clients_) {
+        for (auto &client : _clients) {
             if (!client.socket) continue;
             boost::system::error_code ignored;
             client.socket->close(ignored);
         }
-        workers.swap(clients_);
+        workers.swap(_clients);
     }
     for (auto &worker : workers) {
         if (worker.thread.joinable()) worker.thread.join();
     }
 
-    ::unlink(path_.c_str());
-    if (owns_latest_) {
+    ::unlink(_path.c_str());
+    if (_owns_latest) {
         std::error_code fs_error;
-        const std::filesystem::path latest = std::filesystem::path(path_).parent_path() / "latest";
+        const std::filesystem::path latest = std::filesystem::path(_path).parent_path() / "latest";
         const auto target = std::filesystem::read_symlink(latest, fs_error);
-        if (!fs_error && target == std::filesystem::path(path_).filename()) std::filesystem::remove(latest, fs_error);
+        if (!fs_error && target == std::filesystem::path(_path).filename()) std::filesystem::remove(latest, fs_error);
     }
 }
 
-}   // namespace skl::wcas::ipc
+}   // namespace WCAS_IMPL ipc

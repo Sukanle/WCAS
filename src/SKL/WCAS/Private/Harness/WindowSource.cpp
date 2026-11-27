@@ -3,16 +3,21 @@
 #include <vector>
 #include <utility>
 
-#include "SKL/WCAS/DRM.h"
 #include "SKL/WCAS/Error.h"
+
+#include "SKL/WCAS/Private/Geometry/Lookup.h"
 
 #include "SKL/WCAS/Private/Proxy/Conn.h"
 #include "SKL/WCAS/Private/Proxy/Input.h"
-#include "SKL/WCAS/Private/X11Capture.h"
+#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
 #include "SKL/WCAS/Private/Harness/Session.h"
 #include "SKL/WCAS/Private/Harness/WindowSource.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
+
+using namespace geometry;
+using namespace compositor::linux;
+
 namespace {
 
 using skl::abix::poly::InterfaceMethod;
@@ -51,7 +56,7 @@ result<std::vector<WindowInfo>> native_windows(SessionContext *state) {
 class AutoWindowProvider {
 public:
     explicit AutoWindowProvider(SessionContext *state) noexcept
-        : state_(state) {}
+        : _state(state) {}
 
     // WindowEnumerator
     [[nodiscard]] std::string name() const { return "auto-window"; }
@@ -63,23 +68,23 @@ public:
     [[nodiscard]] result<cv::Rect> find_by_size_and_title(int32_t width, int32_t height, std::string title) const;
 
 private:
-    SessionContext *state_ = nullptr;
+    SessionContext *_state = nullptr;
 };
 
 bool AutoWindowProvider::connected() const {
-    if (!state_) return false;
-    if (state_->transport == Transport::xwayland) return state_->bridge && state_->bridge->running();
-    return state_->child > 0;
+    if (!_state) return false;
+    if (_state->transport == Transport::xwayland) return _state->bridge && _state->bridge->running();
+    return _state->child > 0;
 }
 
 result<std::vector<WindowInfo>> AutoWindowProvider::list() const {
-    if (!state_) return code(errc::unspecified);
-    if (state_->transport != Transport::xwayland) return native_windows(state_);
-    if (!state_->bridge || !state_->bridge->running()) return code(errc::xwayland_bridge_failed);
-    auto windows = list_x11_windows(state_->bridge->display(), state_->bridge->xauthority());
+    if (!_state) return code(errc::unspecified);
+    if (_state->transport != Transport::xwayland) return native_windows(_state);
+    if (!_state->bridge || !_state->bridge->running()) return code(errc::xwayland_bridge_failed);
+    auto windows = list_x11_windows(_state->bridge->display(), _state->bridge->xauthority());
     if (!windows) return windows.error();
     for (auto &window : windows.value())
-        window.selected = window.target == state_->selected_target;
+        window.selected = window.target == _state->selected_target;
     return windows;
 }
 
@@ -93,7 +98,7 @@ result<cv::Rect> AutoWindowProvider::find_by_pid(int32_t pid) const {
 result<cv::Rect> AutoWindowProvider::find_by_size_and_title(int32_t width, int32_t height, std::string title) const {
     if (width <= 0 || height <= 0) return code(errc::unspecified);
     const optional<std::string_view> title_view = title.empty() ? std::nullopt : optional<std::string_view>(title);
-    const auto rect = find_window_position_by_size_and_title(cv::Size{width, height}, title_view);
+    const auto rect = find_window(cv::Size{width, height}, title_view);
     if (!rect.has_value()) return code(errc::unspecified);
     return *rect;
 }
@@ -170,4 +175,4 @@ result<cv::Rect> WindowRuntime::find_by_size_and_title(int32_t width, int32_t he
     return _impl->resolver.find_by_size_and_title(width, height, std::move(title));
 }
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

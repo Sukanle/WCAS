@@ -18,7 +18,7 @@
 #include "SKL/WCAS/Private/Harness/Session.h"
 #include "SKL/WCAS/Private/Harness/ProcessHost.h"
 
-namespace skl::wcas {
+namespace WCAS_IMPL harness {
 namespace {
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
 
@@ -38,7 +38,7 @@ ProcessHost::~ProcessHost() { terminate(); }
 
 result<void> ProcessHost::spawn(const ProcessSpec &spec) {
     if (spec.program.empty()) return code(errc::process_spawn_failed);
-    if (child_ > 0 && !exited_) return code(errc::process_spawn_failed);
+    if (_child > 0 && !_exited) return code(errc::process_spawn_failed);
 
     const pid_t child = ::fork();
     if (child < 0) return code(errc::process_spawn_failed);
@@ -111,39 +111,39 @@ result<void> ProcessHost::spawn(const ProcessSpec &spec) {
     }
 
     ::setpgid(child, child);
-    child_ = child;
-    process_group_ = child;
-    exited_ = false;
-    exit_status_ = 0;
+    _child = child;
+    _process_group = child;
+    _exited = false;
+    _exit_status = 0;
     return boost::outcome_v2::success();
 }
 
 bool ProcessHost::alive() const noexcept {
-    if (exited_ || child_ <= 0) return false;
-    if (::kill(child_, 0) != 0) return false;
+    if (_exited || _child <= 0) return false;
+    if (::kill(_child, 0) != 0) return false;
 #ifdef __linux__
-    if (process_is_zombie(child_)) return false;
+    if (process_is_zombie(_child)) return false;
 #endif
     return true;
 }
 
 bool ProcessHost::poll_exited() noexcept {
-    if (exited_ || child_ <= 0) return true;
+    if (_exited || _child <= 0) return true;
     int status = 0;
-    const pid_t result = ::waitpid(child_, &status, WNOHANG);
-    if (result != child_) return false;
-    exited_ = true;
-    exit_status_ = status;
+    const pid_t result = ::waitpid(_child, &status, WNOHANG);
+    if (result != _child) return false;
+    _exited = true;
+    _exit_status = status;
     return true;
 }
 
 void ProcessHost::terminate() noexcept {
-    if (child_ > 0 && !exited_) {
-        detail::terminate_group(process_group_ > 0 ? process_group_ : child_);
-        exited_ = true;
+    if (_child > 0 && !_exited) {
+        detail::terminate_group(_process_group > 0 ? _process_group : _child);
+        _exited = true;
     }
-    child_ = -1;
-    process_group_ = -1;
+    _child = -1;
+    _process_group = -1;
 }
 
-}   // namespace skl::wcas
+}   // namespace WCAS_IMPL harness

@@ -3,12 +3,14 @@
 // capturable X screen, and clean up on stop(). Skips cleanly when Xwayland or
 // a Wayland display is unavailable.
 
-#include "SKL/WCAS/Private/X11Capture.h"
-#include "SKL/WCAS/Private/XWayland.h"
+#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
+#include "SKL/WCAS/Private/Compositor/Linux/XWayland.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+using namespace skl::wcas::impl::compositor::linux;
 
 int main() {
     const char *wayland = std::getenv("WAYLAND_DISPLAY");
@@ -17,7 +19,7 @@ int main() {
         return 0;
     }
 
-    skl::wcas::XwaylandBridge bridge;
+    XwaylandBridge bridge;
     if (!bridge.start(wayland, 29)) {
         std::printf("xwayland bridge: unavailable (Xwayland could not start)\n");
         std::printf("xwayland bridge integration: ok\n");
@@ -28,7 +30,7 @@ int main() {
     assert(!bridge.display().empty());
     assert(!bridge.xauthority().empty());
 
-    auto frame = skl::wcas::capture_x11_window(bridge.display(), bridge.xauthority());
+    auto frame = capture_x11_window(bridge.display(), bridge.xauthority());
     if (frame.has_value()) {
         assert(frame.value().cols > 0 && frame.value().rows > 0);
         std::printf("xwayland bridge capture: ok %dx%d\n", frame.value().cols, frame.value().rows);

@@ -32,9 +32,11 @@
 
 #include <opencv2/core.hpp>
 
+using namespace skl::wcas::impl::proxy;
+
 namespace {
 
-using skl::wcas::proxy::ConnState;
+using skl::wcas::impl::proxy::ConnState;
 
 constexpr uint32_t drm_argb8888 = 0x34325241u;   // memory: B,G,R,A
 constexpr uint32_t drm_nv12 = 0x3231564eu;       // 'NV12', two planes
@@ -174,7 +176,7 @@ struct Fake {
         assert(::socketpair(AF_UNIX, SOCK_STREAM, 0, app) == 0);
         assert(::socketpair(AF_UNIX, SOCK_STREAM, 0, compositor) == 0);
         proxy = std::thread([this] {
-            skl::wcas::proxy::Connection bridge(app[0], compositor[0], state);
+            skl::wcas::impl::proxy::Connection bridge(app[0], compositor[0], state);
             bridge.run();
         });
     }
@@ -243,7 +245,7 @@ void attach_and_commit(int app_fd, int compositor_fd, uint32_t surface_id, uint3
 int main() {
     // EGL backend: probing availability must be safe (false on a GPU-less host),
     // and an invalid descriptor must be refused rather than crash.
-    namespace proxy = skl::wcas::proxy;
+    namespace proxy = skl::wcas::impl::proxy;
     (void)proxy::egl_dmabuf_available();
     assert(!proxy::egl_read_dmabuf(-1, 4, 3, 16, 0, drm_argb8888, 0).has_value());
 
@@ -300,10 +302,10 @@ int main() {
     cv::Mat image;
     // One warm-up capture: the first call lazily initialises the shared Vulkan
     // device (opening driver fds), which must not count as a per-capture leak.
-    assert(skl::wcas::proxy::capture_dmabuf(state, image));
+    assert(skl::wcas::impl::proxy::capture_dmabuf(state, image));
     const int fds_before = open_fd_count();
     for (int i = 0; i < 20; ++i) {
-        assert(skl::wcas::proxy::capture_dmabuf(state, image));
+        assert(skl::wcas::impl::proxy::capture_dmabuf(state, image));
     }
     assert(open_fd_count() == fds_before);   // repeated capture must not leak FDs
     assert(image.rows == height && image.cols == width);
@@ -322,7 +324,7 @@ int main() {
     finish(destroy_buffer);
     send_message(app_fd, destroy_buffer);
     receive(compositor_fd);
-    assert(skl::wcas::proxy::capture_dmabuf(state, image));
+    assert(skl::wcas::impl::proxy::capture_dmabuf(state, image));
 
     // --- destroying the params object releases the retained plane FDs ---
     const int fds_after_captures = open_fd_count();
@@ -333,7 +335,7 @@ int main() {
     // The committed frame keeps its own duplicated FD, so capture still works
     // and the fd count stays flat (params fd released, snapshot fd retained).
     assert(open_fd_count() <= fds_after_captures);
-    assert(skl::wcas::proxy::capture_dmabuf(state, image));
+    assert(skl::wcas::impl::proxy::capture_dmabuf(state, image));
 
     // --- an unsupported single-plane format is rejected, not mis-decoded ---
     const uint32_t bad_params = 22;
@@ -347,7 +349,7 @@ int main() {
         app_fd, compositor_fd, bad_params, bad_buffer, width, height, 0xdeadbeefu, bad_fd, bad_offset, bad_stride);
     ::close(bad_fd);
     attach_and_commit(app_fd, compositor_fd, surface_id, bad_buffer);
-    assert(!skl::wcas::proxy::capture_dmabuf(state, image));
+    assert(!skl::wcas::impl::proxy::capture_dmabuf(state, image));
 
     // --- a tiled/compressed modifier is never decoded as if it were linear ---
     // The bytes here are a plain linear gradient, so a naive row walk would
@@ -365,7 +367,7 @@ int main() {
         t_stride, 0x00000001u, 0x00abcdefu);   // DRM_FORMAT_MOD_VENDOR|tiled
     ::close(t_fd);
     attach_and_commit(app_fd, compositor_fd, surface_id, tiled_buffer);
-    assert(!skl::wcas::proxy::capture_dmabuf(state, image));
+    assert(!skl::wcas::impl::proxy::capture_dmabuf(state, image));
 
     // --- but DRM_FORMAT_MOD_LINEAR | TILED is still a linear layout ---
     const uint32_t linear_tiled_params = 32;
@@ -379,7 +381,7 @@ int main() {
         lt_offset, lt_stride, 0, 1);   // DRM_FORMAT_MOD_TILED on its own
     ::close(lt_fd);
     attach_and_commit(app_fd, compositor_fd, surface_id, linear_tiled_buffer);
-    assert(skl::wcas::proxy::capture_dmabuf(state, image));
+    assert(skl::wcas::impl::proxy::capture_dmabuf(state, image));
     assert(image.rows == height && image.cols == width);
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
@@ -433,7 +435,7 @@ int main() {
     }
     ::close(m_fd);
     attach_and_commit(app_fd, compositor_fd, surface_id, multi_buffer);
-    assert(!skl::wcas::proxy::capture_dmabuf(state, image));
+    assert(!skl::wcas::impl::proxy::capture_dmabuf(state, image));
 
 #if defined(WCAS_HAVE_GBM)
     // --- real GPU import: allocate a genuine DMA-BUF through gbm ---
@@ -469,7 +471,7 @@ int main() {
                     // Verify the Vulkan import path directly. The driver may
                     // take ownership of the fd, so hand it a duplicate.
                     const int import_fd = ::dup(dmabuf_fd);
-                    auto gpu_frame = skl::wcas::proxy::vulkan_import_dmabuf(
+                    auto gpu_frame = skl::wcas::impl::proxy::vulkan_import_dmabuf(
                         import_fd, width, height, g_stride, g_modifier, drm_argb8888, g_offset);
                     if (gpu_frame.has_value()) {
                         assert(gpu_frame->pixels.size() == static_cast<size_t>(width) * height * 4u);
@@ -489,7 +491,7 @@ int main() {
                         g_offset, g_stride);
                     ::close(dmabuf_fd);
                     attach_and_commit(app_fd, compositor_fd, surface_id, g_buffer);
-                    assert(skl::wcas::proxy::capture_dmabuf(state, image));
+                    assert(skl::wcas::impl::proxy::capture_dmabuf(state, image));
                     for (int y = 0; y < height; ++y) {
                         for (int x = 0; x < width; ++x) {
                             const int i = y * width + x;

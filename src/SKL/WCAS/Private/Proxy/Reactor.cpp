@@ -12,7 +12,7 @@
 
 #include "SKL/WCAS/Private/Proxy/Reactor.h"
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 Reactor::Reactor() {
     epoll_fd_ = ::epoll_create1(EPOLL_CLOEXEC);
@@ -102,4 +102,4 @@ void Reactor::notify() {
     (void)ignored;
 }
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

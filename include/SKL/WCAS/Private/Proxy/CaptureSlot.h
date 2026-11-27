@@ -1,4 +1,6 @@
 #pragma once
+
+#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Types.h"
 
 #include <chrono>
@@ -8,7 +10,7 @@
 
 #include <opencv2/core.hpp>
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 /// State of a single capture slot.
 enum class CaptureState {
@@ -81,35 +83,35 @@ public:
     CaptureSlot(const CaptureSlot &) = delete;
     CaptureSlot &operator=(const CaptureSlot &) = delete;
     CaptureSlot(CaptureSlot &&other) noexcept
-        : index_(other.index_)
+        : _index(other._index)
         , state_(other.state_)
-        , job_(std::move(other.job_))
-        , sync_fd_(other.sync_fd_)
-        , result_(std::move(other.result_))
-        , tick_start_(other.tick_start_) {
-        other.sync_fd_ = -1;
+        , _job(std::move(other._job))
+        , _sync_fd(other._sync_fd)
+        , _result(std::move(other._result))
+        , _tick_start(other._tick_start) {
+        other._sync_fd = -1;
         other.state_ = CaptureState::Free;
     }
     CaptureSlot &operator=(CaptureSlot &&other) noexcept {
         if (this != &other) {
             cleanup();
-            index_ = other.index_;
+            _index = other._index;
             state_ = other.state_;
-            job_ = std::move(other.job_);
-            sync_fd_ = other.sync_fd_;
-            result_ = std::move(other.result_);
-            tick_start_ = other.tick_start_;
-            other.sync_fd_ = -1;
+            _job = std::move(other._job);
+            _sync_fd = other._sync_fd;
+            _result = std::move(other._result);
+            _tick_start = other._tick_start;
+            other._sync_fd = -1;
             other.state_ = CaptureState::Free;
         }
         return *this;
     }
 
-    [[nodiscard]] int index() const { return index_; }
+    [[nodiscard]] int index() const { return _index; }
     [[nodiscard]] CaptureState state() const { return state_; }
     [[nodiscard]] bool is_free() const { return state_ == CaptureState::Free; }
-    [[nodiscard]] uint64_t sync_key() const { return key_sync_file_base + static_cast<uint64_t>(index_); }
-    [[nodiscard]] int sync_fd() const { return sync_fd_; }
+    [[nodiscard]] uint64_t sync_key() const { return key_sync_file_base + static_cast<uint64_t>(_index); }
+    [[nodiscard]] int sync_fd() const { return _sync_fd; }
 
     /// Take ownership of `job` and export its producer fence. Returns true when
     /// the caller must register `sync_fd()` with the reactor; false when the
@@ -125,12 +127,12 @@ public:
 private:
     void cleanup();
 
-    int index_ = 0;
+    int _index = 0;
     CaptureState state_ = CaptureState::Free;
-    optional<CaptureJob> job_;
-    int sync_fd_ = -1;
-    optional<cv::Mat> result_;
-    std::chrono::steady_clock::time_point tick_start_{};
+    optional<CaptureJob> _job;
+    int _sync_fd = -1;
+    optional<cv::Mat> _result;
+    std::chrono::steady_clock::time_point _tick_start{};
 };
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

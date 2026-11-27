@@ -14,7 +14,7 @@
 #include <fstream>
 #include <unistd.h>
 
-namespace skl::wcas::ipc {
+namespace WCAS_IMPL ipc {
 namespace {
 
 constexpr char kBase64Alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -146,4 +146,4 @@ std::string latest_socket_path() {
     return {};
 }
 
-}   // namespace skl::wcas::ipc
+}   // namespace WCAS_IMPL ipc

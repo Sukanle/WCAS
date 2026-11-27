@@ -4,7 +4,7 @@
 
 #include "SKL/WCAS/Private/Proxy/Keysym.h"
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 namespace {
 
 std::string trimmed(const std::string &value) {
@@ -77,4 +77,4 @@ optional<uint32_t> keysym_for_key(const std::string &name) {
     return std::nullopt;
 }
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy

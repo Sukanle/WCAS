@@ -24,7 +24,7 @@
 #  include <GLES2/gl2.h>
 #  include <GLES2/gl2ext.h>
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 namespace {
 
 /// Lazily created EGL display + GLES2 context bound to a GBM device. EGL/GBM
@@ -358,11 +358,10 @@ optional<std::vector<uint8_t>> egl_read_dmabuf(
     return result;
 }
 
-}   // namespace skl::wcas::proxy
-
+}   // namespace WCAS_IMPL proxy
 #else   // !WCAS_HAVE_EGL
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 bool egl_dmabuf_available() { return false; }
 
@@ -384,6 +383,5 @@ optional<std::vector<uint8_t>> egl_read_dmabuf(
     return std::nullopt;
 }
 
-}   // namespace skl::wcas::proxy
-
+}   // namespace WCAS_IMPL proxy
 #endif

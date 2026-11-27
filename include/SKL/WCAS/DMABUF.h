@@ -36,7 +36,7 @@ struct ProbeResults {
 class SKL_WCAS_API DMABUFSyncProbe {
 public:
     explicit DMABUFSyncProbe(int fd) noexcept
-        : fd_(fd) {}
+        : _fd(fd) {}
 
     [[nodiscard]] std::string basic_info() const;
     [[nodiscard]] ProbeResult validate_fd() const;
@@ -48,7 +48,7 @@ public:
     [[nodiscard]] ProbeResults run_all() const;
 
 private:
-    int fd_ = -1;
+    int _fd = -1;
 };
 
 /// Record a discovered DMA-BUF fd for the `testdmabuf` CLI command (deduped).

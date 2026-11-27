@@ -1,10 +1,12 @@
 #pragma once
 
+#include "SKL/WCAS/Private/Config.h"
+
 #include <stdint.h>
 
 #include <vector>
 
-namespace skl::wcas::proxy {
+namespace WCAS_IMPL proxy {
 
 /// Event keys returned by the reactor. The `sync_file` keys are derived as
 /// `key_sync_file_base + slot_index`.
@@ -51,4 +53,4 @@ private:
     int timer_fd_ = -1;
 };
 
-}   // namespace skl::wcas::proxy
+}   // namespace WCAS_IMPL proxy
