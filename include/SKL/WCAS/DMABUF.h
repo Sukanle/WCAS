@@ -33,9 +33,9 @@ struct ProbeResults {
 /// Exercises `DMA_BUF_IOCTL_SYNC`, `DMA_BUF_IOCTL_EXPORT_SYNC_FILE` (READ /
 /// WRITE / READ|WRITE), `poll()` on both directions and the io_uring
 /// `POLL_ADD` single-shot and multishot paths. The caller owns `fd`.
-class SKL_WCAS_API DmaBufSyncProbe {
+class SKL_WCAS_API DMABUFSyncProbe {
 public:
-    explicit DmaBufSyncProbe(int fd) noexcept
+    explicit DMABUFSyncProbe(int fd) noexcept
         : fd_(fd) {}
 
     [[nodiscard]] std::string basic_info() const;

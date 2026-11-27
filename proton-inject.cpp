@@ -191,7 +191,7 @@ int hyprctl_move_to_monitor(const std::string &cls, const std::string &monitor) 
 
 void run_dmabuf_probe(int fd) {
     fmt::print("\n═══ DMA-BUF 同步能力测试 (FD={}) ═══\n", fd);
-    DmaBufSyncProbe probe(fd);
+    DMABUFSyncProbe probe(fd);
     fmt::print("{}", probe.run_all().report());
 }
 

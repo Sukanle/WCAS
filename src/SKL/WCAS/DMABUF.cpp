@@ -112,7 +112,7 @@ void clear_tracked_dmabuf_fds() {
     g_tracked_fds.clear();
 }
 
-std::string DmaBufSyncProbe::basic_info() const {
+std::string DMABUFSyncProbe::basic_info() const {
     fmt::memory_buffer info;
     std::ifstream fdinfo("/proc/self/fdinfo/" + std::to_string(fd_));
     if (fdinfo) {
@@ -138,7 +138,7 @@ std::string DmaBufSyncProbe::basic_info() const {
     return fmt::to_string(info);
 }
 
-ProbeResult DmaBufSyncProbe::validate_fd() const {
+ProbeResult DMABUFSyncProbe::validate_fd() const {
     const auto start = Clock::now();
     const std::string name = "FD 有效性验证";
 
@@ -157,7 +157,7 @@ ProbeResult DmaBufSyncProbe::validate_fd() const {
     return make_result(name, true, detail, start);
 }
 
-ProbeResult DmaBufSyncProbe::test_sync_ioctl() const {
+ProbeResult DMABUFSyncProbe::test_sync_ioctl() const {
     const auto start = Clock::now();
     const std::string name = "DMA_BUF_IOCTL_SYNC (CPU sync)";
 
@@ -172,7 +172,7 @@ ProbeResult DmaBufSyncProbe::test_sync_ioctl() const {
     return make_result(name, true, "支持 (START + END)", start);
 }
 
-ProbeResult DmaBufSyncProbe::test_export_sync_file(uint32_t flags, const char *label) const {
+ProbeResult DMABUFSyncProbe::test_export_sync_file(uint32_t flags, const char *label) const {
     const auto start = Clock::now();
     const std::string name = fmt::format("EXPORT_SYNC_FILE ({})", label);
 
@@ -194,7 +194,7 @@ ProbeResult DmaBufSyncProbe::test_export_sync_file(uint32_t flags, const char *l
     return make_result(name, true, fmt::to_string(detail), start);
 }
 
-ProbeResult DmaBufSyncProbe::test_poll(int16_t events, const char *label, int timeout_ms) const {
+ProbeResult DMABUFSyncProbe::test_poll(int16_t events, const char *label, int timeout_ms) const {
     const auto start = Clock::now();
     const auto name = fmt::format("poll({}) timeout={}ms", label, timeout_ms);
 
@@ -216,7 +216,7 @@ ProbeResult DmaBufSyncProbe::test_poll(int16_t events, const char *label, int ti
     return make_result(name, false, fmt::format("失败: {}", strerror(errno)), start);
 }
 
-ProbeResult DmaBufSyncProbe::test_io_uring_poll(uint32_t events, const char *label, uint64_t timeout_ms) const {
+ProbeResult DMABUFSyncProbe::test_io_uring_poll(uint32_t events, const char *label, uint64_t timeout_ms) const {
     const auto start = Clock::now();
     const auto name = fmt::format("io_uring POLL_ADD ({})", label);
 
@@ -252,7 +252,7 @@ ProbeResult DmaBufSyncProbe::test_io_uring_poll(uint32_t events, const char *lab
     return make_result(name, true, fmt::format("超时 (timeout={}ms, poll 未就绪)", timeout_ms), start);
 }
 
-ProbeResult DmaBufSyncProbe::test_io_uring_multishot(uint32_t events, const char *label) const {
+ProbeResult DMABUFSyncProbe::test_io_uring_multishot(uint32_t events, const char *label) const {
     const auto start = Clock::now();
     const auto name = fmt::format("io_uring POLL_ADD | MULTISHOT ({})", label);
 
@@ -292,7 +292,7 @@ ProbeResult DmaBufSyncProbe::test_io_uring_multishot(uint32_t events, const char
     return make_result(name, true, "超时 (timeout=100ms, poll 未就绪)", start);
 }
 
-ProbeResults DmaBufSyncProbe::run_all() const {
+ProbeResults DMABUFSyncProbe::run_all() const {
     ProbeResults results;
     results.basic_info = basic_info();
 

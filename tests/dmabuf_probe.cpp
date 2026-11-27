@@ -19,7 +19,7 @@ int main() {
     assert(memfd >= 0);
     assert(::ftruncate(memfd, 4'096) == 0);
 
-    DmaBufSyncProbe probe(memfd);
+    DMABUFSyncProbe probe(memfd);
     const auto results = probe.run_all();
     assert(!results.basic_info.empty());
     assert(results.results.size() >= 10);
