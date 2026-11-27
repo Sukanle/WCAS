@@ -99,7 +99,7 @@ struct Options {
     std::vector<std::pair<std::string, std::string>> environment;
     GraphicsApi graphics_api = GraphicsApi::dxvk;
     LaunchTransport transport = LaunchTransport::Auto;
-    CaptureKind capture_backend = CaptureKind::client_buffer;
+    CaptureKind capture_backend = CaptureKind::CLIENTBUF;
     int native_timeout = 8;
     int fallback_timeout = 30;
     int content_timeout = 30;
@@ -117,10 +117,10 @@ struct Options {
 };
 
 optional<CaptureKind> parse_backend(const std::string &value) {
-    if (value == "client" || value == "client-buffer" || value == "cache") return CaptureKind::client_buffer;
-    if (value == "kms" || value == "drm") return CaptureKind::kms;
-    if (value == "shm" || value == "wlshm") return CaptureKind::shm;
-    if (value == "dmabuf") return CaptureKind::dmabuf;
+    if (value == "client" || value == "client-buffer" || value == "cache") return CaptureKind::CLIENTBUF;
+    if (value == "kms" || value == "drm") return CaptureKind::KMS;
+    if (value == "shm" || value == "wlshm") return CaptureKind::SHM;
+    if (value == "dmabuf") return CaptureKind::DMABUF;
     return std::nullopt;
 }
 

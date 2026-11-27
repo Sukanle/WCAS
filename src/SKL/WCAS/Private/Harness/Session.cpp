@@ -1,13 +1,16 @@
 #include <signal.h>
 
+#define PCRE2_CODE_UNIT_WIDTH 8
+#include <pcre2.h>
+
 #include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <mutex>
 #include <optional>
-#include <regex>   //TODO: use pcre2, stl regex has performance problems
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <unordered_map>
 
@@ -69,14 +72,67 @@ std::string process_text(pid_t pid) {
     return text;
 }
 
-/// Compile `match_regex`, or nothing when it is empty or invalid.
-optional<std::regex> compile_pattern(const std::string &match_regex) {
-    if (match_regex.empty()) return std::nullopt;
-    try {
-        return std::regex(match_regex);
-    } catch (const std::regex_error &) {
-        return std::nullopt;
+/// Compiled PCRE2 pattern with an owned code object and reusable match data.
+/// The match data is intentionally per-pattern: callers compile one pattern per
+/// lookup and use it on a single thread, so allocating it once avoids a heap
+/// allocation per session check.
+class RegexPattern {
+public:
+    RegexPattern() = default;
+    explicit RegexPattern(pcre2_code *code) noexcept
+        : _code(code)
+        , _match_data(code != nullptr ? pcre2_match_data_create_from_pattern(code, nullptr) : nullptr) {}
+    ~RegexPattern() { reset(); }
+
+    RegexPattern(const RegexPattern &) = delete;
+    RegexPattern &operator=(const RegexPattern &) = delete;
+
+    RegexPattern(RegexPattern &&other) noexcept
+        : _code(other._code)
+        , _match_data(other._match_data) {
+        other._code = nullptr;
+        other._match_data = nullptr;
     }
+
+    RegexPattern &operator=(RegexPattern &&other) noexcept {
+        if (this == &other) return *this;
+        reset();
+        _code = other._code;
+        _match_data = other._match_data;
+        other._code = nullptr;
+        other._match_data = nullptr;
+        return *this;
+    }
+
+    [[nodiscard]] bool search(std::string_view text) const {
+        if (_code == nullptr || _match_data == nullptr) return false;
+        const auto *subject =
+            text.empty() ? reinterpret_cast<PCRE2_SPTR>("") : reinterpret_cast<PCRE2_SPTR>(text.data());
+        return pcre2_match(_code, subject, text.size(), 0, 0, _match_data, nullptr) >= 0;
+    }
+
+private:
+    void reset() noexcept {
+        if (_match_data != nullptr) pcre2_match_data_free(_match_data);
+        if (_code != nullptr) pcre2_code_free(_code);
+        _match_data = nullptr;
+        _code = nullptr;
+    }
+
+    pcre2_code *_code = nullptr;
+    pcre2_match_data *_match_data = nullptr;
+};
+
+/// Compile `match_regex`, or nothing when it is empty or invalid.
+optional<RegexPattern> compile_pattern(const std::string &match_regex) {
+    if (match_regex.empty()) return std::nullopt;
+    int error_code = 0;
+    PCRE2_SIZE error_offset = 0;
+    pcre2_code *code = pcre2_compile(
+        reinterpret_cast<PCRE2_SPTR>(match_regex.data()), match_regex.size(), 0, &error_code, &error_offset, nullptr);
+    if (code == nullptr) return std::nullopt;
+    (void)pcre2_jit_compile(code, PCRE2_JIT_COMPLETE);
+    return RegexPattern(code);
 }
 
 std::mutex sessions_mutex;
@@ -90,11 +146,11 @@ uint64_t next_session_id = 1;
 /// line matches. The second test is what keeps a detached `wineserver` matched
 /// after its ancestors have exited and it has been re-parented to init.
 bool session_belongs_to(
-    const std::shared_ptr<proxy::ConnState> &state, pid_t pid, const optional<std::regex> &pattern) {
+    const std::shared_ptr<proxy::ConnState> &state, pid_t pid, const optional<RegexPattern> &pattern) {
     if (state->owner_pid <= 0) return false;
     const auto owner = static_cast<pid_t>(state->owner_pid);
     if (owner == pid || descendant(owner, pid)) return true;
-    return pattern && std::regex_search(process_text(owner), *pattern);
+    return pattern && pattern->search(process_text(owner));
 }
 
 }   // namespace

@@ -25,6 +25,7 @@ pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb xcb-composite)
 pkg_check_modules(XTST IMPORTED_TARGET xtst x11)
 pkg_check_modules(VULKAN REQUIRED IMPORTED_TARGET vulkan)
 pkg_check_modules(LIBURING REQUIRED IMPORTED_TARGET liburing)
+pkg_check_modules(PCRE2 REQUIRED IMPORTED_TARGET libpcre2-8)
 # Optional EGL/GBM backend: the only path that decodes NVIDIA framebuffer- compressed DMA-BUFs (the compositor uses the
 # same stack). Absent => the backend compiles to a stub and capture stays on Vulkan.
 pkg_check_modules(EGL IMPORTED_TARGET egl)
@@ -242,7 +243,8 @@ target_link_libraries(
         PkgConfig::XKBCOMMON
         PkgConfig::XCB
         PkgConfig::VULKAN
-        PkgConfig::LIBURING)
+        PkgConfig::LIBURING
+        PkgConfig::PCRE2)
 target_link_libraries(WCAS PRIVATE libdrmtap::drmtap)
 target_compile_definitions(WCAS PRIVATE WCAS_HAVE_DRMTAP=1)
 if(XTST_FOUND)

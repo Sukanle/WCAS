@@ -18,15 +18,10 @@ namespace skl::wcas {
 /// kept as aliases for the pre-interface `CaptureBackend` names.
 enum class CaptureKind : uint8_t {
     CLIENTBUF = 0,
-    client_buffer = CLIENTBUF,
     KMS = 1,
-    kms = KMS,
     SHM = 2,
-    shm = SHM,
     DMABUF = 3,
-    dmabuf = DMABUF,
     X11 = 4,
-    x11 = X11,
     UNKNOWN = 0XFF,
 };
 
