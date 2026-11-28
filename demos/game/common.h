@@ -1,6 +1,9 @@
 #pragma once
 
-#include "demo_math.h"
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <cmath>
 
 #include <cstdint>
 #include <memory>
@@ -8,6 +11,8 @@
 #include <vector>
 
 namespace demo {
+
+using Vec3 = glm::vec3;
 
 enum class Api : uint8_t {
     GL,
@@ -123,16 +128,18 @@ struct WindowState {
 };
 
 inline Vec3 camera_front(const WindowState &state) {
-    return normalize(Vec3{std::cos(state.pitch) * std::cos(state.yaw), std::sin(state.pitch),
+    return glm::normalize(Vec3{std::cos(state.pitch) * std::cos(state.yaw), std::sin(state.pitch),
         std::cos(state.pitch) * std::sin(state.yaw)});
 }
 
-inline Vec3 camera_right(const WindowState &state) { return normalize(cross(camera_front(state), Vec3{0, 1, 0})); }
+inline Vec3 camera_right(const WindowState &state) {
+    return glm::normalize(glm::cross(camera_front(state), Vec3{0, 1, 0}));
+}
 
 /// World-space uniform block shared by all backends.
 struct Uniforms {
-    Mat4 mvp;
-    Mat4 model;
+    float mvp[16];
+    float model[16];
     float camera_pos[4];
     float light_dir[4];
     /// x = inner cutoff cosine, y = outer cutoff cosine, zw reserved.

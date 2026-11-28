@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(WCAS VERSION 0.1.0 HOMEPAGE_URL "https://github.com/sukanle/WCAS" LANGUAGES CXX)
+project(WCAS VERSION 0.1.0 HOMEPAGE_URL "https://github.com/sukanle/WCAS" LANGUAGES C CXX)
 
 # Apache-2.0. The full text lives in LICENSE at the repository root.
 set(WCAS_LICENSE "Apache-2.0")
@@ -13,6 +13,8 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 include(GNUInstallDirs)
 include(CTest)
 include(ExternalProject)
+
+option(WCAS_BUILD_DEMOS "Build the SDL3 game demos (requires SDL3, OpenGL, GLM)" ON)
 find_package(OpenCV REQUIRED COMPONENTS core imgcodecs imgproc CONFIG)
 find_package(Boost REQUIRED COMPONENTS filesystem system program_options json CONFIG)
 find_package(Threads REQUIRED)
@@ -274,6 +276,10 @@ target_link_libraries(
 add_executable(wcasctl tools/wcasctl.cpp)
 target_link_libraries(wcasctl PRIVATE wcas-ipc wcas-sdm Boost::program_options fmt::fmt)
 install(TARGETS wcasctl RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+if(WCAS_BUILD_DEMOS)
+    add_subdirectory(demos/game)
+endif()
 
 if(BUILD_TESTING)
     # 辅助函数：注册一个测试可执行文件并加入 CTest。 用法：wcas_add_test(<名称> <源文件> [LIBS <额外链接库>...]) <名称>     → target 名 = wcas-<名称>，测试名同样

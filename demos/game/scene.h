@@ -2,8 +2,11 @@
 
 #include "common.h"
 
+#include <glm/gtc/type_ptr.hpp>
+
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace demo {
@@ -97,17 +100,22 @@ inline RenderFrame make_frame(const WindowState &state, Api api) {
     const float aspect = state.height > 0 ? static_cast<float>(state.width) / static_cast<float>(state.height) : 1.0f;
     const bool zero_to_one = api != Api::GL;
     const bool flip_y = api == Api::VK;
-    const Mat4 projection = mat_perspective(state.fov, aspect, 0.1f, 100.0f, zero_to_one, flip_y);
+
+    glm::mat4 projection = zero_to_one ? glm::perspectiveRH_ZO(state.fov, aspect, 0.1f, 100.0f)
+                                       : glm::perspectiveRH_NO(state.fov, aspect, 0.1f, 100.0f);
+    if (flip_y) projection[1][1] *= -1.0f;
 
     const Vec3 front = camera_front(state);
     const Vec3 right = camera_right(state);
-    const Vec3 up = normalize(cross(right, front));
-    const Mat4 view = mat_look_at(state.position, state.position + front, up);
-    const Mat4 model = mat_mul(mat_rotation_y(state.model_yaw), mat_rotation_x(state.model_pitch));
+    const Vec3 up = glm::normalize(glm::cross(right, front));
+    const glm::mat4 view = glm::lookAt(state.position, state.position + front, up);
+    const glm::mat4 model = glm::rotate(glm::mat4(1.0f), state.model_yaw, glm::vec3(0, 1, 0))
+                          * glm::rotate(glm::mat4(1.0f), state.model_pitch, glm::vec3(1, 0, 0));
+    const glm::mat4 mvp = projection * view * model;
 
     RenderFrame frame;
-    frame.uniforms.mvp = mat_mul(mat_mul(projection, view), model);
-    frame.uniforms.model = model;
+    std::memcpy(frame.uniforms.mvp, glm::value_ptr(mvp), sizeof(frame.uniforms.mvp));
+    std::memcpy(frame.uniforms.model, glm::value_ptr(model), sizeof(frame.uniforms.model));
     frame.uniforms.camera_pos[0] = state.position.x;
     frame.uniforms.camera_pos[1] = state.position.y;
     frame.uniforms.camera_pos[2] = state.position.z;

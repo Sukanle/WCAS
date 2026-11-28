@@ -222,14 +222,14 @@ int run_demo(Api api, int window_count, int frames) {
             if (state.auto_rotate) state.model_yaw += dt * 0.6f;
             state.flash = std::max(0.0f, state.flash - dt * 1.5f);
 
-            Vec3 wish{};
+            Vec3 wish(0.0f);
             const Vec3 front = camera_front(state);
             const Vec3 right = camera_right(state);
             if (state.move_forward) wish = wish + front;
             if (state.move_back) wish = wish - front;
             if (state.move_left) wish = wish - right;
             if (state.move_right) wish = wish + right;
-            if (length(wish) > 0.0f) state.position = state.position + normalize(wish) * (2.5f * dt);
+            if (glm::length(wish) > 0.0f) state.position = state.position + glm::normalize(wish) * (2.5f * dt);
 
             state.title_timer += dt;
             if (state.title_timer >= 0.2f) {

@@ -1,7 +1,7 @@
 #include "common.h"
 #include "scene.h"
 
-#include <glad/gl.h>
+#include "glad/glad.h"
 
 #include <cstdio>
 #include <cstring>
@@ -190,8 +190,8 @@ void GlRenderer::draw(const RenderFrame &frame) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     glUseProgram(_program);
-    glUniformMatrix4fv(_mvp, 1, GL_FALSE, frame.uniforms.mvp.m);
-    glUniformMatrix4fv(_model, 1, GL_FALSE, frame.uniforms.model.m);
+    glUniformMatrix4fv(_mvp, 1, GL_FALSE, frame.uniforms.mvp);
+    glUniformMatrix4fv(_model, 1, GL_FALSE, frame.uniforms.model);
     glUniform3fv(_camera_pos, 1, frame.uniforms.camera_pos);
     glUniform3fv(_light_dir, 1, frame.uniforms.light_dir);
     glUniform4fv(_light_params, 1, frame.uniforms.light_params);

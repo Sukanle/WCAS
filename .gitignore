@@ -8,3 +8,6 @@ compile_commands.json
 compile_flags.txt
 dependencies/*
 !dependencies/README.md
+
+__pycache__/
+*.pyc
