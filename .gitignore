@@ -11,3 +11,6 @@ dependencies/*
 
 __pycache__/
 *.pyc
+
+# Demo shader output (generated in the build tree)
+demos/game/vk_shaders.h

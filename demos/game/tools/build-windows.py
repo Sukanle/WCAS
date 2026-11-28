@@ -108,6 +108,11 @@ def main() -> int:
     build_dir.mkdir(parents=True, exist_ok=True)
     (build_dir / "include").mkdir(parents=True, exist_ok=True)
 
+    glslc = shutil.which("glslc")
+    if glslc is None:
+        print("error: glslc (shaderc) is required to build the Vulkan demo", file=sys.stderr)
+        return 1
+
     sdl_prefix = sdl_dir / "x86_64-w64-mingw32"
     if not sdl_prefix.is_dir():
         if not sdl_archive.is_file():
@@ -128,24 +133,26 @@ def main() -> int:
     copy_tree(Path("/usr/include/vk_video"), build_dir / "include" / "vk_video")
     copy_tree(Path("/usr/include/glm"), build_dir / "include" / "glm")
 
-    glslc = shutil.which("glslc")
-    if glslc is not None:
-        run(
-            [
-                sys.executable,
-                str(ROOT / "tools" / "embed_spirv.py"),
-                "--vert",
-                str(ROOT / "shaders" / "scene.vert"),
-                "--frag",
-                str(ROOT / "shaders" / "scene.frag"),
-                "--out",
-                str(ROOT / "vk_shaders.h"),
-            ],
-            env=env,
-        )
+    shader_dir = build_dir / "generated"
+    shader_dir.mkdir(parents=True, exist_ok=True)
+    run(
+        [
+            sys.executable,
+            str(ROOT / "tools" / "embed_spirv.py"),
+            "--glslc",
+            glslc,
+            "--vert",
+            str(ROOT / "shaders" / "scene.vert"),
+            "--frag",
+            str(ROOT / "shaders" / "scene.frag"),
+            "--out",
+            str(shader_dir / "vk_shaders.h"),
+        ],
+        env=env,
+    )
 
     common = [str(ROOT / "app.cpp"), str(ROOT / "platform_sdl.cpp")]
-    includes = [f"-I{ROOT}", f"-I{build_dir / 'include'}", f"-I{sdl_inc}"]
+    includes = [f"-I{shader_dir}", f"-I{ROOT}", f"-I{build_dir / 'include'}", f"-I{sdl_inc}"]
     flags = [
         "-target",
         "x86_64-windows-gnu",
@@ -156,9 +163,6 @@ def main() -> int:
         "-DWIN32_LEAN_AND_MEAN",
     ]
     link = [f"-L{sdl_lib}", str(sdl_lib / "libSDL3.dll.a")]
-
-    def backend(name: str) -> list[str]:
-        return [f"-DDEMO_DEFAULT_API_{name}"]
 
     print("Building Windows demos...")
     glad_include = ROOT / "third_party" / "glad" / "include"
@@ -184,7 +188,6 @@ def main() -> int:
             "zig",
             "c++",
             *flags,
-            *backend("GL"),
             *includes,
             f"-I{glad_include}",
             *common,
@@ -205,7 +208,6 @@ def main() -> int:
             "zig",
             "c++",
             *flags,
-            *backend("VK"),
             *includes,
             *common,
             str(ROOT / "render" / "VK.cpp"),
@@ -223,7 +225,6 @@ def main() -> int:
             "zig",
             "c++",
             *flags,
-            *backend("D3D11"),
             *includes,
             *common,
             str(ROOT / "render" / "D3D11.cpp"),
@@ -245,7 +246,6 @@ def main() -> int:
             "zig",
             "c++",
             *flags,
-            *backend("D3D12"),
             *includes,
             *common,
             str(ROOT / "render" / "D3D12.cpp"),

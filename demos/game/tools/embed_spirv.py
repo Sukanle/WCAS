@@ -54,7 +54,9 @@ def main() -> int:
         emit_array("kFragmentSpirv", frag),
         "",
     ]
-    pathlib.Path(args.out).write_text("\n".join(header))
+    out_path = pathlib.Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n".join(header))
     return 0
 
 

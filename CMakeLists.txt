@@ -14,7 +14,7 @@ include(GNUInstallDirs)
 include(CTest)
 include(ExternalProject)
 
-option(WCAS_BUILD_DEMOS "Build the SDL3 game demos (requires SDL3, OpenGL, GLM)" ON)
+option(WCAS_BUILD_DEMOS "Build the SDL3 game demos (requires SDL3, OpenGL, GLM, glslc)" ON)
 find_package(OpenCV REQUIRED COMPONENTS core imgcodecs imgproc CONFIG)
 find_package(Boost REQUIRED COMPONENTS filesystem system program_options json CONFIG)
 find_package(Threads REQUIRED)

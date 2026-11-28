@@ -46,6 +46,7 @@ WCAS demo <api> #<n>  clicks=<n>  pos=(x,y,z)  yaw=... pitch=... fov=...  cursor
 - Vulkan headers + volk（`/usr/include/volk.h`）
 - GLAD 生成的 GL 3.3 core loader（已放在 `third_party/glad`）
 - GLM（数学库）
+- `glslc`（shaderc，构建 Vulkan demo 时生成 SPIR-V）
 
 demo 是仓库的统一构建子项目，从根目录构建：
 
@@ -80,7 +81,7 @@ build/Release/demos/game/wcas-demo-vk --windows 2
 
 ## Windows / Proton
 
-使用 Zig 从 Linux 交叉构建，构建目录由根 CMake 管理：
+使用 Zig 从 Linux 交叉构建，需要 `zig`、`python3` 和 `glslc`。构建目录由根 CMake 管理：
 
 ```bash
 cmake --build build/Release --target wcas-demo-windows
@@ -155,13 +156,13 @@ D3D12 同理，只替换 exe。
 --help        显示内置后端与参数
 ```
 
-每个 exe 只链接一个渲染后端，并把它作为默认后端：
+每个 exe 只链接一个 `render/*.cpp`，由该文件提供 `linked_api()`，因此不需要 `--api`，也不需要额外的后端选择宏：
 
 ```text
-wcas-demo-gl.exe    -> gl
-wcas-demo-vk.exe    -> vk
-wcas-demo-d3d11.exe -> d3d11
-wcas-demo-d3d12.exe -> d3d12
+wcas-demo-gl.exe    -> render/GL.cpp    -> Api::GL
+wcas-demo-vk.exe    -> render/VK.cpp    -> Api::VK
+wcas-demo-d3d11.exe -> render/D3D11.cpp -> Api::D3D11
+wcas-demo-d3d12.exe -> render/D3D12.cpp -> Api::D3D12
 ```
 
 ## 结构
@@ -177,9 +178,8 @@ demos/game/
   render/D3D11.cpp      D3D11
   render/D3D12.cpp      D3D12
   shaders/scene.*       Vulkan GLSL
-  vk_shaders.h          生成的 SPIR-V 数组
   third_party/glad/     GL 3.3 core loader
-  tools/embed_spirv.py  GLSL -> SPIR-V 头文件
+  tools/embed_spirv.py  构建时把 GLSL 编译并嵌入 SPIR-V 头文件
   tools/build-windows.py Zig Windows/Proton 构建（Python 3）
 ```
 
@@ -192,13 +192,25 @@ glad --api gl:core=3.3 --extensions '' \
      --out-path demos/game/third_party/glad --reproducible c
 ```
 
-## 重新生成 Vulkan shader
+## Vulkan shader
+
+Vulkan GLSL 在构建时由 `tools/embed_spirv.py` 自动编译，生成的 `vk_shaders.h` 只存在于构建目录：
+
+```text
+build/Release/demos/game/vk_shaders.h
+build/Release/demos/game/windows/generated/vk_shaders.h
+```
+
+源码树不再保存该文件。修改 `shaders/scene.vert` 或 `shaders/scene.frag` 后重新构建即可。
+
+需要手动生成时：
 
 ```bash
 python3 demos/game/tools/embed_spirv.py \
+    --glslc glslc \
     --vert demos/game/shaders/scene.vert \
     --frag demos/game/shaders/scene.frag \
-    --out demos/game/vk_shaders.h
+    --out build/Release/demos/game/vk_shaders.h
 ```
 
 ## 第三方库选择
