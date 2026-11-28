@@ -57,6 +57,7 @@ wcas_add_test(proxy-capture Proxy/Linux/capture.cpp)
 wcas_add_test(dmabuf-capture Proxy/Linux/DMABUF/capture.cpp)
 wcas_add_test(dmabuf-decoder Proxy/Linux/DMABUF/decoder.cpp)
 wcas_add_test(dmabuf-adapter Proxy/Linux/DMABUF/adapter.cpp)
+wcas_add_test(dmabuf-yuv Proxy/Linux/DMABUF/yuv.cpp)
 
 # Real-window integration tests launch the demo executables. The demo paths
 # are compile-time definitions so CTest works from any build directory.

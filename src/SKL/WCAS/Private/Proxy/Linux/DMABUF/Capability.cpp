@@ -2,6 +2,7 @@
 
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
 
 #include <map>
 #include <mutex>
@@ -42,8 +43,9 @@ SurfaceCapability query_surface_capability(const native_buf::NativeBufDesc &desc
     const VulkanSurfaceCapability vulkan = vulkan_dmabuf_surface_capability(desc);
     capability.vulkan_import = vulkan.import;
     capability.vulkan_sample = vulkan.sample;
+    capability.cpu_convert = can_decode_yuv_native(desc);
 
-    capability.conversion_supported = capability.egl_ready() || capability.vulkan_import;
+    capability.conversion_supported = capability.egl_ready() || capability.vulkan_import || capability.cpu_convert;
 
     {
         std::lock_guard<std::mutex> lock(g_capability_mutex);

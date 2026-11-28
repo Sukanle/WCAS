@@ -21,6 +21,7 @@
 #include "SKL/WCAS/Private/Proxy/Linux/CaptureScheduler.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Reactor.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
 #include "SKL/WCAS/Private/Proxy/Linux/WireMeta.h"
 
@@ -217,6 +218,31 @@ bool replace_wire_string(std::vector<char> &msg, const std::string &value) {
 /// Snapshot a protocol DMA-BUF buffer into an owned NativeBuf. The protocol
 /// buffer's fds stay owned by `dmabuf_buffers`; `duplicate()` gives the
 /// snapshot independent fds that survive buffer destruction.
+/// Optional overrides for surfaces whose Wayland/DRM metadata does not carry
+/// colour information. Only used by the explicit CPU YUV path.
+void apply_yuv_environment(native_buf::NativeBufDesc &desc) {
+    if (const char *value = ::getenv("WCAS_YUV_COLOR_SPACE"); value != nullptr) {
+        if (::strcmp(value, "bt601") == 0)
+            desc.color_space = native_buf::NativeBufColorSpace::Bt601;
+        else if (::strcmp(value, "bt709") == 0)
+            desc.color_space = native_buf::NativeBufColorSpace::Bt709;
+        else if (::strcmp(value, "bt2020") == 0)
+            desc.color_space = native_buf::NativeBufColorSpace::Bt2020;
+    }
+    if (const char *value = ::getenv("WCAS_YUV_COLOR_RANGE"); value != nullptr) {
+        if (::strcmp(value, "limited") == 0)
+            desc.color_range = native_buf::NativeBufColorRange::Limited;
+        else if (::strcmp(value, "full") == 0)
+            desc.color_range = native_buf::NativeBufColorRange::Full;
+    }
+    if (const char *value = ::getenv("WCAS_YUV_CHROMA_SITING"); value != nullptr) {
+        if (::strcmp(value, "cosited") == 0)
+            desc.chroma_siting = native_buf::NativeBufChromaSiting::Cosited;
+        else if (::strcmp(value, "midpoint") == 0)
+            desc.chroma_siting = native_buf::NativeBufChromaSiting::Midpoint;
+    }
+}
+
 std::shared_ptr<const native_buf::NativeBuf> retain_dmabuf_surface(const DMABufBuffer &buffer) {
     if (buffer.width <= 0 || buffer.height <= 0) return {};
 
@@ -225,6 +251,7 @@ std::shared_ptr<const native_buf::NativeBuf> retain_dmabuf_surface(const DMABufB
     desc.height = static_cast<uint32_t>(buffer.height);
     desc.native_format = buffer.format;
     desc.format = native_buf::linux::format_from_drm_fourcc(buffer.format);
+    apply_yuv_environment(desc);
 
     std::array<int, 4> fds{-1, -1, -1, -1};
     for (const auto &source : buffer.planes) {
@@ -1277,8 +1304,14 @@ bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image,
     }
     if (!selected) return false;
 
-    // Multi-plane (usually YUV) buffers are rejected by the adapter until the
-    // GPU conversion pipeline lands.
+    // Use the unified capability table before attempting a multi-plane import.
+    // Single-plane linear RGB still has the CPU mmap fallback even when Vulkan
+    // does not advertise the modifier, so it is left to the decoder.
+    if (selected->desc().plane_count > 1 && !query_surface_capability(selected->desc()).conversion_supported)
+        return false;
+
+    // Try EGL/Vulkan/CPU conversion; failure lets AutoCaptureSource fall back
+    // to compositor screencopy.
     if (!capture_native(*selected, image, backend)) return false;
     if (surface) *surface = std::move(selected);
     return true;

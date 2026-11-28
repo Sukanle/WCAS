@@ -26,6 +26,7 @@
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Decoder.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
 
 #include <fmt/format.h>
 #include <vulkan/vulkan.h>
@@ -1053,33 +1054,35 @@ result<DMABufDecoded> decode_native(const native_buf::NativeBuf &surface) {
     const native_buf::NativeBufDesc &desc = surface.desc();
     if (desc.plane_count > 1) {
         const SurfaceCapability capability = query_surface_capability(desc);
-        if (!capability.egl_ready()) {
+        if (capability.egl_ready()) {
+            auto pixels = egl_read_dmabuf(surface);
+            if (pixels.has_value()) {
+                cv::Mat image;
+                // The shader outputs logical RGBA, so decode_plane reads it as ABGR.
+                if (decode_plane(pixels->data(), pixels->size(), static_cast<int32_t>(desc.width),
+                        static_cast<int32_t>(desc.height), desc.width * 4U, drm_abgr8888, 0, image)) {
+                    trace_capture(
+                        fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL multi-plane readback | pixels=rgba logical",
+                            desc.width, desc.height, desc.native_format, desc.plane_count));
+                    return DMABufDecoded{std::move(image), DMABufDecoderKind::Egl, true};
+                }
+            }
+            trace_capture(fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL multi-plane failed, trying CPU YUV",
+                desc.width, desc.height, desc.native_format, desc.plane_count));
+        } else {
             trace_capture(
                 fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL multi-plane unsupported "
                             "(import={}, sample={}, convert={})",
                     desc.width, desc.height, desc.native_format, desc.plane_count, capability.egl_import ? "yes" : "no",
                     capability.egl_sample ? "yes" : "no", capability.egl_convert ? "yes" : "no"));
-            return decoder_error(errc::feature_not_implemented);
         }
 
-        auto pixels = egl_read_dmabuf(surface);
-        if (!pixels.has_value()) {
-            trace_capture(fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL multi-plane readback failed", desc.width,
-                desc.height, desc.native_format, desc.plane_count));
-            return decoder_error(errc::frame_capture_failed);
-        }
-
-        cv::Mat image;
-        // The shader outputs logical RGBA, so decode_plane reads it as ABGR.
-        if (!decode_plane(pixels->data(), pixels->size(), static_cast<int32_t>(desc.width),
-                static_cast<int32_t>(desc.height), desc.width * 4U, drm_abgr8888, 0, image)) {
-            trace_capture(fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL readback rejected by decode_plane",
+        if (auto image = decode_yuv_native(surface); image.has_value()) {
+            trace_capture(fmt::format("{}x{} fourcc=0x{:08x} planes={} | CPU YUV conversion | pixels=explicit",
                 desc.width, desc.height, desc.native_format, desc.plane_count));
-            return decoder_error(errc::frame_capture_failed);
+            return DMABufDecoded{std::move(*image), DMABufDecoderKind::Mmap, true};
         }
-        trace_capture(fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL multi-plane readback | pixels=rgba logical",
-            desc.width, desc.height, desc.native_format, desc.plane_count));
-        return DMABufDecoded{std::move(image), DMABufDecoderKind::Egl, true};
+        return decoder_error(errc::feature_not_implemented);
     }
 
     // Single-plane buffers keep the existing ABIX decoder contract.

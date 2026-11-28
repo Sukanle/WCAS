@@ -16,6 +16,7 @@ struct SurfaceCapability {
     bool vulkan_import = false;
     bool vulkan_sample = false;
 
+    bool cpu_convert = false;
     bool conversion_supported = false;
 
     [[nodiscard]] bool egl_ready() const noexcept { return egl_import && egl_sample && egl_convert; }

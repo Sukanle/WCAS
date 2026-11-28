@@ -53,6 +53,7 @@ EGL 作为截图首选，是因为它和合成器使用同一条 GBM/DRM 导入�
 struct SurfaceCapability {
     bool egl_import, egl_sample, egl_convert;
     bool vulkan_import, vulkan_sample;
+    bool cpu_convert;
     bool conversion_supported;
 };
 ```
@@ -180,12 +181,24 @@ NativeBuf (NV12/NV21/I420/P010/...)
   - Intel Mesa EGL：NV12/NV21/I420/YUV422/YUV444/P010 均被广播；
 - WCAS 的 EGL 后端当前绑定一个 render node（NVIDIA 优先），因此混合 GPU 系统上，Intel 产出的 YUV422/YUV444 能否被 WCAS 使用还取决于 EGL 设备选择；未做跨 GPU 自动切换；
 - 能力按 `(fourcc, plane_count, plane0..3.modifier)` 缓存，失败结果也缓存，避免每帧重复查询；
-- 目前依赖驱动完成 YUV→RGB 与范围转换；BT.601/709/2020、Limited/Full 的显式矩阵仍待后续接入；
-- 未被驱动广播的格式明确失败，不会回退到错误的单平面读取。
+- EGL 路径仍依赖驱动完成 YUV→RGB 与范围转换；若 EGL 不可用或 import 失败，linear/mappable 的 NV12/NV21/I420/YUV422/YUV444 可回退到 CPU 显式转换；
+- CPU 显式转换使用 `NativeBufDesc` 的 `color_space` / `color_range` / `chroma_siting`，支持 BT.601/709/2020、Limited/Full、cosited/midpoint；
+- Wayland/DRM 协议当前不携带这些色彩元数据，可用环境变量显式指定：
+
+```text
+WCAS_YUV_COLOR_SPACE=bt601|bt709|bt2020
+WCAS_YUV_COLOR_RANGE=limited|full
+WCAS_YUV_CHROMA_SITING=cosited|midpoint
+```
+
+- 未被驱动广播且无法 CPU 映射的格式明确失败，不会回退到错误的单平面读取。
 
 ## 合成器回退（窗口对齐）
 
 窗口自身的缓冲区经 Vulkan 与 EGL 都无法解码时，`auto` 回退到合成结果：
+
+- 多平面 Surface 在尝试导入前先查询 `SurfaceCapability`；`conversion_supported=false` 时直接返回失败，不再每帧重试；
+- capture source 随后走 compositor screencopy / KMS / grim 的窗口对齐回退。
 
 1. 取窗口尺寸（`frame_size()`）与标题；
 2. 用 `swaymsg` → `hyprctl` → `xdotool` 求窗口矩形（`find_window_position_by_size_and_title`）；
@@ -210,6 +223,9 @@ NativeBuf (NV12/NV21/I420/P010/...)
 | `WCAS_DMABUF_BACKEND`          | `auto` | `auto` / `vulkan` / `egl`                                       |
 | `WCAS_CAPTURE_TIMING`          |   关   | 设 `1` 打开每次采集的计时日志                                   |
 | `WCAS_DMABUF_ALLOW_UNVERIFIED` |   关   | 允许强制 Vulkan 返回未声明 modifier 的 `pixels=unverified` 像素 |
+| `WCAS_YUV_COLOR_SPACE`         |   空   | CPU YUV 回退：`bt601` / `bt709` / `bt2020`                      |
+| `WCAS_YUV_COLOR_RANGE`         |   空   | CPU YUV 回退：`limited` / `full`                                |
+| `WCAS_YUV_CHROMA_SITING`       |   空   | CPU YUV 回退：`cosited` / `midpoint`                            |
 
 ## 验证状态
 
