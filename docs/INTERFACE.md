@@ -27,9 +27,9 @@ WCAS 的后端不是一棵继承树：capture、输入、窗口、传输和帧�
 | 截图 provider      | `Private/Harness/Linux/CaptureSource.{h,cpp}`  | AutoCaptureSource / shm / DMA-BUF / KMS / grim / X11                                  |
 | 截图后端           | `Private/Capture/{,Linux/}`                    | `ScreenBackend` + `capture_first`；Linux grim/spectacle/gnome/KMS                     |
 | 合成器协议         | `Private/Compositor/Linux/`                    | X11/XComposite 抓取与窗口枚举、XWayland bridge                                        |
-| DMA-BUF 描述       | `Private/NativeBuf/`                           | `NativeBuf` / `NativeBufDesc`；Linux `native_buf::linux::DMABuf`                      |
+| DMA-BUF 描述       | `Private/NativeBuf/`                           | `NativeBuf` / `NativeBufDesc` / `NativeDevice`；Linux `native_buf::linux::DMABuf`     |
 | DMA-BUF 诊断       | `Private/NativeBuf/Linux/DMABufProbe.{h,cpp}`  | `DMABufSyncProbe`、ioctl/poll/io_uring 能力探针                                       |
-| DMA-BUF 解码       | `Private/Proxy/Linux/DMABUF/Decoder.h`         | `DmaBufDecoder` + Auto/Vulkan/EGL/Mmap；`Capability.h` 统一能力表                     |
+| DMA-BUF 解码       | `Private/Proxy/Linux/DMABUF/Decoder.h`         | `DMABufDecoder` + Auto/Vulkan/EGL/Mmap；`Capability.h` 统一能力表                     |
 | 推帧               | `include/SKL/WCAS/Frame.h`                     | `FrameSink` / `FrameView` / `SinkPolicy`                                              |
 | 推帧调度           | `Private/Harness/POSIX/FrameBus.{h,cpp}`       | per-sink mailbox、worker/shared dispatcher、背压；`NativeFrame.h` 提供原生缓冲区访问  |
 | 窗口枚举/几何      | `include/SKL/WCAS/Window.h`                    | `WindowEnumerator` / `WindowResolver`                                                 |
@@ -167,7 +167,7 @@ namespace WCAS_IMPL geometry { ... }
 
 - Controller 设备能力拆分
 - CaptureSource / AutoCaptureSource
-- DmaBufDecoder + Auto/Vulkan/EGL/Mmap
+- DMABufDecoder + Auto/Vulkan/EGL/Mmap
 - FrameSink / FrameBus / FramePool / SharedDispatcher
 - WindowEnumerator / WindowResolver
 - ProcessHost / SessionContext

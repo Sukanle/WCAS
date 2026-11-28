@@ -205,6 +205,7 @@ add_library(
     src/SKL/WCAS/ComputerUse.cpp
     src/SKL/WCAS/Controller.cpp
     src/SKL/WCAS/Private/NativeBuf/Linux/DMABuf.cpp
+    src/SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.cpp
     src/SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.cpp
     src/SKL/WCAS/Private/Capture/Fallback.cpp
     src/SKL/WCAS/Private/Capture/Linux/Backends.cpp
@@ -289,7 +290,8 @@ target_link_libraries(
         PkgConfig::XCB
         PkgConfig::VULKAN
         PkgConfig::LIBURING
-        PkgConfig::PCRE2)
+        PkgConfig::PCRE2
+        PkgConfig::DRMTAP_LIBDRM)
 target_link_libraries(WCAS_CORE PRIVATE libdrmtap::drmtap)
 target_compile_definitions(WCAS_CORE PRIVATE WCAS_HAVE_DRMTAP=1)
 

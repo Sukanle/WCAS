@@ -54,8 +54,8 @@ int make_linear_argb(int width, int height, uint32_t *stride) {
     return fd;
 }
 
-DmaBufDescriptor legacy_desc(int fd = 7) {
-    DmaBufDescriptor descriptor;
+DMABufDescriptor legacy_desc(int fd = 7) {
+    DMABufDescriptor descriptor;
     descriptor.fd = fd;
     descriptor.width = 320;
     descriptor.height = 240;
@@ -76,7 +76,7 @@ void test_legacy_to_native_preserves_fields() {
     assert(desc.native_format == drm_argb8888);
     assert(desc.format == NativeBufFormat::Bgra8);
     assert(desc.plane_count == 1);
-    assert(desc.planes[0].handle.kind == NativeBufKind::DmaBuf);
+    assert(desc.planes[0].handle.kind == NativeBufKind::DMABuf);
     assert(desc.planes[0].handle.value == 7);
     assert(desc.planes[0].offset == 64);
     assert(desc.planes[0].stride == 1'280);
@@ -170,7 +170,7 @@ void test_surface_capability_cache() {
     rgb.native_format = drm_argb8888;
     rgb.format = NativeBufFormat::Bgra8;
     rgb.plane_count = 1;
-    rgb.planes[0].handle = NativeBufHandle{NativeBufKind::DmaBuf, 0, 0};
+    rgb.planes[0].handle = NativeBufHandle{NativeBufKind::DMABuf, 0, 0};
     rgb.planes[0].stride = 256;
 
     const SurfaceCapability first = query_surface_capability(rgb);
@@ -189,7 +189,7 @@ void test_surface_capability_cache() {
     nv12.planes[0].stride = 64;
     nv12.planes[1].offset = 64 * 48;
     nv12.planes[1].stride = 64;
-    nv12.planes[1].handle = NativeBufHandle{NativeBufKind::DmaBuf, 0, 1};
+    nv12.planes[1].handle = NativeBufHandle{NativeBufKind::DMABuf, 0, 1};
     const SurfaceCapability multi = query_surface_capability(nv12);
     // The Vulkan YCbCr path is not implemented yet.
     assert(!multi.vulkan_import);
@@ -208,7 +208,7 @@ void test_capture_native_single_plane() {
     desc.native_format = drm_argb8888;
     desc.format = NativeBufFormat::Bgra8;
     desc.plane_count = 1;
-    desc.planes[0].handle = NativeBufHandle{NativeBufKind::DmaBuf, static_cast<uint64_t>(fd), 0};
+    desc.planes[0].handle = NativeBufHandle{NativeBufKind::DMABuf, static_cast<uint64_t>(fd), 0};
     desc.planes[0].stride = stride;
 
     auto surface = DMABuf::adopt(desc, {fd, -1, -1, -1});
@@ -238,8 +238,8 @@ void test_decode_native_rejects_before_backend() {
     desc.native_format = drm_nv12;
     desc.format = NativeBufFormat::Nv12;
     desc.plane_count = 2;
-    desc.planes[0].handle = NativeBufHandle{NativeBufKind::DmaBuf, static_cast<uint64_t>(first), 0};
-    desc.planes[1].handle = NativeBufHandle{NativeBufKind::DmaBuf, static_cast<uint64_t>(second), 1};
+    desc.planes[0].handle = NativeBufHandle{NativeBufKind::DMABuf, static_cast<uint64_t>(first), 0};
+    desc.planes[1].handle = NativeBufHandle{NativeBufKind::DMABuf, static_cast<uint64_t>(second), 1};
     desc.planes[1].offset = 1'024;
 
     auto surface = DMABuf::adopt(desc, {first, second, -1, -1});

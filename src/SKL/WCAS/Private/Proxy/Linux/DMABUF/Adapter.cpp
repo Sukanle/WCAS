@@ -4,6 +4,7 @@
 
 #include "SKL/WCAS/Error.h"
 #include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
 
 namespace WCAS_IMPL proxy::linux {
 namespace {
@@ -16,7 +17,7 @@ skl::epcd::ErrorCode not_implemented_error() { return make_error_code(errc::feat
 
 }   // namespace
 
-result<nb::NativeBufDesc> to_native_desc(const DmaBufDescriptor &descriptor) {
+result<nb::NativeBufDesc> to_native_desc(const DMABufDescriptor &descriptor) {
     if (descriptor.fd < 0 || descriptor.width <= 0 || descriptor.height <= 0)
         return boost::outcome_v2::failure(invalid_argument_error());
 
@@ -26,25 +27,27 @@ result<nb::NativeBufDesc> to_native_desc(const DmaBufDescriptor &descriptor) {
     desc.native_format = descriptor.format;
     desc.format = nb::linux::format_from_drm_fourcc(descriptor.format);
     desc.plane_count = 1;
-    desc.planes[0].handle = nb::NativeBufHandle{nb::NativeBufKind::DmaBuf, static_cast<uint64_t>(descriptor.fd), 0};
+    desc.planes[0].handle = nb::NativeBufHandle{nb::NativeBufKind::DMABuf, static_cast<uint64_t>(descriptor.fd), 0};
     desc.planes[0].offset = descriptor.offset;
     desc.planes[0].stride = descriptor.stride;
     desc.planes[0].modifier = descriptor.modifier;
+    if (const auto device = native_buf::linux::dma_buf_device_provider().device_for_fd(descriptor.fd); device)
+        desc.device = *device;
     // The legacy descriptor has no colour metadata; leave it Unknown rather
     // than assuming BT.709 Limited Range.
     return desc;
 }
 
-result<DmaBufDescriptor> to_legacy_desc(const nb::NativeBufDesc &desc) {
+result<DMABufDescriptor> to_legacy_desc(const nb::NativeBufDesc &desc) {
     if (desc.width == 0 || desc.height == 0 || desc.plane_count == 0 || desc.plane_count > desc.planes.size())
         return boost::outcome_v2::failure(invalid_argument_error());
     if (desc.plane_count != 1) return boost::outcome_v2::failure(not_implemented_error());
 
     const nb::NativeBufPlane &plane = desc.planes[0];
-    if (plane.handle.kind != nb::NativeBufKind::DmaBuf || plane.handle.value > INT32_MAX)
+    if (plane.handle.kind != nb::NativeBufKind::DMABuf || plane.handle.value > INT32_MAX)
         return boost::outcome_v2::failure(invalid_argument_error());
 
-    DmaBufDescriptor legacy;
+    DMABufDescriptor legacy;
     legacy.fd = static_cast<int32_t>(plane.handle.value);
     legacy.width = static_cast<int32_t>(desc.width);
     legacy.height = static_cast<int32_t>(desc.height);

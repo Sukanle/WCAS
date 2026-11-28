@@ -23,7 +23,7 @@
 |  ✔   | 第三阶段输入                | keymap FD、xkbcommon 布局解析、modifier、Unicode、text-input-v3、pointer/scroll/drag。                           |
 |  ✔   | DMA-BUF 与 GPU 捕获         | Vulkan / EGL+GBM 导入、线性 mmap 回退、合成器回退、三槽调度、窗口几何。                                          |
 |  ✔   | XWayland 回退               | 独立 Xwayland bridge、native 失败回退、XComposite 捕获、XTest 输入（依赖 libXtst）。                             |
-|  ✔   | 能力 Interface 化           | Controller、Capture、DmaBufDecoder、FrameSink、Window、Transport 等按能力拆分，见 [INTERFACE.md](INTERFACE.md)。 |
+|  ✔   | 能力 Interface 化           | Controller、Capture、DMABufDecoder、FrameSink、Window、Transport 等按能力拆分，见 [INTERFACE.md](INTERFACE.md)。 |
 |  ✔   | CMake 包化与库拆分          | `wcas-core` 独立于 `wcas-ipc` / `wcas-sdm`；三个库均可选静态或动态构建；安装导出 `wcas-config.cmake`。           |
 |  /   | KMS 直接 ioctl              | 当前走 libdrmtap，真实捕获依赖外部 helper/权限，暂缓。                                                           |
 |  ✘   | WinAPI / Cocoa 后端         | 未开始。                                                                                                         |

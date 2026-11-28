@@ -20,18 +20,18 @@ constexpr uint64_t dma_buf_sync_read = 1U << 0;
 constexpr uint64_t dma_buf_sync_write = 2U << 0;
 constexpr uint64_t dma_buf_sync_end = 1U << 2;
 
-struct DmaBufSync {
+struct DMABufSync {
     uint64_t flags;
 };
-struct DmaBufExportSyncFile {
+struct DMABufExportSyncFile {
     uint32_t flags;
     int32_t fd;
 };
 
 constexpr unsigned long dma_buf_ioctl_sync =
-    (1ul << 30) | (sizeof(DmaBufSync) << 16) | (static_cast<unsigned long>('b') << 8) | 0ul;
+    (1ul << 30) | (sizeof(DMABufSync) << 16) | (static_cast<unsigned long>('b') << 8) | 0ul;
 constexpr unsigned long dma_buf_ioctl_export_sync_file =
-    (3ul << 30) | (sizeof(DmaBufExportSyncFile) << 16) | (static_cast<unsigned long>('b') << 8) | 2ul;
+    (3ul << 30) | (sizeof(DMABufExportSyncFile) << 16) | (static_cast<unsigned long>('b') << 8) | 2ul;
 
 skl::epcd::ErrorCode invalid_argument_error() { return from_std_errc(std::errc::invalid_argument); }
 
@@ -74,7 +74,7 @@ bool fd_is_open(int fd) { return fd >= 0 && ::fcntl(fd, F_GETFD) != -1; }
 /// consistent with them instead of trusting the caller to duplicate metadata.
 void normalize_plane_handles(NativeBufDesc &desc, const std::array<int, 4> &fds) {
     for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
-        desc.planes[plane].handle.kind = NativeBufKind::DmaBuf;
+        desc.planes[plane].handle.kind = NativeBufKind::DMABuf;
         desc.planes[plane].handle.value = static_cast<uint64_t>(fds[plane]);
         desc.planes[plane].handle.aux = plane;
     }
@@ -173,7 +173,7 @@ NativeBufHandle DMABuf::handle(uint32_t plane) const noexcept {
     if (plane >= _desc.plane_count || plane >= k_max_planes || _fds[plane] < 0) return {};
 
     NativeBufHandle handle;
-    handle.kind = NativeBufKind::DmaBuf;
+    handle.kind = NativeBufKind::DMABuf;
     handle.value = static_cast<uint64_t>(_fds[plane]);
     handle.aux = plane;
     return handle;
@@ -188,7 +188,7 @@ result<std::shared_ptr<NativeBuf>> DMABuf::share() const {
 result<void> DMABuf::sync(NativeBufAccess access, bool end) const {
     if (!valid()) return boost::outcome_v2::failure(invalid_argument_error());
 
-    DmaBufSync request{access_flags(access) | (end ? dma_buf_sync_end : 0)};
+    DMABufSync request{access_flags(access) | (end ? dma_buf_sync_end : 0)};
     for (uint32_t plane = 0; plane < _desc.plane_count; ++plane) {
         // Shared fds only need one ioctl; syncing the same fd twice is at best
         // redundant and at worst unbalanced.
@@ -213,7 +213,7 @@ result<void> DMABuf::sync_end(NativeBufAccess access) const { return sync(access
 result<int> DMABuf::export_sync_file(NativeBufAccess access) const {
     if (!valid()) return boost::outcome_v2::failure(invalid_argument_error());
 
-    DmaBufExportSyncFile request{static_cast<uint32_t>(access_flags(access)), -1};
+    DMABufExportSyncFile request{static_cast<uint32_t>(access_flags(access)), -1};
     if (::ioctl(_fds[0], dma_buf_ioctl_export_sync_file, &request) < 0) return boost::outcome_v2::failure(io_error());
     if (request.fd < 0) return boost::outcome_v2::failure(io_error());
 

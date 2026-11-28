@@ -37,18 +37,18 @@ constexpr uint64_t dma_buf_sync_write = 2U << 0;
 constexpr uint64_t dma_buf_sync_start = 0U << 2;
 constexpr uint64_t dma_buf_sync_end = 1U << 2;
 
-struct DmaBufSync {
+struct DMABufSync {
     uint64_t flags;
 };
-struct DmaBufExportSyncFile {
+struct DMABufExportSyncFile {
     uint32_t flags;
     int32_t fd;
 };
 
 constexpr unsigned long dma_buf_ioctl_export_sync_file =
-    (3ul << 30) | (sizeof(DmaBufExportSyncFile) << 16) | (static_cast<unsigned long>('b') << 8) | 2ul;
+    (3ul << 30) | (sizeof(DMABufExportSyncFile) << 16) | (static_cast<unsigned long>('b') << 8) | 2ul;
 constexpr unsigned long dma_buf_ioctl_sync =
-    (1ul << 30) | (sizeof(DmaBufSync) << 16) | (static_cast<unsigned long>('b') << 8) | 0ul;
+    (1ul << 30) | (sizeof(DMABufSync) << 16) | (static_cast<unsigned long>('b') << 8) | 0ul;
 
 using Clock = std::chrono::steady_clock;
 
@@ -161,7 +161,7 @@ ProbeResult DMABufSyncProbe::test_sync_ioctl() const {
     const auto start = Clock::now();
     const std::string name = "DMA_BUF_IOCTL_SYNC (CPU sync)";
 
-    DmaBufSync sync{dma_buf_sync_read | dma_buf_sync_start};
+    DMABufSync sync{dma_buf_sync_read | dma_buf_sync_start};
     if (::ioctl(_fd, dma_buf_ioctl_sync, &sync) != 0)
         return make_result(name, false, fmt::format("不支持: {}", strerror(errno)), start);
 
@@ -176,7 +176,7 @@ ProbeResult DMABufSyncProbe::test_export_sync_file(uint32_t flags, const char *l
     const auto start = Clock::now();
     const std::string name = fmt::format("EXPORT_SYNC_FILE ({})", label);
 
-    DmaBufExportSyncFile exported{flags, -1};
+    DMABufExportSyncFile exported{flags, -1};
     if (::ioctl(_fd, dma_buf_ioctl_export_sync_file, &exported) != 0) {
         const int error = errno;
         const char *hint = error == ENOTTY ? "ENOTTY: exporter 不支持此 ioctl"

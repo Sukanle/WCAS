@@ -7,13 +7,14 @@
 
 #include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Types.h"
+#include "SKL/WCAS/Private/NativeBuf/NativeDevice.h"
 
 namespace WCAS_IMPL native_buf {
 
 /// The platform family a native buffer handle belongs to.
 enum class NativeBufKind : uint8_t {
     Unknown = 0,
-    DmaBuf,          // Linux
+    DMABuf,          // Linux
     IOSurface,       // macOS
     SharedTexture,   // Windows / D3D
 };
@@ -81,6 +82,10 @@ struct NativeBufDesc {
     /// Platform-native format. Linux: DRM fourcc; macOS: pixel format;
     /// Windows: DXGI format.
     uint32_t native_format = 0;
+
+    /// Device that produced/owns the buffer. Unknown when it cannot be
+    /// resolved; importers then fall back to their default device.
+    NativeDevice device;
 
     /// Semantic format when it can be recognised; `Unknown` otherwise. Unknown
     /// must never be guessed from `native_format`.

@@ -204,7 +204,7 @@ WCAS 分阶段推进，每一阶段都要有对应测试通过后才算完成：
 - **异步 DMA-BUF。** Wine/winewayland 走 `zwp_linux_buffer_params_v1.create`（不携带 `new_id`），`wl_buffer` 在稍后的 `created` 事件才下发；代理必须在 `create` 暂存参数、在 `created` 注册 buffer，否则 `capturable_surface` 永远为假。
 - **坐标空间。** 捕获到的是 frame（buffer）像素，而 `wl_pointer` 是 surface-local 逻辑像素；代理跟踪 `wp_viewport.set_destination`、`wl_surface.set_buffer_scale`、`wp_fractional_scale_v1` 得到比例，输入时换算、查询光标时反算。
 - **实时性。** 以 `wl_surface.frame` → `wl_callback.done`（“新帧已上屏”）作为屏障，而不是仅看 commit 计数；`ss` 默认等待新帧，`ss now` 立即截图。
-- **Interface 组合。** 后端按能力拆成 ABIX Interface：Controller、CaptureSource、 DmaBufDecoder、FrameSink、WindowEnumerator/Resolver、ProcessHost、Focus/Health/Target、 LaunchStrategy；`ControlledApp` 只做 facade，transport 差异由 provider 吸收。详见 [docs/INTERFACE.md](docs/INTERFACE.md)。
+- **Interface 组合。** 后端按能力拆成 ABIX Interface：Controller、CaptureSource、 DMABufDecoder、FrameSink、WindowEnumerator/Resolver、ProcessHost、Focus/Health/Target、 LaunchStrategy；`ControlledApp` 只做 facade，transport 差异由 provider 吸收。详见 [docs/INTERFACE.md](docs/INTERFACE.md)。
 
 ## 五、当前能力
 
@@ -212,7 +212,7 @@ WCAS 分阶段推进，每一阶段都要有对应测试通过后才算完成：
 
 WCAS 的输入、截图、DMA-BUF 解码、窗口、推帧、进程/会话和启动策略都通过 ABIX Interface 组合，而不是靠继承或虚函数：
 
-- 契约按**能力**拆分：`PointerController`、`CaptureSource`、`DmaBufDecoder`、`FrameSink`、`WindowEnumerator`、`FocusBackend`、`HealthMonitor`、`TargetSelector` 等；
+- 契约按**能力**拆分：`PointerController`、`CaptureSource`、`DMABufDecoder`、`FrameSink`、`WindowEnumerator`、`FocusBackend`、`HealthMonitor`、`TargetSelector` 等；
 - provider 是普通 C++ struct，方法表在绑定阶段解析；
 - 能力缺失返回 `feature_not_implemented`，不静默回退；
 - `ControlledApp` 是 facade，内部由 `SessionContext` + 各 runtime 组合。
@@ -222,7 +222,7 @@ WCAS 的输入、截图、DMA-BUF 解码、窗口、推帧、进程/会话和启
 ### 已实现（Linux / Wayland + XWayland）
 
 - **协议感知代理** —— 翻译 core Wayland 与 47 个扩展协议接口，处理 `new_id`、`SCM_RIGHTS` FD 转发、双向对象 ID 映射、registry allowlist/denylist
-- **截图** —— `wl_shm`（mmap ARGB/XRGB）；DMA-BUF 通过 `DmaBufDecoder` 契约按能力选 EGL+GBM / Vulkan / 线性 mmap（EGL 优先），无法解码时窗口对齐回退到合成器截图（见 [docs/CAPTURE.md](docs/CAPTURE.md)）；后台采集在独立线程运行，不阻塞 Wayland 消息转发
+- **截图** —— `wl_shm`（mmap ARGB/XRGB）；DMA-BUF 通过 `DMABufDecoder` 契约按能力选 EGL+GBM / Vulkan / 线性 mmap（EGL 优先），无法解码时窗口对齐回退到合成器截图（见 [docs/CAPTURE.md](docs/CAPTURE.md)）；后台采集在独立线程运行，不阻塞 Wayland 消息转发
 - **推帧消费** —— `FrameSink` / `FrameBus`：push 式帧 fan-out、per-sink worker/ shared dispatcher、LatestOnly/有界队列/背压与帧池（见 [docs/FRAMES.md](docs/FRAMES.md)）
 - **输入注入** —— native：keymap（xkbcommon）解析按键/修饰键、Unicode 文本（优先 text-input-v3）、pointer / scroll / drag、长按、长按滑动、二维拖动；XWayland：Xlib + XTest 的 `X11InputDevice` 实现同一 `PointerController` / `KeyboardController` 契约；指针锁定游戏经 `zwp_relative_pointer_v1` 注入相对位移
 - **窗口管理** —— `WindowEnumerator` / `WindowResolver` 枚举进程树内全部窗口（含同一进程的多条 Wayland 连接）、按 index 或平台中性 `TargetId` 切换目标、标注窗口来源（toplevel / subsurface / bare）

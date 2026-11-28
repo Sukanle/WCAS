@@ -4,7 +4,7 @@
 
 > 实现层：`ControlledApp::capture()` 通过 `CaptureInfo` / `CaptureSource` 接口委托给 `AutoCaptureSource`（`src/skl/wcas/harness/capture_source.cpp`）；`CaptureKind` 是公开的后端选择，具体 shm / DMA-BUF / KMS / grim / X11 回退在 source 内部完成。
 
-> DMA-BUF 解码层：`DmaBufDecoder`（`src/skl/wcas/proxy/dmabuf_decoder.h`）提供 Auto / Vulkan / EGL / mmap providers；`capture_dmabuf_plane()` 绑定一次 `AutoDecoder`，按 `WCAS_DMABUF_BACKEND` 与格式/modifier 能力选择解码器。
+> DMA-BUF 解码层：`DMABufDecoder`（`src/skl/wcas/proxy/dmabuf_decoder.h`）提供 Auto / Vulkan / EGL / mmap providers；`capture_dmabuf_plane()` 绑定一次 `AutoDecoder`，按 `WCAS_DMABUF_BACKEND` 与格式/modifier 能力选择解码器。
 
 ## 两类缓冲区
 
@@ -62,6 +62,33 @@ struct SurfaceCapability {
 - 失败结果也缓存，避免每帧重复查询驱动；
 - `auto` 使用能力表选择 EGL → Vulkan → 线性 mmap，而不是每帧临时探测；
 - 强制 `WCAS_DMABUF_BACKEND=vulkan` 仍会绕过 EGL 优先，只适合诊断。
+
+### 多 GPU 与 EGL 设备选择
+
+平台设备抽象：
+
+- `Private/NativeBuf/NativeDevice.h`
+  - `NativeDeviceKind`（DRM render node / IOSurface device / D3D adapter）
+  - `NativeDevice`（id、path、vendor/device id）
+  - `DeviceProvider`（`enumerate()` / `device_for(buffer)`）
+- `Private/NativeBuf/Linux/DMABufDevice.{h,cpp}`
+  - 通过 `drmGetDevices2` 枚举 render node；
+  - 通过 `DRM_IOCTL_PRIME_FD_TO_HANDLE` 判断哪些 DRM 设备可以导入该 DMA-BUF；
+  - 不把 Linux 细节暴露给 EGL/Vulkan 调用方。
+
+EGL 侧：
+
+- 每个 render node 一个独立的 `EglDevice`（display/context/能力/shader）；
+- `NativeBufDesc::device` 记录捕获时解析出的设备；
+- `egl_dmabuf_surface_capability()` 会按“提示设备优先，其他 render node 依次尝试”的顺序寻找真正能 import/sample/convert 的设备；
+- `egl_read_dmabuf()` 使用同一选择结果，避免固定绑定到第一个 GPU。
+
+限制：
+
+- `PRIME_FD_TO_HANDLE` 只能证明“该设备能导入”，不一定能唯一证明“该设备是 producer”；
+- 最终仍以 EGL 的实际 import/sample/convert 能力为准；
+- 跨厂商 EGL 初始化必须成功（例如 Intel EGL 在某些 GBM/配置下可能没有可用 ES2 config）；
+- 仍需要真实的多平面 producer 做像素级校验。
 
 ## 为什么需要 EGL 后端
 
@@ -137,7 +164,7 @@ Intel ANV 也实现了 `VK_EXT_image_drm_format_modifier`，并支持 CCS（Colo
 
 ### 多平面 YUV
 
-多平面 DMA-BUF 不再走旧的单平面 `DmaBufDescriptor`，而是由 `NativeBuf` 保留 per-plane fd/offset/stride/modifier，`decode_native()` 直接选择 EGL：
+多平面 DMA-BUF 不再走旧的单平面 `DMABufDescriptor`，而是由 `NativeBuf` 保留 per-plane fd/offset/stride/modifier，`decode_native()` 直接选择 EGL：
 
 ```text
 NativeBuf (NV12/NV21/I420/P010/...)

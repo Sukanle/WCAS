@@ -14,6 +14,7 @@
 
 #include "SKL/WCAS/Private/Debug.h"
 #include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Input.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Interfaces.h"
@@ -94,9 +95,9 @@ constexpr auto kRoleTableUnsorted = std::to_array<RoleEntry>({
     {      "zwp_idle_inhibit_manager_v1",       Role::IdleInhibitManager},
     {            "zwp_idle_inhibitor_v1",            Role::IdleInhibitor},
     {  "zwp_input_timestamps_manager_v1",   Role::InputTimestampsManager},
-    {       "zwp_linux_buffer_params_v1",             Role::DmaBufParams},
-    {     "zwp_linux_dmabuf_feedback_v1",           Role::DmaBufFeedback},
-    {              "zwp_linux_dmabuf_v1",                   Role::DmaBuf},
+    {       "zwp_linux_buffer_params_v1",             Role::DMABufParams},
+    {     "zwp_linux_dmabuf_feedback_v1",           Role::DMABufFeedback},
+    {              "zwp_linux_dmabuf_v1",                   Role::DMABuf},
     {            "zwp_locked_pointer_v1",            Role::LockedPointer},
     {       "zwp_pointer_constraints_v1",       Role::PointerConstraints},
     {          "zwp_pointer_gestures_v1",          Role::PointerGestures},
@@ -216,7 +217,7 @@ bool replace_wire_string(std::vector<char> &msg, const std::string &value) {
 /// Snapshot a protocol DMA-BUF buffer into an owned NativeBuf. The protocol
 /// buffer's fds stay owned by `dmabuf_buffers`; `duplicate()` gives the
 /// snapshot independent fds that survive buffer destruction.
-std::shared_ptr<const native_buf::NativeBuf> retain_dmabuf_surface(const DmaBufBuffer &buffer) {
+std::shared_ptr<const native_buf::NativeBuf> retain_dmabuf_surface(const DMABufBuffer &buffer) {
     if (buffer.width <= 0 || buffer.height <= 0) return {};
 
     native_buf::NativeBufDesc desc;
@@ -236,6 +237,11 @@ std::shared_ptr<const native_buf::NativeBuf> retain_dmabuf_surface(const DmaBufB
         ++desc.plane_count;
     }
     if (desc.plane_count == 0) return {};
+
+    // Resolve the producer/importing GPU once per committed snapshot so EGL
+    // can bind the matching display instead of always using the first node.
+    if (const auto device = native_buf::linux::dma_buf_device_provider().device_for_fd(fds[0]); device)
+        desc.device = *device;
 
     auto surface = native_buf::linux::DMABuf::duplicate(std::move(desc), fds);
     if (!surface) return {};
@@ -567,7 +573,7 @@ bool rewrite(std::vector<char> &msg, bool app_to_upstream, ObjectMap &map, ConnS
         std::lock_guard lock(state.data_mutex);
         state.dmabuf_params.try_emplace(params);
         state.object_roles[params] = "zwp_linux_buffer_params_v1";
-        state.object_role_enum[params] = Role::DmaBufParams;
+        state.object_role_enum[params] = Role::DMABufParams;
     }
 
 
@@ -679,7 +685,7 @@ bool rewrite(std::vector<char> &msg, bool app_to_upstream, ObjectMap &map, ConnS
         if (params == state.dmabuf_params.end() || params->second.planes[plane_index]) return false;
         const int retained = ::dup(fds[*fd_index - 1]);
         if (retained < 0) return false;
-        params->second.planes[plane_index] = DmaBufPlane{retained, offset, stride, modifier};
+        params->second.planes[plane_index] = DMABufPlane{retained, offset, stride, modifier};
     }
     if (app_to_upstream && role == "zwp_linux_buffer_params_v1" && opcode == 2 && words >= 4) {
         // Asynchronous `create`: the wl_buffer id only arrives later in the
@@ -722,7 +728,7 @@ bool rewrite(std::vector<char> &msg, bool app_to_upstream, ObjectMap &map, ConnS
         std::lock_guard lock(state.data_mutex);
         const auto params = state.dmabuf_params.find(role_id);
         if (buffer && params != state.dmabuf_params.end() && params->second.create_requested) {
-            DmaBufBuffer entry;
+            DMABufBuffer entry;
             entry.params_id = role_id;
             entry.width = params->second.width;
             entry.height = params->second.height;

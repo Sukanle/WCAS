@@ -76,9 +76,9 @@ struct reg_transport {
 };
 
 struct reg_dmabuf {
-    static constexpr auto kind = skl::abix::model::canonical_type_id("skl::wcas::DmaBufDecoderKind");
-    static constexpr auto descriptor = skl::abix::model::canonical_type_id("skl::wcas::DmaBufDescriptor*");
-    static constexpr auto decoded = skl::abix::model::canonical_type_id("result<skl::wcas::DmaBufDecoded>");
+    static constexpr auto kind = skl::abix::model::canonical_type_id("skl::wcas::DMABufDecoderKind");
+    static constexpr auto descriptor = skl::abix::model::canonical_type_id("skl::wcas::DMABufDescriptor*");
+    static constexpr auto decoded = skl::abix::model::canonical_type_id("result<skl::wcas::DMABufDecoded>");
 };
 
 struct reg_frame {

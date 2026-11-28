@@ -92,13 +92,13 @@ bool drm_modifier_usage_supported(
 
 // ── sync_file (DMA_BUF_IOCTL_EXPORT_SYNC_FILE) ─────────────────────────
 // _IOWR('b', 2, struct dma_buf_export_sync_file) = 0xC0086202
-struct DmaBufExportSyncFile {
+struct DMABufExportSyncFile {
     uint32_t flags;
     int32_t fd;
 };
 constexpr uint32_t dma_buf_sync_read = 1U << 0;
 constexpr unsigned long dma_buf_ioctl_export_sync_file =
-    (3ul << 30) | (sizeof(DmaBufExportSyncFile) << 16) | (static_cast<unsigned long>('b') << 8) | 2UL;
+    (3ul << 30) | (sizeof(DMABufExportSyncFile) << 16) | (static_cast<unsigned long>('b') << 8) | 2UL;
 
 struct ExportedSync {
     int fd = -1;
@@ -108,7 +108,7 @@ struct ExportedSync {
 
 ExportedSync export_sync_file(int dmabuf_fd) {
     ExportedSync result;
-    DmaBufExportSyncFile exported{dma_buf_sync_read, -1};
+    DMABufExportSyncFile exported{dma_buf_sync_read, -1};
     if (::ioctl(dmabuf_fd, dma_buf_ioctl_export_sync_file, &exported) != 0) return result;
     if (exported.fd < 0) return result;
     result.fd = exported.fd;
@@ -348,7 +348,7 @@ bool vulkan_dmabuf_available() { return global_device().valid; }
 
 VulkanSurfaceCapability vulkan_dmabuf_surface_capability(const native_buf::NativeBufDesc &desc) {
     VulkanSurfaceCapability capability;
-    if (desc.plane_count != 1 || desc.planes[0].handle.kind != native_buf::NativeBufKind::DmaBuf) return capability;
+    if (desc.plane_count != 1 || desc.planes[0].handle.kind != native_buf::NativeBufKind::DMABuf) return capability;
 
     auto &d = global_device();
     if (!d.valid) return capability;
@@ -674,16 +674,16 @@ optional<VulkanFrame> vulkan_import_dmabuf(int fd, uint32_t width, uint32_t heig
 namespace {
 
 // DMA_BUF_IOCTL_SYNC = _IOW('b', 0, struct dma_buf_sync)
-struct DmaBufSyncFlags {
+struct DMABufSyncFlags {
     uint64_t flags;
 };
 constexpr uint64_t dma_buf_sync_start = 0U << 2;
 constexpr uint64_t dma_buf_sync_end = 1U << 2;
 constexpr unsigned long dma_buf_ioctl_sync =
-    (1ul << 30) | (sizeof(DmaBufSyncFlags) << 16) | (static_cast<unsigned long>('b') << 8) | 0ul;
+    (1ul << 30) | (sizeof(DMABufSyncFlags) << 16) | (static_cast<unsigned long>('b') << 8) | 0ul;
 
 bool dma_buf_sync_ioctl(int fd, uint64_t flags) {
-    DmaBufSyncFlags sync{flags};
+    DMABufSyncFlags sync{flags};
     return ::ioctl(fd, dma_buf_ioctl_sync, &sync) == 0;
 }
 
@@ -772,18 +772,18 @@ using skl::abix::poly::InterfaceStatus;
 
 skl::epcd::ErrorCode decoder_error(errc value) { return make_error_code(value); }
 
-std::string describe_dmabuf(const DmaBufDescriptor &descriptor) {
+std::string describe_dmabuf(const DMABufDescriptor &descriptor) {
     return fmt::format("{}x{} fourcc=0x{:08x} modifier=0x{:016x} stride={} offset={}", descriptor.width,
         descriptor.height, descriptor.format, descriptor.modifier, descriptor.stride, descriptor.offset);
 }
 
-const char *decoder_name(DmaBufDecoderKind kind) {
+const char *decoder_name(DMABufDecoderKind kind) {
     switch (kind) {
-        case DmaBufDecoderKind::Auto:    return "auto";
-        case DmaBufDecoderKind::Vulkan:  return "vulkan";
-        case DmaBufDecoderKind::Egl:     return "egl";
-        case DmaBufDecoderKind::Mmap:    return "cpu";
-        case DmaBufDecoderKind::Unknown: break;
+        case DMABufDecoderKind::Auto:    return "auto";
+        case DMABufDecoderKind::Vulkan:  return "vulkan";
+        case DMABufDecoderKind::Egl:     return "egl";
+        case DMABufDecoderKind::Mmap:    return "cpu";
+        case DMABufDecoderKind::Unknown: break;
     }
     return "unknown";
 }
@@ -791,14 +791,14 @@ const char *decoder_name(DmaBufDecoderKind kind) {
 class VKDecoder {
 public:
     std::string name() const { return "vulkan"; }
-    DmaBufDecoderKind kind() const { return DmaBufDecoderKind::Vulkan; }
+    DMABufDecoderKind kind() const { return DMABufDecoderKind::Vulkan; }
     bool available() const { return vulkan_dmabuf_available(); }
     bool supports(uint32_t fourcc, uint64_t modifier) const {
         return fourcc_to_vk(fourcc) != VK_FORMAT_UNDEFINED
             && (modifier_is_linear(modifier) || vulkan_modifier_supported(fourcc, modifier));
     }
 
-    result<DmaBufDecoded> decode(const DmaBufDescriptor *descriptor) const {
+    result<DMABufDecoded> decode(const DMABufDescriptor *descriptor) const {
         if (descriptor == nullptr || descriptor->fd < 0 || descriptor->width <= 0 || descriptor->height <= 0)
             return decoder_error(errc::frame_capture_failed);
         if (!vulkan_dmabuf_available()) return decoder_error(errc::feature_not_implemented);
@@ -824,20 +824,20 @@ public:
         }
         trace_capture(fmt::format("{} | GPU transfer readback | modifier_supported={} | pixels=unverified",
             describe_dmabuf(*descriptor), gpu->modifier_supported ? "yes" : "NO"));
-        return DmaBufDecoded{std::move(image), kind(), gpu->modifier_supported};
+        return DMABufDecoded{std::move(image), kind(), gpu->modifier_supported};
     }
 };
 
 class EGLDecoder {
 public:
     std::string name() const { return "egl"; }
-    DmaBufDecoderKind kind() const { return DmaBufDecoderKind::Egl; }
+    DMABufDecoderKind kind() const { return DMABufDecoderKind::Egl; }
     bool available() const { return egl_dmabuf_available(); }
     bool supports(uint32_t fourcc, uint64_t modifier) const {
         return egl_dmabuf_available() && egl_dmabuf_import_supported(fourcc, modifier);
     }
 
-    result<DmaBufDecoded> decode(const DmaBufDescriptor *descriptor) const {
+    result<DMABufDecoded> decode(const DMABufDescriptor *descriptor) const {
         if (descriptor == nullptr || descriptor->fd < 0 || descriptor->width <= 0 || descriptor->height <= 0)
             return decoder_error(errc::frame_capture_failed);
         if (!egl_dmabuf_available()) return decoder_error(errc::feature_not_implemented);
@@ -857,18 +857,18 @@ public:
             return decoder_error(errc::frame_capture_failed);
         }
         trace_capture(fmt::format("{} | EGL readback | pixels=rgba logical", describe_dmabuf(*descriptor)));
-        return DmaBufDecoded{std::move(image), kind(), true};
+        return DMABufDecoded{std::move(image), kind(), true};
     }
 };
 
 class MMAPDecoder {
 public:
     std::string name() const { return "mmap"; }
-    DmaBufDecoderKind kind() const { return DmaBufDecoderKind::Mmap; }
+    DMABufDecoderKind kind() const { return DMABufDecoderKind::Mmap; }
     bool available() const { return true; }
     bool supports(uint32_t, uint64_t modifier) const { return modifier_is_linear(modifier); }
 
-    result<DmaBufDecoded> decode(const DmaBufDescriptor *descriptor) const {
+    result<DMABufDecoded> decode(const DMABufDescriptor *descriptor) const {
         if (descriptor == nullptr || descriptor->fd < 0 || descriptor->width <= 0 || descriptor->height <= 0)
             return decoder_error(errc::frame_capture_failed);
         if (!modifier_is_linear(descriptor->modifier)) return decoder_error(errc::feature_not_implemented);
@@ -893,14 +893,14 @@ public:
             return decoder_error(errc::frame_capture_failed);
         }
         trace_capture(fmt::format("{} | OK via CPU mmap", describe_dmabuf(*descriptor)));
-        return DmaBufDecoded{std::move(image), kind(), true};
+        return DMABufDecoded{std::move(image), kind(), true};
     }
 };
 
 class AutoDecoder {
 public:
     std::string name() const { return "auto"; }
-    DmaBufDecoderKind kind() const { return DmaBufDecoderKind::Auto; }
+    DMABufDecoderKind kind() const { return DMABufDecoderKind::Auto; }
     bool available() const { return true; }
     bool supports(uint32_t fourcc, uint64_t modifier) const {
         return _mmap.supports(fourcc, modifier)
@@ -908,7 +908,7 @@ public:
             || (_egl.available() && _egl.supports(fourcc, modifier));
     }
 
-    result<DmaBufDecoded> decode(const DmaBufDescriptor *descriptor) const {
+    result<DMABufDecoded> decode(const DMABufDescriptor *descriptor) const {
         if (descriptor == nullptr) return decoder_error(errc::frame_capture_failed);
 
         const auto mode = capture_backend();
@@ -952,48 +952,48 @@ private:
 };
 
 const InterfaceMethod kVulkanMethods[] = {
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &VKDecoder::name),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, kind, &VKDecoder::kind),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, available, &VKDecoder::available),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, supports, &VKDecoder::supports),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, decode, &VKDecoder::decode),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, name, &VKDecoder::name),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, kind, &VKDecoder::kind),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, available, &VKDecoder::available),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, supports, &VKDecoder::supports),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, decode, &VKDecoder::decode),
 };
 const InterfaceMethod kEglMethods[] = {
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &EGLDecoder::name),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, kind, &EGLDecoder::kind),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, available, &EGLDecoder::available),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, supports, &EGLDecoder::supports),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, decode, &EGLDecoder::decode),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, name, &EGLDecoder::name),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, kind, &EGLDecoder::kind),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, available, &EGLDecoder::available),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, supports, &EGLDecoder::supports),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, decode, &EGLDecoder::decode),
 };
 const InterfaceMethod kMmapMethods[] = {
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &MMAPDecoder::name),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, kind, &MMAPDecoder::kind),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, available, &MMAPDecoder::available),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, supports, &MMAPDecoder::supports),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, decode, &MMAPDecoder::decode),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, name, &MMAPDecoder::name),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, kind, &MMAPDecoder::kind),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, available, &MMAPDecoder::available),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, supports, &MMAPDecoder::supports),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, decode, &MMAPDecoder::decode),
 };
 const InterfaceMethod kAutoMethods[] = {
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, name, &AutoDecoder::name),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, kind, &AutoDecoder::kind),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, available, &AutoDecoder::available),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, supports, &AutoDecoder::supports),
-    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DmaBufDecoderTraits, decode, &AutoDecoder::decode),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, name, &AutoDecoder::name),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, kind, &AutoDecoder::kind),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, available, &AutoDecoder::available),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, supports, &AutoDecoder::supports),
+    SKL_ABIX_INTERFACE_MEMBER_ENTRY(DMABufDecoderTraits, decode, &AutoDecoder::decode),
 };
 
-static_assert(std::size(kVulkanMethods) == DmaBufDecoderTraits::signatures.size());
-static_assert(std::size(kEglMethods) == DmaBufDecoderTraits::signatures.size());
-static_assert(std::size(kMmapMethods) == DmaBufDecoderTraits::signatures.size());
-static_assert(std::size(kAutoMethods) == DmaBufDecoderTraits::signatures.size());
+static_assert(std::size(kVulkanMethods) == DMABufDecoderTraits::signatures.size());
+static_assert(std::size(kEglMethods) == DMABufDecoderTraits::signatures.size());
+static_assert(std::size(kMmapMethods) == DMABufDecoderTraits::signatures.size());
+static_assert(std::size(kAutoMethods) == DMABufDecoderTraits::signatures.size());
 
-constexpr auto kVulkanType = skl::abix::model::canonical_type_id("skl::wcas::VulkanDmaBufDecoder");
-constexpr auto kEglType = skl::abix::model::canonical_type_id("skl::wcas::EglDmaBufDecoder");
-constexpr auto kMmapType = skl::abix::model::canonical_type_id("skl::wcas::MmapDmaBufDecoder");
-constexpr auto kAutoType = skl::abix::model::canonical_type_id("skl::wcas::AutoDmaBufDecoder");
+constexpr auto kVulkanType = skl::abix::model::canonical_type_id("skl::wcas::VulkanDMABufDecoder");
+constexpr auto kEglType = skl::abix::model::canonical_type_id("skl::wcas::EglDMABufDecoder");
+constexpr auto kMmapType = skl::abix::model::canonical_type_id("skl::wcas::MmapDMABufDecoder");
+constexpr auto kAutoType = skl::abix::model::canonical_type_id("skl::wcas::AutoDMABufDecoder");
 
 InterfaceStatus register_dmabuf_decoders(InterfaceRegistry<8> &registry) {
     const auto add = [&](const auto &type, const InterfaceMethod *methods, size_t count) {
         return registry.add(
-            {DmaBufDecoderTraits::id, type, methods, static_cast<uint32_t>(count), DmaBufDecoderTraits::version, 0});
+            {DMABufDecoderTraits::id, type, methods, static_cast<uint32_t>(count), DMABufDecoderTraits::version, 0});
     };
     if (const auto status = add(kVulkanType, kVulkanMethods, std::size(kVulkanMethods)); status != InterfaceStatus::ok)
         return status;
@@ -1004,21 +1004,21 @@ InterfaceStatus register_dmabuf_decoders(InterfaceRegistry<8> &registry) {
     return add(kAutoType, kAutoMethods, std::size(kAutoMethods));
 }
 
-struct DmaBufDecoderRegistry {
-    DmaBufDecoderRegistry() {
+struct DMABufDecoderRegistry {
+    DMABufDecoderRegistry() {
         if (register_dmabuf_decoders(registry) != InterfaceStatus::ok) return;
     }
     InterfaceRegistry<8> registry;
 };
 
 const InterfaceRegistry<8> &dmabuf_decoder_registry() {
-    static const DmaBufDecoderRegistry holder;
+    static const DMABufDecoderRegistry holder;
     return holder.registry;
 }
 
-const DmaBufDecoder &auto_decoder() {
+const DMABufDecoder &auto_decoder() {
     static AutoDecoder provider;
-    static const DmaBufDecoder decoder(dmabuf_decoder_registry(), &provider, kAutoType);
+    static const DMABufDecoder decoder(dmabuf_decoder_registry(), &provider, kAutoType);
     return decoder;
 }
 
@@ -1028,7 +1028,7 @@ bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride
     uint32_t offset, cv::Mat &out, std::string *backend) {
     if (fd < 0 || width <= 0 || height <= 0) return false;
 
-    DmaBufDescriptor descriptor{fd, width, height, stride, modifier, format, offset};
+    DMABufDescriptor descriptor{fd, width, height, stride, modifier, format, offset};
     const auto &decoder = auto_decoder();
     if (!decoder.valid()) return false;
 
@@ -1047,7 +1047,7 @@ bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride
     return true;
 }
 
-result<DmaBufDecoded> decode_native(const native_buf::NativeBuf &surface) {
+result<DMABufDecoded> decode_native(const native_buf::NativeBuf &surface) {
     if (!surface.valid()) return decoder_error(errc::frame_capture_failed);
 
     const native_buf::NativeBufDesc &desc = surface.desc();
@@ -1079,7 +1079,7 @@ result<DmaBufDecoded> decode_native(const native_buf::NativeBuf &surface) {
         }
         trace_capture(fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL multi-plane readback | pixels=rgba logical",
             desc.width, desc.height, desc.native_format, desc.plane_count));
-        return DmaBufDecoded{std::move(image), DmaBufDecoderKind::Egl, true};
+        return DMABufDecoded{std::move(image), DMABufDecoderKind::Egl, true};
     }
 
     // Single-plane buffers keep the existing ABIX decoder contract.

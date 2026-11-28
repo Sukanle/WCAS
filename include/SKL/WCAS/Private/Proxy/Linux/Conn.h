@@ -42,9 +42,9 @@ enum class Role : uint8_t {
     DataDevice,
     DataSource,
     DataOffer,
-    DmaBuf,
-    DmaBufParams,
-    DmaBufFeedback,
+    DMABuf,
+    DMABufParams,
+    DMABufFeedback,
     Viewporter,
     Viewport,
     Presentation,
@@ -101,15 +101,15 @@ struct RetainedShm {
     uint32_t format = 0;
 };
 
-struct DmaBufPlane {
+struct DMABufPlane {
     int fd = -1;
     uint32_t offset = 0;
     uint32_t stride = 0;
     uint64_t modifier = 0;
 };
 
-struct DmaBufParams {
-    std::array<optional<DmaBufPlane>, 4> planes{};
+struct DMABufParams {
+    std::array<optional<DMABufPlane>, 4> planes{};
     /// Arguments of the asynchronous `create` request. The buffer id is only
     /// delivered later in the `created` event, so the metadata has to be kept
     /// here until then.
@@ -118,13 +118,13 @@ struct DmaBufParams {
     bool create_requested = false;
 };
 
-struct DmaBufBuffer {
+struct DMABufBuffer {
     uint32_t params_id = 0;
     int32_t width = 0;
     int32_t height = 0;
     uint32_t format = 0;
     uint32_t flags = 0;
-    std::array<optional<DmaBufPlane>, 4> planes{};
+    std::array<optional<DMABufPlane>, 4> planes{};
 };
 
 struct ToplevelState {
@@ -209,8 +209,8 @@ struct ConnState {
     std::unordered_map<uint32_t, Role> object_role_enum;
     std::unordered_map<uint32_t, ShmPool> shm_pools;
     std::unordered_map<uint32_t, ShmBuffer> shm_buffers;
-    std::unordered_map<uint32_t, DmaBufParams> dmabuf_params;
-    std::unordered_map<uint32_t, DmaBufBuffer> dmabuf_buffers;
+    std::unordered_map<uint32_t, DMABufParams> dmabuf_params;
+    std::unordered_map<uint32_t, DMABufBuffer> dmabuf_buffers;
     std::unordered_map<uint32_t, SurfaceState> surfaces;
     /// Input coordinate mapping. A surface's buffer (what capture returns) is
     /// often larger than its surface-local (logical) size under buffer scale or

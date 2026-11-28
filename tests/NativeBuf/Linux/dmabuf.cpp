@@ -44,13 +44,13 @@ void test_adopt_takes_ownership() {
         auto adopted = DMABuf::adopt(make_desc(), {fd, -1, -1, -1});
         assert(adopted);
         assert(adopted.value()->valid());
-        assert(adopted.value()->kind() == NativeBufKind::DmaBuf);
+        assert(adopted.value()->kind() == NativeBufKind::DMABuf);
         assert(adopted.value()->desc().width == 64);
         assert(adopted.value()->desc().height == 48);
         assert(adopted.value()->desc().plane_count == 1);
 
         const NativeBufHandle handle = adopted.value()->handle();
-        assert(handle.kind == NativeBufKind::DmaBuf);
+        assert(handle.kind == NativeBufKind::DMABuf);
         assert(handle.value == static_cast<uint64_t>(fd));
         assert(handle.aux == 0);
         assert(adopted.value()->handle(1).kind == NativeBufKind::Unknown);
@@ -89,7 +89,7 @@ void test_share_outlives_original() {
         assert(retained);
         shared = retained.value();
         assert(shared->valid());
-        assert(shared->kind() == NativeBufKind::DmaBuf);
+        assert(shared->kind() == NativeBufKind::DMABuf);
         assert(shared->handle().value != static_cast<uint64_t>(raw));
     }
     assert(!is_open(raw));

@@ -32,7 +32,7 @@ public:
     /// `dup()` every distinct fd, then take ownership of the copies.
     [[nodiscard]] static result<std::shared_ptr<DMABuf>> duplicate(NativeBufDesc desc, std::array<int, 4> fds);
 
-    [[nodiscard]] NativeBufKind kind() const noexcept override { return NativeBufKind::DmaBuf; }
+    [[nodiscard]] NativeBufKind kind() const noexcept override { return NativeBufKind::DMABuf; }
     [[nodiscard]] const NativeBufDesc &desc() const noexcept override { return _desc; }
     [[nodiscard]] bool valid() const noexcept override;
     [[nodiscard]] NativeBufHandle handle(uint32_t plane = 0) const noexcept override;

@@ -27,7 +27,7 @@ bool CaptureSlot::start(CaptureJob job) {
     int fd = job.fd;
     if (fd < 0 && job.surface) {
         const native_buf::NativeBufHandle handle = job.surface->handle(0);
-        if (handle.kind == native_buf::NativeBufKind::DmaBuf && handle.value <= INT32_MAX)
+        if (handle.kind == native_buf::NativeBufKind::DMABuf && handle.value <= INT32_MAX)
             fd = static_cast<int>(handle.value);
     }
 

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <tuple>
@@ -17,6 +18,7 @@
 #endif
 
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"   // trace_capture
 
 #include <fmt/format.h>
@@ -34,6 +36,7 @@ namespace {
 /// Lazily created EGL display + GLES2 context bound to a GBM device. EGL/GBM
 /// state is process-global, so a single instance is shared and serialized.
 struct EglDevice {
+    native_buf::NativeDevice native;
     int device_fd = -1;   // kept open for the lifetime of a device-platform display
     gbm_device *gbm = nullptr;
     EGLDisplay display = EGL_NO_DISPLAY;
@@ -56,28 +59,15 @@ struct EglDevice {
     PFNEGLQUERYDMABUFMODIFIERSEXTPROC query_modifiers = nullptr;
 };
 
-/// Render node paths, discrete (NVIDIA) first: the compressed DMA-BUFs are
-/// produced by the GPU the app renders on, and only that GPU's EGL can decode
-/// its own layout.
-std::vector<std::string> render_node_candidates() {
-    std::vector<std::string> nodes;
-    const std::string base = "/dev/dri/";
-    for (int index = 128; index <= 140; ++index) {
-        const std::string path = base + "renderD" + std::to_string(index);
-        if (::access(path.c_str(), R_OK | W_OK) == 0) nodes.push_back(path);
-    }
-    std::stable_partition(nodes.begin(), nodes.end(), [](const std::string &path) {
-        // /dev/dri/renderD128 -> /sys/class/drm/renderD128/device/vendor
-        const std::string name = path.substr(path.rfind('/') + 1);
-        const std::string sysfs = "/sys/class/drm/" + name + "/device/vendor";
-        const int fd = ::open(sysfs.c_str(), O_RDONLY | O_CLOEXEC);
-        if (fd < 0) return false;
-        char buffer[16]{};
-        const ssize_t read_bytes = ::read(fd, buffer, sizeof(buffer) - 1);
-        ::close(fd);
-        return read_bytes > 0 && std::string(buffer).find("0x10de") != std::string::npos;   // NVIDIA
+/// Platform render nodes. The default device still prefers NVIDIA because that
+/// is where compressed game surfaces are commonly produced, but every node is
+/// addressable by `NativeDevice`.
+std::vector<native_buf::NativeDevice> native_device_candidates() {
+    std::vector<native_buf::NativeDevice> devices = native_buf::linux::dma_buf_device_provider().enumerate();
+    std::stable_partition(devices.begin(), devices.end(), [](const native_buf::NativeDevice &device) {
+        return device.vendor_id == 0x10de;   // NVIDIA
     });
-    return nodes;
+    return devices;
 }
 
 constexpr uint32_t drm_fourcc(char a, char b, char c, char d) {
@@ -114,12 +104,13 @@ bool is_yuv_format(uint32_t fourcc) {
 /// Capabilities are device-global and immutable after EGL init, so cache them
 /// per (fourcc, plane count, plane modifiers). This keeps the per-frame decode
 /// path off eglQueryDmaBufFormats/Modifiers, including for unsupported layouts.
-using CapabilityKey = std::tuple<uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t>;
+using CapabilityKey = std::tuple<uint64_t, uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t>;
 
 CapabilityKey capability_key(const native_buf::NativeBufDesc &desc) {
     const auto modifier = [&desc](
                               uint32_t plane) { return plane < desc.plane_count ? desc.planes[plane].modifier : 0; };
-    return std::make_tuple(desc.native_format, desc.plane_count, modifier(0), modifier(1), modifier(2), modifier(3));
+    return std::make_tuple(
+        desc.device.id, desc.native_format, desc.plane_count, modifier(0), modifier(1), modifier(2), modifier(3));
 }
 
 std::mutex g_capability_mutex;
@@ -199,6 +190,35 @@ void main() {
     return program;
 }
 
+/// GBM_BACKEND is process-global; set the NVIDIA backend only while
+/// initializing an NVIDIA node and restore the caller's value afterwards.
+class GbmBackendGuard {
+public:
+    explicit GbmBackendGuard(bool nvidia) {
+        if (const char *value = ::getenv("GBM_BACKEND"); value != nullptr) {
+            _had_value = true;
+            _old_value = value;
+        }
+        if (nvidia && !_had_value) {
+            ::setenv("GBM_BACKEND", "nvidia-drm", 1);
+            _changed = true;
+        }
+    }
+
+    ~GbmBackendGuard() {
+        if (!_changed) return;
+        if (_had_value)
+            ::setenv("GBM_BACKEND", _old_value.c_str(), 1);
+        else
+            ::unsetenv("GBM_BACKEND");
+    }
+
+private:
+    bool _had_value = false;
+    bool _changed = false;
+    std::string _old_value;
+};
+
 void destroy_egl_device(EglDevice &d) {
     if (d.yuv_program != 0) {
         if (d.display != EGL_NO_DISPLAY && d.context != EGL_NO_CONTEXT) {
@@ -233,75 +253,10 @@ void destroy_egl_device(EglDevice &d) {
     d.query_modifiers = nullptr;
 }
 
-void initialize_egl_device(EglDevice &d) {
-    // NVIDIA's GBM backend has to be selected explicitly; only set it when the
-    // caller has not. Only used by the GBM-platform fallback below.
-    if (::getenv("GBM_BACKEND") == nullptr) ::setenv("GBM_BACKEND", "nvidia-drm", 1);
-
-    const std::vector<std::string> nodes = render_node_candidates();
-    if (nodes.empty()) {
-        trace_capture("egl backend: no /dev/dri render node");
-        return;
-    }
-
-    auto get_platform_display =
-        reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(eglGetProcAddress("eglGetPlatformDisplayEXT"));
-
-    for (const std::string &path : nodes) {
-        int node_fd = ::open(path.c_str(), O_RDWR | O_CLOEXEC);
-        if (node_fd < 0) continue;
-
-        // 1) EGL_PLATFORM_DEVICE_EXT pins the vendor that owns the node (libglvnd
-        //    routes an NVIDIA fd to NVIDIA's EGL). This is the reliable way to
-        //    bind the discrete GPU on a hybrid system.
-        if (get_platform_display != nullptr) {
-            d.display = get_platform_display(
-                EGL_PLATFORM_DEVICE_EXT, reinterpret_cast<void *>(static_cast<intptr_t>(node_fd)), nullptr);
-            if (d.display != EGL_NO_DISPLAY && eglInitialize(d.display, nullptr, nullptr) == EGL_TRUE) {
-                const char *vendor = eglQueryString(d.display, EGL_VENDOR);
-                d.vendor = vendor != nullptr ? vendor : "";
-                d.device_fd = node_fd;
-                node_fd = -1;
-                break;
-            }
-            if (d.display != EGL_NO_DISPLAY) {
-                eglTerminate(d.display);
-                d.display = EGL_NO_DISPLAY;
-            }
-        }
-
-        // 2) GBM platform: the route the compositor (wlroots) uses.
-        if (gbm_device *gbm = gbm_create_device(node_fd); gbm != nullptr) {
-            if (get_platform_display != nullptr)
-                d.display = get_platform_display(EGL_PLATFORM_GBM_KHR, gbm, nullptr);
-            else
-                d.display = eglGetDisplay(reinterpret_cast<EGLNativeDisplayType>(gbm));
-            if (d.display != EGL_NO_DISPLAY && eglInitialize(d.display, nullptr, nullptr) == EGL_TRUE) {
-                const char *vendor = eglQueryString(d.display, EGL_VENDOR);
-                d.vendor = vendor != nullptr ? vendor : "";
-                d.gbm = gbm;
-                d.device_fd = node_fd;
-                node_fd = -1;
-                break;
-            }
-            if (d.display != EGL_NO_DISPLAY) {
-                eglTerminate(d.display);
-                d.display = EGL_NO_DISPLAY;
-            }
-            gbm_device_destroy(gbm);
-        }
-        ::close(node_fd);
-    }
-
-    if (d.display == EGL_NO_DISPLAY) {
-        trace_capture("egl backend: eglInitialize failed on every render node");
-        return;
-    }
-
+bool initialize_egl_context(EglDevice &d) {
     if (eglBindAPI(EGL_OPENGL_ES_API) != EGL_TRUE) {
         trace_capture("egl backend: eglBindAPI(EGL_OPENGL_ES_API) failed");
-        destroy_egl_device(d);
-        return;
+        return false;
     }
 
     const char *extensions = eglQueryString(d.display, EGL_EXTENSIONS);
@@ -310,8 +265,7 @@ void initialize_egl_device(EglDevice &d) {
     d.have_modifiers = extension_list.find("EGL_EXT_image_dma_buf_import_modifiers") != std::string::npos;
     if (!have_dma_buf_import) {
         trace_capture("egl backend: EGL_EXT_image_dma_buf_import not advertised");
-        destroy_egl_device(d);
-        return;
+        return false;
     }
 
     const EGLint config_attribs[] = {EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
@@ -320,8 +274,7 @@ void initialize_egl_device(EglDevice &d) {
     EGLint config_count = 0;
     if (eglChooseConfig(d.display, config_attribs, &config, 1, &config_count) != EGL_TRUE || config_count == 0) {
         trace_capture("egl backend: eglChooseConfig found no RGBA/ES2 config");
-        destroy_egl_device(d);
-        return;
+        return false;
     }
 
     // A 1x1 pbuffer is enough: reading happens from a framebuffer object, not
@@ -329,18 +282,20 @@ void initialize_egl_device(EglDevice &d) {
     // EGL_KHR_surfaceless_context.
     const EGLint surface_attribs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
     d.surface = eglCreatePbufferSurface(d.display, config, surface_attribs);
+    if (d.surface == EGL_NO_SURFACE) {
+        trace_capture("egl backend: eglCreatePbufferSurface failed");
+        return false;
+    }
 
     const EGLint context_attribs[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
     d.context = eglCreateContext(d.display, config, EGL_NO_CONTEXT, context_attribs);
     if (d.context == EGL_NO_CONTEXT) {
         trace_capture("egl backend: eglCreateContext failed");
-        destroy_egl_device(d);
-        return;
+        return false;
     }
     if (eglMakeCurrent(d.display, d.surface, d.surface, d.context) != EGL_TRUE) {
         trace_capture("egl backend: eglMakeCurrent failed");
-        destroy_egl_device(d);
-        return;
+        return false;
     }
 
     d.create_image = reinterpret_cast<PFNEGLCREATEIMAGEKHRPROC>(eglGetProcAddress("eglCreateImageKHR"));
@@ -349,8 +304,7 @@ void initialize_egl_device(EglDevice &d) {
         reinterpret_cast<PFNGLEGLIMAGETARGETTEXTURE2DOESPROC>(eglGetProcAddress("glEGLImageTargetTexture2DOES"));
     if (d.create_image == nullptr || d.destroy_image == nullptr || d.image_target_texture == nullptr) {
         trace_capture("egl backend: EGLImage entry points unavailable");
-        destroy_egl_device(d);
-        return;
+        return false;
     }
 
     const char *gl_extensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
@@ -375,23 +329,131 @@ void initialize_egl_device(EglDevice &d) {
         d.have_modifiers ? "yes" : "no", d.query_modifiers != nullptr ? "yes" : "no",
         d.have_external_texture ? "yes" : "no"));
     d.valid = true;
+    return true;
 }
 
-EglDevice &egl_device() {
-    // `EglDevice` holds a mutex, so it is neither copyable nor movable: build it
-    // in place instead of returning it from a factory.
-    static EglDevice device;
-    static std::once_flag initialized;
-    std::call_once(initialized, [] { initialize_egl_device(device); });
-    return device;
+void initialize_egl_device(EglDevice &d, const native_buf::NativeDevice &device) {
+    if (device.path.empty()) return;
+    d.native = device;
+
+    GbmBackendGuard gbm_backend(device.vendor_id == 0x10de);
+
+    auto get_platform_display =
+        reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(eglGetProcAddress("eglGetPlatformDisplayEXT"));
+
+    // Try EGL_PLATFORM_DEVICE_EXT first (pins the vendor that owns the node),
+    // then the GBM platform. A display can initialize but still fail at config
+    // or context setup, so both paths need the full context sequence.
+    for (int mode = 0; mode < 2; ++mode) {
+        int node_fd = ::open(device.path.c_str(), O_RDWR | O_CLOEXEC);
+        if (node_fd < 0) continue;
+
+        gbm_device *gbm = nullptr;
+        if (mode == 0) {
+            if (get_platform_display == nullptr) {
+                ::close(node_fd);
+                continue;
+            }
+            d.display = get_platform_display(
+                EGL_PLATFORM_DEVICE_EXT, reinterpret_cast<void *>(static_cast<intptr_t>(node_fd)), nullptr);
+        } else {
+            gbm = gbm_create_device(node_fd);
+            if (gbm == nullptr) {
+                ::close(node_fd);
+                continue;
+            }
+            if (get_platform_display != nullptr)
+                d.display = get_platform_display(EGL_PLATFORM_GBM_KHR, gbm, nullptr);
+            else
+                d.display = eglGetDisplay(reinterpret_cast<EGLNativeDisplayType>(gbm));
+        }
+
+        if (d.display == EGL_NO_DISPLAY || eglInitialize(d.display, nullptr, nullptr) != EGL_TRUE) {
+            if (d.display != EGL_NO_DISPLAY) eglTerminate(d.display);
+            d.display = EGL_NO_DISPLAY;
+            if (gbm != nullptr) gbm_device_destroy(gbm);
+            ::close(node_fd);
+            continue;
+        }
+
+        const char *vendor = eglQueryString(d.display, EGL_VENDOR);
+        d.vendor = vendor != nullptr ? vendor : "";
+        d.device_fd = node_fd;
+        d.gbm = gbm;
+
+        if (initialize_egl_context(d)) return;
+
+        // This display path failed; try the other platform path.
+        destroy_egl_device(d);
+        d.native = device;
+    }
+
+    trace_capture("egl backend: eglInitialize failed on every render node");
+}
+
+struct EglRegistry {
+    std::once_flag candidates_once;
+    std::vector<native_buf::NativeDevice> candidates;
+    std::mutex mutex;
+    std::map<std::string, std::unique_ptr<EglDevice>> devices;
+
+    void ensure_candidates() {
+        std::call_once(candidates_once, [this] { candidates = native_device_candidates(); });
+    }
+
+    EglDevice *get(const native_buf::NativeDevice &requested) {
+        ensure_candidates();
+        const native_buf::NativeDevice *device = &requested;
+        if (!requested.valid() || requested.path.empty()) {
+            if (candidates.empty()) return nullptr;
+            device = &candidates.front();
+        }
+
+        std::lock_guard<std::mutex> lock(mutex);
+        auto it = devices.find(device->path);
+        if (it == devices.end()) {
+            auto created = std::make_unique<EglDevice>();
+            initialize_egl_device(*created, *device);
+            it = devices.emplace(device->path, std::move(created)).first;
+        }
+        return it->second->valid ? it->second.get() : nullptr;
+    }
+
+    std::vector<EglDevice *> devices_for(const native_buf::NativeDevice &hint) {
+        ensure_candidates();
+        std::vector<native_buf::NativeDevice> ordered;
+        if (hint.valid()) ordered.push_back(hint);
+        for (const auto &candidate : candidates) {
+            if (hint.valid() && candidate.path == hint.path) continue;
+            ordered.push_back(candidate);
+        }
+
+        std::vector<EglDevice *> devices;
+        for (const auto &device : ordered) {
+            if (EglDevice *initialized = get(device); initialized != nullptr) devices.push_back(initialized);
+        }
+        return devices;
+    }
+
+    EglDevice *default_device() {
+        ensure_candidates();
+        for (const native_buf::NativeDevice &candidate : candidates) {
+            if (EglDevice *device = get(candidate); device != nullptr) return device;
+        }
+        return nullptr;
+    }
+};
+
+EglRegistry &egl_registry() {
+    static EglRegistry registry;
+    return registry;
 }
 
 }   // namespace
 
-bool egl_dmabuf_available() { return egl_device().valid; }
+namespace {
 
-bool egl_dmabuf_import_supported(uint32_t fourcc, uint64_t modifier) {
-    auto &d = egl_device();
+bool import_supported(EglDevice &d, uint32_t fourcc, uint64_t modifier) {
     if (!d.valid) return false;
     // Without the modifiers extension (and its query entry points) we cannot ask
     // the driver, so allow the import to be attempted.
@@ -420,6 +482,54 @@ bool egl_dmabuf_import_supported(uint32_t fourcc, uint64_t modifier) {
     return std::find(modifiers.begin(), modifiers.end(), static_cast<EGLuint64KHR>(modifier)) != modifiers.end();
 }
 
+}   // namespace
+
+bool egl_dmabuf_available() { return egl_registry().default_device() != nullptr; }
+
+bool egl_dmabuf_import_supported(uint32_t fourcc, uint64_t modifier) {
+    EglDevice *device = egl_registry().default_device();
+    if (device == nullptr) return false;
+    return import_supported(*device, fourcc, modifier);
+}
+
+namespace {
+
+EglSurfaceCapability device_capability(EglDevice &d, const native_buf::NativeBufDesc &desc) {
+    EglSurfaceCapability capability;
+    bool all_planes_dmabuf = true;
+    for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
+        if (desc.planes[plane].handle.kind != native_buf::NativeBufKind::DMABuf) {
+            all_planes_dmabuf = false;
+            break;
+        }
+    }
+    if (!all_planes_dmabuf) return capability;
+
+    if (desc.plane_count == 1 && is_rgb_format(desc.native_format)) {
+        capability.import = import_supported(d, desc.native_format, desc.planes[0].modifier);
+        capability.sample = capability.import;
+        capability.convert = capability.import;
+    } else if (desc.plane_count >= 2 && desc.plane_count <= 4 && is_yuv_format(desc.native_format)) {
+        bool import = true;
+        for (uint32_t plane = 0; plane < desc.plane_count; ++plane)
+            import = import && import_supported(d, desc.native_format, desc.planes[plane].modifier);
+        capability.import = import;
+        capability.sample = import && d.have_external_texture;
+        capability.convert = capability.sample && d.yuv_program != 0;
+    }
+    return capability;
+}
+
+EglDevice *select_device(const native_buf::NativeBufDesc &desc) {
+    for (EglDevice *device : egl_registry().devices_for(desc.device)) {
+        const EglSurfaceCapability capability = device_capability(*device, desc);
+        if (capability.import && capability.sample && capability.convert) return device;
+    }
+    return nullptr;
+}
+
+}   // namespace
+
 EglSurfaceCapability egl_dmabuf_surface_capability(const native_buf::NativeBufDesc &desc) {
     EglSurfaceCapability capability;
     if (desc.width == 0 || desc.height == 0 || desc.plane_count == 0 || desc.plane_count > desc.planes.size())
@@ -431,31 +541,26 @@ EglSurfaceCapability egl_dmabuf_surface_capability(const native_buf::NativeBufDe
         if (const auto it = g_capability_cache.find(key); it != g_capability_cache.end()) return it->second;
     }
 
-    auto &d = egl_device();
-    if (!d.valid) return capability;
-
-    bool all_planes_dmabuf = true;
-    for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
-        if (desc.planes[plane].handle.kind != native_buf::NativeBufKind::DmaBuf) {
-            all_planes_dmabuf = false;
-            break;
-        }
+    bool import_any = false;
+    bool sample_any = false;
+    bool convert_any = false;
+    bool ready = false;
+    for (EglDevice *device : egl_registry().devices_for(desc.device)) {
+        const EglSurfaceCapability candidate = device_capability(*device, desc);
+        import_any = import_any || candidate.import;
+        sample_any = sample_any || candidate.sample;
+        convert_any = convert_any || candidate.convert;
+        ready = ready || (candidate.import && candidate.sample && candidate.convert);
     }
 
-    if (all_planes_dmabuf && desc.plane_count == 1 && is_rgb_format(desc.native_format)) {
-        capability.import = egl_dmabuf_import_supported(desc.native_format, desc.planes[0].modifier);
-        capability.sample = capability.import;
-        capability.convert = capability.import;
-    } else if (all_planes_dmabuf
-               && desc.plane_count >= 2
-               && desc.plane_count <= 4
-               && is_yuv_format(desc.native_format)) {
-        bool import = true;
-        for (uint32_t plane = 0; plane < desc.plane_count; ++plane)
-            import = import && egl_dmabuf_import_supported(desc.native_format, desc.planes[plane].modifier);
-        capability.import = import;
-        capability.sample = import && d.have_external_texture;
-        capability.convert = capability.sample && d.yuv_program != 0;
+    if (ready) {
+        capability.import = true;
+        capability.sample = true;
+        capability.convert = true;
+    } else {
+        capability.import = import_any;
+        capability.sample = sample_any;
+        capability.convert = convert_any;
     }
 
     {
@@ -470,16 +575,22 @@ bool egl_dmabuf_supported(const native_buf::NativeBufDesc &desc) {
     return capability.import && capability.sample && capability.convert;
 }
 
+optional<std::vector<uint8_t>> read_single(EglDevice &device, int fd, uint32_t width, uint32_t height, uint32_t stride,
+    uint64_t modifier, uint32_t fourcc, uint32_t offset);
+
 optional<std::vector<uint8_t>> egl_read_dmabuf(const native_buf::NativeBuf &surface) {
     if (!surface.valid()) return std::nullopt;
 
     const native_buf::NativeBufDesc &desc = surface.desc();
+    EglDevice *selected = select_device(desc);
+    if (selected == nullptr) return std::nullopt;
+
     if (desc.plane_count == 1) {
         const native_buf::NativeBufHandle handle = surface.handle(0);
-        if (handle.kind != native_buf::NativeBufKind::DmaBuf || handle.value > INT32_MAX) return std::nullopt;
+        if (handle.kind != native_buf::NativeBufKind::DMABuf || handle.value > INT32_MAX) return std::nullopt;
         const native_buf::NativeBufPlane &plane = desc.planes[0];
-        return egl_read_dmabuf(static_cast<int>(handle.value), desc.width, desc.height, plane.stride, plane.modifier,
-            desc.native_format, plane.offset);
+        return read_single(*selected, static_cast<int>(handle.value), desc.width, desc.height, plane.stride,
+            plane.modifier, desc.native_format, plane.offset);
     }
 
     if (desc.plane_count < 2 || desc.plane_count > 4 || !is_yuv_format(desc.native_format)) {
@@ -488,13 +599,13 @@ optional<std::vector<uint8_t>> egl_read_dmabuf(const native_buf::NativeBuf &surf
         return std::nullopt;
     }
 
-    auto &d = egl_device();
-    if (!d.valid || !d.have_external_texture || d.yuv_program == 0) return std::nullopt;
+    EglDevice &d = *selected;
+    if (!d.have_external_texture || d.yuv_program == 0) return std::nullopt;
 
     std::array<int, 4> plane_fds{-1, -1, -1, -1};
     for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
         const native_buf::NativeBufHandle handle = surface.handle(plane);
-        if (handle.kind != native_buf::NativeBufKind::DmaBuf || handle.value > INT32_MAX) return std::nullopt;
+        if (handle.kind != native_buf::NativeBufKind::DMABuf || handle.value > INT32_MAX) return std::nullopt;
         plane_fds[plane] = static_cast<int>(handle.value);
         if (desc.planes[plane].modifier != 0 && !d.have_modifiers) {
             trace_capture(fmt::format("egl backend: plane {} modifier 0x{:016x} but no modifier import extension",
@@ -613,11 +724,9 @@ optional<std::vector<uint8_t>> egl_read_dmabuf(const native_buf::NativeBuf &surf
     return result;
 }
 
-optional<std::vector<uint8_t>> egl_read_dmabuf(
-    int fd, uint32_t width, uint32_t height, uint32_t stride, uint64_t modifier, uint32_t fourcc, uint32_t offset) {
+optional<std::vector<uint8_t>> read_single(EglDevice &d, int fd, uint32_t width, uint32_t height, uint32_t stride,
+    uint64_t modifier, uint32_t fourcc, uint32_t offset) {
     if (fd < 0 || width == 0 || height == 0) return std::nullopt;
-    auto &d = egl_device();
-    if (!d.valid) return std::nullopt;
 
     std::lock_guard<std::mutex> lock(d.mutex);
     // The GL context is per-thread state; rebind in case another thread changed
@@ -696,6 +805,13 @@ optional<std::vector<uint8_t>> egl_read_dmabuf(
     if (texture != 0) glDeleteTextures(1, &texture);
     d.destroy_image(d.display, image);
     return result;
+}
+
+optional<std::vector<uint8_t>> egl_read_dmabuf(
+    int fd, uint32_t width, uint32_t height, uint32_t stride, uint64_t modifier, uint32_t fourcc, uint32_t offset) {
+    EglDevice *device = egl_registry().default_device();
+    if (device == nullptr) return std::nullopt;
+    return read_single(*device, fd, width, height, stride, modifier, fourcc, offset);
 }
 
 }   // namespace proxy::linux
