@@ -5,8 +5,8 @@
 | 文件                                   | 内容                                                                                                 |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | [INTERFACE.md](INTERFACE.md)           | Interface 架构、契约地图、能力边界、扩展性评估、迁移状态与 provider 接入规则（2026-10 冻结，约 90%） |
-| [STATUS.md](STATUS.md)                 | 迁移状态、阶段计划、测试矩阵、关键修复与验证记录                                                     |
-| [REFERENCE.md](REFERENCE.md)           | Rust 参考实现（agent-seat-linux）决策对照：启动引导、代理层、采集管线                                |
+| [STATUS.md](STATUS.md)                 | 开发状态、阶段计划、测试矩阵、关键修复与验证记录                                                     |
+| [REFERENCE.md](REFERENCE.md)           | 关键实现决策：启动引导、代理层、采集管线与窗口身份链                                                 |
 | [CAPTURE.md](CAPTURE.md)               | DMA-BUF 采集：后端选择（Vulkan / EGL+GBM）、能力协商、合成器回退与计时                               |
 | [COMPATIBILITY.md](COMPATIBILITY.md)   | compositor / toolkit 兼容矩阵                                                                        |
 | [FRAMES.md](FRAMES.md)                 | FrameSink / FrameBus：push 式帧消费、线程模型、背压策略与帧生命周期                                  |

@@ -200,12 +200,10 @@ namespace WCAS_IMPL geometry { ... }
 
 当前 CTest 覆盖：
 
-- `wcas-controller-interface`
-- `wcas-capture-interface`
-- `wcas-dmabuf-decoder-interface`
+- `wcas-interface-contracts`
+- `wcas-dmabuf-decoder`
 - `wcas-frame-bus` / `wcas-frame-pump`
-- `wcas-window-interface`
-- `wcas-transport-interface`
+- `wcas-harness-runtime`
 - `wcas-x11-input`
 - `wcas-launch-strategy`
 - `wcas-process-host`

@@ -43,7 +43,7 @@
 
 ## 验证一个新目标
 
-1. 对代表性应用运行示例或 CLI：`build/Release/wcas-example <app>`（截一张 `wcas-capture.png`），或 `build/Release/proton-inject --program <app> --cli` 后在 CLI 内用 `ss` / `list`。
+1. 对代表性应用运行 CLI：`build/Release/tools/wcasrun --program <app> --cli` 后在 CLI 内用 `ss` / `list`。
 2. 确认 `ControlledApp::transport()`（CLI 的 `status`）报告预期的 transport（native Wayland 或 XWayland）。
 3. 确认 `capture()`（CLI 的 `ss`）返回非空白帧，且 click/key/scroll/text 输入能到达应用。
 4. 提交 PR，在上表中新增一行并把层级改为 **已验证**，注明发行版 + 合成器 / toolkit 版本。

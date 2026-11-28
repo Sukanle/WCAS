@@ -1,6 +1,6 @@
 # WCAS IPC 协议
 
-本文说明 `proton-inject --serve` 暴露的本地 IPC：传输方式、消息格式、错误码和全部方法。客户端用法见 [CLI.md](CLI.md)。
+本文说明 `wcasrun --serve` 暴露的本地 IPC：传输方式、消息格式、错误码和全部方法。客户端用法见 [CLI.md](CLI.md)。
 
 ## 1. 传输
 

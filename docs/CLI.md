@@ -11,13 +11,13 @@
 
 ```sh
 # 交互式 CLI
-./proton-inject.sh --config examples/wcas-profiles.toml --profile endfield --cli
+./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --cli
 
 # IPC 服务（不读 stdin）
-./proton-inject.sh --config examples/wcas-profiles.toml --profile endfield --serve
+./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve
 
 # 指定 socket
-./proton-inject.sh ... --serve --socket /tmp/wcas.sock
+./scripts/wcasrun.sh ... --serve --socket /tmp/wcas.sock
 ```
 
 `--serve` 启动后会打印：
@@ -176,10 +176,10 @@ wcasctl stop
 
 ```sh
 # 启动游戏并进入 CLI
-./proton-inject.sh --config examples/wcas-profiles.toml --profile endfield --cli
+./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --cli
 
 # 后台启动，脚本控制
-./proton-inject.sh --config examples/wcas-profiles.toml --profile endfield --serve &
+./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve &
 wcasctl status
 wcasctl key w+a
 wcasctl release w+a

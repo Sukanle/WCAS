@@ -51,7 +51,7 @@ WCAS demo <api> #<n>  clicks=<n>  pos=(x,y,z)  yaw=... pitch=... fov=...  cursor
 demo 是仓库的统一构建子项目，从根目录构建：
 
 ```bash
-cmake -S . -B build/Release -DCMAKE_BUILD_TYPE=Release -DWCAS_BUILD_DEMOS=ON
+cmake -S . -B build/Release -DCMAKE_BUILD_TYPE=Release -DWCAS_BUILD_TEST_DEMOS=ON
 cmake --build build/Release -j"$(nproc)"
 ```
 
@@ -64,7 +64,7 @@ cmake --build build/Release --target wcas-demo-gl wcas-demo-vk -j"$(nproc)"
 不需要 demo 时：
 
 ```bash
-cmake -S . -B build/Release -DWCAS_BUILD_DEMOS=OFF
+cmake -S . -B build/Release -DWCAS_BUILD_TEST_DEMOS=OFF
 ```
 
 运行：
@@ -136,7 +136,7 @@ umu-run build/Release/demos/game/windows/wcas-demo-d3d11.exe --windows 1
 
 D3D12 同理，只替换 exe。
 
-也可以用仓库的 `proton-inject.sh`，它会额外设置 WCAS 私有 Wayland 代理和环境变量。
+也可以用仓库的 `scripts/wcasrun.sh`，它会额外设置 WCAS 私有 Wayland 代理和环境变量。
 
 注意事项：
 

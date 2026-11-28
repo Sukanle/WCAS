@@ -102,6 +102,37 @@ cmake -B build/Release -S . -DCMAKE_BUILD_TYPE=Release
 cmake --build build/Release --parallel
 ```
 
+测试、测试辅助 demo 与命令行工具默认全部构建，可分别关闭：
+
+```sh
+cmake -B build/Release -S . \
+  -DWCAS_BUILD_TESTS=OFF \
+  -DWCAS_BUILD_TEST_DEMOS=OFF \
+  -DWCAS_BUILD_TOOLS=OFF
+```
+
+`WCAS`、`wcas-sdm`、`wcas-ipc` 默认构建为动态库，可分别改为静态库：
+
+```sh
+cmake -B build/Release -S . \
+  -DWCAS_CORE_SHARED=OFF \
+  -DWCAS_SDM_SHARED=OFF \
+  -DWCAS_IPC_SHARED=OFF
+```
+
+安装后可通过 CMake 包配置使用：
+
+```sh
+cmake --install build/Release --prefix /path/to/prefix
+```
+
+```cmake
+find_package(wcas CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE WCAS::CORE)
+```
+
+包配置同时导出 `WCAS::IPC`、`WCAS::SDM`，并保留 `WCAS::WCAS` 作为 `WCAS::CORE` 的兼容别名。
+
 开发/调试时可用 `Debug`：
 
 ```sh
@@ -118,13 +149,13 @@ ctest --test-dir build/Debug --output-on-failure
 
 ```sh
 # 直接启动游戏（DXVK / Vulkan 转译）
-./proton-inject.sh /path/to/game.exe --graphics-api dxvk --cli
+./scripts/wcasrun.sh /path/to/game.exe --graphics-api dxvk --cli
 
 # 使用 TOML profile 直接启动 Endfield（原生 Vulkan）
-./proton-inject.sh --config profiles/game-hypergryph.toml --profile endfield --serve
+./scripts/wcasrun.sh --config config/games/hypergryph.toml --profile endfield --serve
 
 # QtWebEngine 启动器：启动器用 native Wayland + WineD3D
-./proton-inject.sh /path/to/Launcher.exe --transport wayland --graphics-api opengl
+./scripts/wcasrun.sh /path/to/Launcher.exe --transport wayland --graphics-api opengl
 ```
 
 启动器只负责登录/更新时，建议退出启动器后再让 WCAS 按游戏 profile 启动，这样图形后端完全由游戏 profile 控制。Endfield profile 默认使用原生 Vulkan：
@@ -165,7 +196,7 @@ WCAS 分阶段推进，每一阶段都要有对应测试通过后才算完成：
 | 6    | CLI 与脚本：全部参数、窗口管理、长按/滑动、显示器、诊断                                                      | 进行中                              |
 | 7    | Interface 化：Controller/Capture/DMA-BUF/Frame/Window/Transport/Launch 契约与 provider                       | 冻结（约 90%）                      |
 
-完整的阶段状态、测试矩阵与历史关键修复见 [docs/STATUS.md](docs/STATUS.md)；与 Rust 参考实现的决策对照见 [docs/REFERENCE.md](docs/REFERENCE.md)。
+完整的阶段状态、测试矩阵与历史关键修复见 [docs/STATUS.md](docs/STATUS.md)；关键实现决策见 [docs/REFERENCE.md](docs/REFERENCE.md)。
 
 关键技术决策：
 
@@ -254,7 +285,7 @@ flowchart LR
 | [IPC.md](docs/IPC.md)                       | 本地 IPC 协议：socket、消息 framing、方法表、错误码与客户端示例                                  |
 | [INTERFACE.md](docs/INTERFACE.md)           | Interface 架构、契约地图、能力边界与 provider 接入规则                                           |
 | [STATUS.md](docs/STATUS.md)                 | 阶段状态、测试矩阵与关键修复记录                                                                 |
-| [REFERENCE.md](docs/REFERENCE.md)           | Rust 参考实现的决策对照                                                                          |
+| [REFERENCE.md](docs/REFERENCE.md)           | 启动引导、代理层、采集管线与窗口身份链的实现决策                                                 |
 | [CAPTURE.md](docs/CAPTURE.md)               | DMA-BUF 采集：后端选择、能力协商与回退                                                           |
 | [COMPATIBILITY.md](docs/COMPATIBILITY.md)   | compositor / toolkit 兼容矩阵                                                                    |
 | [FRAMES.md](docs/FRAMES.md)                 | FrameSink / FrameBus：推帧、线程模型与背压                                                       |

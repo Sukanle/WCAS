@@ -41,10 +41,10 @@ WCAS 启动游戏进程，并把环境变量 `WAYLAND_DISPLAY` 指向私有 sock
 
 ## 启动 Proton 游戏
 
-`proton-inject.sh` 负责设置 `WINEPREFIX`、把 `WAYLAND_DISPLAY` 指向私有代理，并按目标程序推断匹配规则。
+`scripts/wcasrun.sh` 负责设置 `WINEPREFIX`、把 `WAYLAND_DISPLAY` 指向私有代理，并按目标程序推断匹配规则。
 
 ```sh
-./proton-inject.sh /<Proton容器>/drive_c/Program\ Files/.../Game.exe \
+./scripts/wcasrun.sh /<Proton容器>/drive_c/Program\ Files/.../Game.exe \
     --bridge-width 3840 --bridge-height 2160 --graphics-api dxvk --cli
 ```
 
@@ -52,7 +52,7 @@ WCAS 启动游戏进程，并把环境变量 `WAYLAND_DISPLAY` 指向私有 sock
 - `--capture-backend`：`dmabuf`（默认）/ `shm` / `kms` / `client`；
 - `--cli`：进入交互命令模式；
 - `--transport`：`auto` / `wayland` / `xwayland`；
-- Lutris 用 `proton-inject-lutris.sh`。
+- Lutris 用 `scripts/wcasrun-lutris.sh`。
 
 XWayland bridge 在合成器中会以目标可执行文件命名，而不是固定的 `org.freedesktop.Xwayland` / `Xwayland on :N`：
 
@@ -212,7 +212,7 @@ key Alt-C            # 发送 Alt+C
 
 ### Q: 同时控制多个游戏窗口 / 与 Steam 集成
 
-- 多次启动即多个独立会话：`proton-inject.sh <game1.exe>` 与 `proton-inject.sh <game2.exe>` 各自独立，在各自 CLI 里 `target` 切换。
+- 多次启动即多个独立会话：`scripts/wcasrun.sh <game1.exe>` 与 `scripts/wcasrun.sh <game2.exe>` 各自独立，在各自 CLI 里 `target` 切换。
 - Steam 集成：包装脚本透传 `SteamGameId`、`STEAM_COMPAT_CLIENT_INSTALL_PATH`、`STEAM_COMPAT_DATA_PATH` 等环境变量。
 
 ## 相关文档

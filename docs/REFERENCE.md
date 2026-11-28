@@ -1,6 +1,6 @@
-# 参考实现对照（Rust agent-seat-linux）
+# 实现参考
 
-WCAS 的 C++ 实现以 Rust 版 `agent-seat-linux` 为行为参照。本文提炼其中与协议、采集和启动引导相关的关键决策，便于排查“为什么这样实现”。源仓库位于 `/home/sukanle/Code/agent-seat-linux`，其源码路径在原记录中以 `src/...` 形式给出。
+本文记录 WCAS 在启动引导、代理层、采集管线与窗口身份链上的关键实现决策，便于排查“为什么这样实现”。
 
 ## 1. 启动引导
 
@@ -11,7 +11,7 @@ WCAS 的 C++ 实现以 Rust 版 `agent-seat-linux` 为行为参照。本文提�
   1. Wayland 代理连接状态；
   2. 子进程存活（`/proc/<pid>` 检查）；
   3. 渲染停滞检测 —— 用 `wl_surface.commit` 计数判断“进程活着但不再出帧”。
-- **对应实现**：`harness/session.cpp`、`harness/computer_use.cpp` 的 native 等待循环与 `total_commit_count()` / `presented_frames()`。
+- **对应实现**：`src/SKL/WCAS/Private/Harness/Linux/Session.cpp` 与 `src/SKL/WCAS/ComputerUse.cpp` 的 native 等待循环，以及 `total_commit_count()` / `presented_frames()`。
 
 ### Lutris 包装
 
@@ -22,7 +22,7 @@ WCAS 的 C++ 实现以 Rust 版 `agent-seat-linux` 为行为参照。本文提�
 ### `PROTON_USE_WAYLAND` 不是标准变量
 
 - 标准变量是 `PROTON_ENABLE_WAYLAND=1`；设置 `PROTON_USE_WAYLAND` 会误导 MESA-EGL，导致 `d3d11` 等路径回退 XWayland。
-- 正确做法：只设置 `PROTON_ENABLE_WAYLAND`，并保留 `PROTON_USE_WAYLAND` 的**检测** 用途（用于识别 Proton/Wine 模式）。
+- 正确做法：只设置 `PROTON_ENABLE_WAYLAND`，并保留 `PROTON_USE_WAYLAND` 的**检测**用途（用于识别 Proton/Wine 模式）。
 
 ### GraphicsApi 选择
 
@@ -104,13 +104,13 @@ Stage 3（CPU）：staging buffer → 解码 → RGB
 - DMA-BUF modifier 是 **64 位**，高低位都参与解析；只取低 32 位会造成画面撕裂；
 - “导入成功”不等于“像素正确”：驱动可能接受未声明支持的 modifier。
 
-## 4. 文件拆分与窗口身份链
+## 4. 模块拆分与窗口身份链
 
-Rust 参考实现把大文件拆成目录模块（`proxy/`、`capture/`、`vulkan_dmabuf/`、`harness/`），拆分过程中暴露了 4 个窗口截图身份链缺陷，WCAS 移植时同样需要避免：
+代理、采集、DMA-BUF 解码与 Harness 按模块拆分。窗口截图身份链需要避免以下缺陷：
 
 1. `xdg_surface` → `wl_surface` 映射错误（最关键）；
 2. 缺少 `surface → toplevel` 反向映射；
 3. 用启发式挑 primary surface，而不是由目标驱动；
 4. 诊断日志不完整，无法定位归属。
 
-WCAS 对应实现见 `src/skl/wcas/proxy/conn.cpp` 的 role 映射与 `src/skl/wcas/proxy/window_source.cpp`。
+WCAS 对应实现见 `src/SKL/WCAS/Private/Proxy/Linux/Conn.cpp` 的 role 映射与 `src/SKL/WCAS/Private/Harness/Linux/WindowSource.cpp`。

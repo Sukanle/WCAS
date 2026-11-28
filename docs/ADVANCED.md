@@ -28,7 +28,7 @@
 命令行：
 
 ```sh
-./proton-inject.sh /path/to/game.exe --graphics-api dxvk --cli
+./scripts/wcasrun.sh /path/to/game.exe --graphics-api dxvk --cli
 ```
 
 TOML profile：
@@ -58,21 +58,21 @@ grep -aiE 'd3d11|dxgi|d3d12|vkd3d|vulkan|wined3d' /proc/$pid/maps
 
 ### 通过 Proton 包装脚本（推荐）
 
-`proton-inject.sh` 会自动设置 `WINEPREFIX`、`WAYLAND_DISPLAY` 指向私有代理，并按目标程序推断匹配规则。常用示例：
+`scripts/wcasrun.sh` 会自动设置 `WINEPREFIX`、`WAYLAND_DISPLAY` 指向私有代理，并按目标程序推断匹配规则。常用示例：
 
 明日方舟（手游移植，OpenGL / WineD3D）：
 
 ```sh
-./proton-inject.sh /<Proton游戏容器根路径>/drive_c/Program\ Files/Hypergryph\ Launcher/games/Arknights/Arknights.exe --graphics-api opengl --cli
+./scripts/wcasrun.sh /<Proton游戏容器根路径>/drive_c/Program\ Files/Hypergryph\ Launcher/games/Arknights/Arknights.exe --graphics-api opengl --cli
 ```
 
 明日方舟：终末地（原生 PC 端，原生 Vulkan；推荐用 profile 直接启动）：
 
 ```sh
-./proton-inject.sh --config examples/wcas-profiles.toml --profile endfield --serve
+./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve
 ```
 
-Lutris 用 `proton-inject-lutris.sh`。
+Lutris 用 `scripts/wcasrun-lutris.sh`。
 
 ### 原生 Vulkan（Endfield）
 
@@ -93,7 +93,7 @@ dependencies = ["hypergryph-launcher"]
 启动：
 
 ```sh
-./proton-inject.sh --config examples/wcas-profiles.toml --profile endfield --serve
+./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve
 ```
 
 如果由官方启动器自动拉起游戏，必须在启动器设置中关闭“强制 DX11”。启动器开启该选项时会给游戏附加：
@@ -131,14 +131,14 @@ QtWebEngine 启动器可以走 native Wayland，但需要使用 **WineD3D/OpenGL
 
 ```sh
 # 推荐：启动器 native Wayland + WineD3D
-./proton-inject.sh "/path/to/Launcher.exe" --transport wayland --graphics-api opengl
+./scripts/wcasrun.sh "/path/to/Launcher.exe" --transport wayland --graphics-api opengl
 
 # 回退：启动器及子进程走 XWayland
-./proton-inject.sh "/path/to/Launcher.exe" --transport xwayland
+./scripts/wcasrun.sh "/path/to/Launcher.exe" --transport xwayland
 
 # 如果仍希望由启动器自己启动游戏，可尝试其他图形后端
-./proton-inject.sh "/path/to/Launcher.exe" --transport wayland --graphics-api vk
-./proton-inject.sh "/path/to/Launcher.exe" --transport wayland --graphics-api gl
+./scripts/wcasrun.sh "/path/to/Launcher.exe" --transport wayland --graphics-api vk
+./scripts/wcasrun.sh "/path/to/Launcher.exe" --transport wayland --graphics-api gl
 ```
 
 如果想让启动器继续负责启动游戏，可以自行尝试 `vk`（游戏原生 Vulkan）或 `gl`（WineD3D）作为启动后端；**推荐优先尝试 `gl`**，因为大部分游戏厂商的启动器基于 QtWebEngine，而 DXVK/D3D11 内容经过 WCAS 私有代理时容易白屏。某一种后端出现白屏或黑屏时，切换到另一种再试；两者都不行再回退 `--transport xwayland`。
@@ -221,11 +221,11 @@ DX12 游戏还应加载 `d3d12.dll` / `d3d12core.dll`（VKD3D-Proton）。
 
 ### TOML launch profiles
 
-`examples/wcas-profiles.toml` 定义了启动器、Arknights、Endfield 的 profile。示例：
+`profiles/game-hypergryph.toml` 定义了启动器、Arknights、Endfield 的 profile。示例：
 
 ```sh
-./proton-inject.sh \
-  --config examples/wcas-profiles.toml \
+./scripts/wcasrun.sh \
+  --config profiles/game-hypergryph.toml \
   --profile endfield --serve
 ```
 
@@ -236,7 +236,7 @@ DX12 游戏还应加载 `d3d12.dll` / `d3d12core.dll`（VKD3D-Proton）。
 完整的交互式命令、输入语义与 `wcasctl` 用法见 [CLI.md](CLI.md)，IPC 协议见 [IPC.md](IPC.md)。
 
 ```sh
-build/Release/proton-inject \
+build/Release/tools/wcasrun \
   --program /path/to/app --umu \
   --env WINEPREFIX=/path/to/prefix \
   --capture-backend dmabuf --graphics-api opengl \
@@ -329,18 +329,18 @@ key Alt-C            # 发送 Alt+C
 
 ### IPC 会话（MAA 接管）
 
-`proton-inject.sh` 默认以 `--serve` 启动一个常驻会话，并通过 Unix domain socket 暴露控制接口；这样用户从快捷方式启动游戏后，MAA 等外部程序可以 attach，而不需要自己重新启动游戏。完整命令与 `wcasctl` 用法见 [CLI.md](CLI.md)，消息格式与方法表见 [IPC.md](IPC.md)。
+`scripts/wcasrun.sh` 默认以 `--serve` 启动一个常驻会话，并通过 Unix domain socket 暴露控制接口；这样用户从快捷方式启动游戏后，MAA 等外部程序可以 attach，而不需要自己重新启动游戏。完整命令与 `wcasctl` 用法见 [CLI.md](CLI.md)，消息格式与方法表见 [IPC.md](IPC.md)。
 
 ```sh
 # 默认：serve 模式（不读 stdin，适合快捷方式）
-./proton-inject.sh game.exe
+./scripts/wcasrun.sh game.exe
 
 # 交互调试；或显式禁用 serve
-./proton-inject.sh game.exe --cli
-./proton-inject.sh game.exe --no-serve
+./scripts/wcasrun.sh game.exe --cli
+./scripts/wcasrun.sh game.exe --no-serve
 
 # 自定义 socket / 脱离终端
-./proton-inject.sh game.exe --socket /run/user/1000/wcas/my.sock --detach
+./scripts/wcasrun.sh game.exe --socket /run/user/1000/wcas/my.sock --detach
 ```
 
 客户端：
@@ -502,10 +502,12 @@ WCAS **不**为受控应用提供沙箱：被控应用仍拥有调用方用户�
 ## 项目结构
 
 ```
-include/SKL/               skl 公共头
-  WCAS/                    WCAS 公共契约（WCAS / Controller / Capture / Frame / Window /
+CMakeLists.txt            核心库构建、全局选项与 tests/tools/demos 子目录入口
+README.md                 项目介绍、构建、安装与启动说明
+include/SKL/
+  WCAS/                   公共契约（API / WCAS / Controller / Capture / Frame / Window /
                            Transport / Types / Error）
-  WCAS/Private/            内部头：模块/平台（Capture、Compositor、DMABUF、Geometry、
+  WCAS/Private/           内部头：按模块/平台分层（Capture、Compositor、DMABUF、Geometry、
                            Harness、IPC、Proxy、SDM；平台为 Linux、POSIX 等）
 src/SKL/WCAS/
   Error.cpp                WCAS EPCD 静态错误域、CategoryRegistry 注册与错误描述
@@ -523,18 +525,45 @@ src/SKL/WCAS/
                            LaunchStrategy、Session、X11 XTest 输入
   Private/IPC/POSIX/       Unix domain socket JSON-RPC
   Private/Proxy/Linux/     Wayland 代理：Reactor、wire 翻译、Interfaces、surface 观察、
-                           输入、截图槽位/调度、DMA-BUF 解码、Vulkan / EGL+GBM 导入
+                           输入、截图槽位/调度
+  Private/Proxy/Linux/DMABUF/ DMA-BUF 解码与 Vulkan / EGL+GBM 导入
   Private/SDM/POSIX/       POSIX 共享内存通道
 cmake/
   Dependencies.cmake       find_package / FetchContent 依赖引导（EPCD、ABIX、cmdly、libdrmtap）
   Findlibdrmtap.cmake      已安装 libdrmtap 的查找模块
+  TargetOutput.cmake       按源文件目录镜像可执行产物
+  wcas-config.cmake.in     CMake 包配置模板（find_package(wcas)）
+codegen/
+  generate_core_wire_meta.py 核心 Wayland 协议元数据生成
+  generate_wire_meta.py      扩展 Wayland 协议元数据生成
+config/
+  games/                   TOML 启动 profile（启动器/游戏依赖、transport、graphics）
+demos/
+  game/                    SDL3 3D 输入与截图测试 demo（GL / VK / D3D11 / D3D12）
 dependencies/              CMake 自动克隆的依赖源码（按仓库名分目录，除 README.md 外 git 忽略）
-codegen/                   由协议 XML 生成 wire 元数据（构建期执行）
-scripts/                   维护脚本（Markdown reflow 等）
-tests/                     单元测试与协议集成测试（fake Wayland 环境）
-docs/                      项目文档（INTERFACE / STATUS / REFERENCE / CAPTURE / COMPATIBILITY /
-                           CONTROLLER / FRAMES / MAA-COMPARISON / PROTON / ADVANCED / SECURITY）
-main.cpp                   库使用示例
-proton-inject.cpp          CLI
-proton-inject*.sh          Proton / Lutris 启动包装
+scripts/
+  wcasrun.sh               Proton / Wine 启动包装
+  wcasrun-lutris.sh        Lutris / Steam 预启动包装
+  build-wcas-launch-helper.sh、wcas-launcher-dll-overrides.sh、
+  wcas-proton-per-exe-wrapper.sh 辅助构建与 per-exe 配置脚本
+  install-hooks.py、reflow_markdown.py 仓库维护脚本
+tests/
+  CMakeLists.txt           测试注册、CTest 与产物目录配置
+  Core/ Interface/         核心与公共契约测试
+  Harness/                 运行时绑定、FrameBus、ProcessHost、profile、frame pump
+  Geometry/ DMABUF/ Capture/ Compositor/ 平台模块测试
+  IPC/ SDM/ Proxy/         协议、共享内存与 Wayland 代理测试
+  CLI/                     脚本型 CLI 冒烟测试
+  Support/                 集成测试共享 fixture
+tools/
+  CMakeLists.txt           工具注册与安装规则
+  wcasrun.cpp              启动 / 会话 / 交互式 CLI
+  wcasctl.cpp              IPC 控制客户端
+  wcas-launch-helper.cpp.age  Windows helper 模板
+docs/                      项目文档（ADVANCED / CAPTURE / CLI / COMPATIBILITY / CONTROLLER /
+                           FRAMES / INTERFACE / IPC / MAA-COMPARISON / PROTON / REFERENCE /
+                           SECURITY / STATUS）
+memory/                    设计计划、决策记录与历史归档
+.agents/                   仓库内 Agent / Skill 配置
+.githooks/                 本地 Git hooks
 ```
