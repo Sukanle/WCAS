@@ -76,6 +76,12 @@ float4 PSMain(VSOutput input) : SV_TARGET {
 }
 )";
 
+bool check(HRESULT hr, const char *what) {
+    if (SUCCEEDED(hr)) return true;
+    std::fprintf(stderr, "D3D12: %s failed: 0x%08lx\n", what, static_cast<unsigned long>(hr));
+    return false;
+}
+
 D3D12_RESOURCE_BARRIER transition(ID3D12Resource *resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) {
     D3D12_RESOURCE_BARRIER barrier{};
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
@@ -163,32 +169,32 @@ D3D12Renderer::~D3D12Renderer() {
 
 bool D3D12Renderer::create_device() {
     IDXGIFactory1 *factory1 = nullptr;
-    if (FAILED(CreateDXGIFactory1(IID_IDXGIFactory1, reinterpret_cast<void **>(&factory1)))) return false;
+    if (!check(CreateDXGIFactory1(IID_IDXGIFactory1, reinterpret_cast<void **>(&factory1)), "CreateDXGIFactory1"))
+        return false;
     const HRESULT factory_hr = factory1->QueryInterface(IID_IDXGIFactory2, reinterpret_cast<void **>(&_factory));
     release(factory1);
-    if (FAILED(factory_hr)) return false;
+    if (!check(factory_hr, "IDXGIFactory2")) return false;
     IDXGIAdapter1 *adapter = nullptr;
-    if (FAILED(_factory->EnumAdapters1(0, &adapter))) return false;
+    if (!check(_factory->EnumAdapters1(0, &adapter), "EnumAdapters1")) return false;
     const HRESULT hr =
         D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_11_0, IID_ID3D12Device, reinterpret_cast<void **>(&_device));
     release(adapter);
-    if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D12CreateDevice failed: 0x%08lx\n", static_cast<unsigned long>(hr));
-        return false;
-    }
+    if (!check(hr, "D3D12CreateDevice")) return false;
 
     D3D12_COMMAND_QUEUE_DESC queue{};
     queue.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-    if (FAILED(_device->CreateCommandQueue(&queue, IID_ID3D12CommandQueue, reinterpret_cast<void **>(&_queue))))
-        return false;
-    return true;
+    return check(_device->CreateCommandQueue(&queue, IID_ID3D12CommandQueue, reinterpret_cast<void **>(&_queue)),
+        "CreateCommandQueue");
 }
 
 bool D3D12Renderer::create_swapchain() {
     SDL_Window *sdl = static_cast<SDL_Window *>(_window.native_handle());
     SDL_PropertiesID props = SDL_GetWindowProperties(sdl);
     HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
-    if (hwnd == nullptr) return false;
+    if (hwnd == nullptr) {
+        std::fprintf(stderr, "D3D12: no HWND\n");
+        return false;
+    }
 
     _width = _window.width();
     _height = _window.height();
@@ -203,24 +209,28 @@ bool D3D12Renderer::create_swapchain() {
     desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 
     IDXGISwapChain1 *swapchain1 = nullptr;
-    if (FAILED(_factory->CreateSwapChainForHwnd(_queue, hwnd, &desc, nullptr, nullptr, &swapchain1))) return false;
+    if (!check(_factory->CreateSwapChainForHwnd(_queue, hwnd, &desc, nullptr, nullptr, &swapchain1),
+            "CreateSwapChainForHwnd"))
+        return false;
     const HRESULT hr = swapchain1->QueryInterface(IID_IDXGISwapChain3, reinterpret_cast<void **>(&_swapchain));
     release(swapchain1);
-    return SUCCEEDED(hr);
+    return check(hr, "IDXGISwapChain3");
 }
 
 bool D3D12Renderer::create_targets() {
     D3D12_DESCRIPTOR_HEAP_DESC rtv_heap{};
     rtv_heap.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
     rtv_heap.NumDescriptors = 2;
-    if (FAILED(
-            _device->CreateDescriptorHeap(&rtv_heap, IID_ID3D12DescriptorHeap, reinterpret_cast<void **>(&_rtv_heap))))
+    if (!check(
+            _device->CreateDescriptorHeap(&rtv_heap, IID_ID3D12DescriptorHeap, reinterpret_cast<void **>(&_rtv_heap)),
+            "RTV descriptor heap"))
         return false;
     _rtv_size = _device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
     D3D12_CPU_DESCRIPTOR_HANDLE handle = _rtv_heap->GetCPUDescriptorHandleForHeapStart();
     for (UINT i = 0; i < 2; ++i) {
-        if (FAILED(_swapchain->GetBuffer(i, IID_ID3D12Resource, reinterpret_cast<void **>(&_render_targets[i]))))
+        if (!check(_swapchain->GetBuffer(i, IID_ID3D12Resource, reinterpret_cast<void **>(&_render_targets[i])),
+                "swapchain GetBuffer"))
             return false;
         _device->CreateRenderTargetView(_render_targets[i], nullptr, handle);
         handle.ptr += _rtv_size;
@@ -229,12 +239,15 @@ bool D3D12Renderer::create_targets() {
     D3D12_DESCRIPTOR_HEAP_DESC dsv_heap{};
     dsv_heap.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
     dsv_heap.NumDescriptors = 1;
-    if (FAILED(
-            _device->CreateDescriptorHeap(&dsv_heap, IID_ID3D12DescriptorHeap, reinterpret_cast<void **>(&_dsv_heap))))
+    if (!check(
+            _device->CreateDescriptorHeap(&dsv_heap, IID_ID3D12DescriptorHeap, reinterpret_cast<void **>(&_dsv_heap)),
+            "DSV descriptor heap"))
         return false;
 
     D3D12_HEAP_PROPERTIES heap{};
     heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+    heap.CreationNodeMask = 1;
+    heap.VisibleNodeMask = 1;
     D3D12_RESOURCE_DESC depth{};
     depth.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
     depth.Width = static_cast<UINT64>(_width);
@@ -248,8 +261,9 @@ bool D3D12Renderer::create_targets() {
     D3D12_CLEAR_VALUE clear{};
     clear.Format = DXGI_FORMAT_D32_FLOAT;
     clear.DepthStencil.Depth = 1.0f;
-    if (FAILED(_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &depth, D3D12_RESOURCE_STATE_DEPTH_WRITE,
-            &clear, IID_ID3D12Resource, reinterpret_cast<void **>(&_depth))))
+    if (!check(_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &depth, D3D12_RESOURCE_STATE_DEPTH_WRITE,
+                   &clear, IID_ID3D12Resource, reinterpret_cast<void **>(&_depth)),
+            "depth resource"))
         return false;
     _device->CreateDepthStencilView(_depth, nullptr, _dsv_heap->GetCPUDescriptorHandleForHeapStart());
     return true;
@@ -287,15 +301,18 @@ bool D3D12Renderer::create_pipeline() {
 
     ID3DBlob *signature_blob = nullptr;
     if (FAILED(D3D12SerializeRootSignature(&signature, D3D_ROOT_SIGNATURE_VERSION_1, &signature_blob, &errors))) {
+        std::fprintf(stderr, "D3D12: SerializeRootSignature failed: %s\n",
+            errors ? static_cast<const char *>(errors->GetBufferPointer()) : "");
         release(errors);
         release(vs_code);
         release(ps_code);
         return false;
     }
+    release(errors);
     const HRESULT hr = _device->CreateRootSignature(0, signature_blob->GetBufferPointer(),
         signature_blob->GetBufferSize(), IID_ID3D12RootSignature, reinterpret_cast<void **>(&_root));
     release(signature_blob);
-    if (FAILED(hr)) {
+    if (!check(hr, "CreateRootSignature")) {
         release(vs_code);
         release(ps_code);
         return false;
@@ -303,7 +320,8 @@ bool D3D12Renderer::create_pipeline() {
 
     D3D12_INPUT_ELEMENT_DESC elements[] = {
         {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0,                 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
-        {   "COLOR", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 3 * sizeof(float), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+        {  "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 3 * sizeof(float), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+        {   "COLOR", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 6 * sizeof(float), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
     };
 
     D3D12_GRAPHICS_PIPELINE_STATE_DESC pso{};
@@ -312,6 +330,7 @@ bool D3D12Renderer::create_pipeline() {
     pso.PS = {ps_code->GetBufferPointer(), ps_code->GetBufferSize()};
     pso.InputLayout = {elements, 3};
     pso.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+    pso.NumRenderTargets = 1;
     pso.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
     pso.DSVFormat = DXGI_FORMAT_D32_FLOAT;
     pso.SampleDesc.Count = 1;
@@ -335,23 +354,27 @@ bool D3D12Renderer::create_pipeline() {
         _device->CreateGraphicsPipelineState(&pso, IID_ID3D12PipelineState, reinterpret_cast<void **>(&_pipeline));
     release(vs_code);
     release(ps_code);
-    return SUCCEEDED(pipeline_hr);
+    return check(pipeline_hr, "CreateGraphicsPipelineState");
 }
 
 bool D3D12Renderer::create_upload_buffer(size_t size, ID3D12Resource **resource, void **mapped) {
     D3D12_HEAP_PROPERTIES heap{};
     heap.Type = D3D12_HEAP_TYPE_UPLOAD;
+    heap.CreationNodeMask = 1;
+    heap.VisibleNodeMask = 1;
     D3D12_RESOURCE_DESC desc{};
     desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
     desc.Width = size;
     desc.Height = 1;
     desc.DepthOrArraySize = 1;
     desc.MipLevels = 1;
+    desc.SampleDesc.Count = 1;
     desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-    if (FAILED(_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
-            nullptr, IID_ID3D12Resource, reinterpret_cast<void **>(resource))))
+    if (!check(_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                   nullptr, IID_ID3D12Resource, reinterpret_cast<void **>(resource)),
+            "upload resource"))
         return false;
-    return SUCCEEDED((*resource)->Map(0, nullptr, mapped));
+    return check((*resource)->Map(0, nullptr, mapped), "upload Map");
 }
 
 bool D3D12Renderer::create_buffers() {
@@ -378,16 +401,20 @@ bool D3D12Renderer::create_buffers() {
 }
 
 bool D3D12Renderer::create_commands() {
-    if (FAILED(_device->CreateCommandAllocator(
-            D3D12_COMMAND_LIST_TYPE_DIRECT, IID_ID3D12CommandAllocator, reinterpret_cast<void **>(&_allocator))))
+    if (!check(_device->CreateCommandAllocator(
+                   D3D12_COMMAND_LIST_TYPE_DIRECT, IID_ID3D12CommandAllocator, reinterpret_cast<void **>(&_allocator)),
+            "CreateCommandAllocator"))
         return false;
-    if (FAILED(_device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _allocator, nullptr,
-            IID_ID3D12GraphicsCommandList, reinterpret_cast<void **>(&_list))))
+    if (!check(_device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _allocator, nullptr,
+                   IID_ID3D12GraphicsCommandList, reinterpret_cast<void **>(&_list)),
+            "CreateCommandList"))
         return false;
     _list->Close();
-    if (FAILED(_device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_ID3D12Fence, reinterpret_cast<void **>(&_fence))))
+    if (!check(_device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_ID3D12Fence, reinterpret_cast<void **>(&_fence)),
+            "CreateFence"))
         return false;
     _fence_event = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+    if (_fence_event == nullptr) std::fprintf(stderr, "D3D12: CreateEvent failed\n");
     return _fence_event != nullptr;
 }
 

@@ -442,7 +442,10 @@ bool VkRenderer::create_pipeline() {
     binding.binding = 0;
     binding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     binding.descriptorCount = 1;
-    binding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    // The same UBO feeds the vertex stage (mvp/model) and the fragment stage
+    // (camera_pos/light_dir/light_params). Omitting FRAGMENT here makes the
+    // flashlight uniforms read as zero on strict drivers.
+    binding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 
     VkDescriptorSetLayoutCreateInfo layout{};
     layout.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
