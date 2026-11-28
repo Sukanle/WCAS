@@ -70,11 +70,13 @@ cmake -S . -B build/Release -DWCAS_BUILD_DEMOS=OFF
 
 ```bash
 # 原生 OpenGL
-build/Release/demos/game/wcas-demo-gl --api gl --windows 2
+build/Release/demos/game/wcas-demo-gl --windows 2
 
 # 原生 Vulkan
-build/Release/demos/game/wcas-demo-vk --api vk --windows 2
+build/Release/demos/game/wcas-demo-vk --windows 2
 ```
+
+可执行文件在编译时确定后端，直接运行即可。
 
 ## Windows / Proton
 
@@ -100,42 +102,73 @@ build/Release/demos/game/windows/wcas-demo-d3d12.exe
 python3 demos/game/tools/build-windows.py --build-dir /tmp/wcas-demo-windows
 ```
 
-运行示例：
+### Proton / Wine 测试注意事项
+
+不要直接调用 Proton 目录下的 `files/bin/wine`：
 
 ```bash
-wine build/Release/demos/game/windows/wcas-demo-gl.exe --api gl --windows 2
-wine build/Release/demos/game/windows/wcas-demo-vk.exe --api vk --windows 2
-wine build/Release/demos/game/windows/wcas-demo-d3d11.exe --api d3d11 --windows 2
-wine build/Release/demos/game/windows/wcas-demo-d3d12.exe --api d3d12 --windows 2
+# 错误示例：缺少 Proton 环境
+~/.local/share/Steam/compatibilitytools.d/DW-Proton\ Latest/files/bin/wine \
+    build/Release/demos/game/windows/wcas-demo-d3d11.exe --windows 1
 ```
 
-Proton 游戏测试时，把对应 `.exe` 和 `SDL3.dll` 放进同一个目录，再通过 WCAS / Proton 启动该 exe。
+`files/bin/wine` 只是 Wine 二进制，不会设置 Proton 的 `WINEPREFIX`、`WINEDLLPATH`、`LD_LIBRARY_PATH`，也不会把 DXVK / vkd3d / `d3dcompiler_xx.dll` 放进目标前缀。典型报错：
 
-DX11 / DX12 依赖 Wine/Proton 中的 DXVK / vkd3d 路径；D3DCompile 使用系统 `d3dcompiler_47.dll`。
+```text
+Library d3d11.dll ... not found
+Library dxgi.dll ... not found
+Library wined3d.dll ... not found
+Library libvkd3d-shader-1.dll ... not found
+... status c0000135
+```
+
+`c0000135` 是 `STATUS_DLL_NOT_FOUND`，表示 exe 还没进入 `main()`。
+
+推荐通过 `umu-run` 启动：
+
+```bash
+PROTONPATH="$HOME/.local/share/Steam/compatibilitytools.d/DW-Proton Latest" \
+GAMEID=0 \
+WINEPREFIX="$HOME/Games/umu/wcas-demo" \
+umu-run build/Release/demos/game/windows/wcas-demo-d3d11.exe --windows 1
+```
+
+D3D12 同理，只替换 exe。
+
+也可以用仓库的 `proton-inject.sh`，它会额外设置 WCAS 私有 Wayland 代理和环境变量。
+
+注意事项：
+
+- `PROTONPATH` 路径包含空格（`DW-Proton Latest`），必须加引号。
+- `umu-run` 的 `WINEPREFIX` 是兼容数据目录，实际 Wine 前缀是 `$WINEPREFIX/pfx`；如果直接调用 `wine`，`WINEPREFIX` 才应指向 `.../pfx`。
+- `SDL3.dll` 必须和 exe 放在同一目录。
+- exe 放在 `/home` 下时，Proton 可能打印 `unable to use parent for game drive`，这是警告，不影响运行；介意的话把 exe 和 `SDL3.dll` 复制到独立目录。
+- 自动退出用 `--frames N` 做冒烟测试，例如 `--frames 120`；正常返回 0 表示窗口、设备、swapchain 和 120 帧绘制都成功。
+- D3D11 默认走 DXVK，D3D12 默认走 vkd3d。如果前缀里没有这些组件，会回退到 Wine 内置实现，不能代表真实 Proton 游戏环境。
+- 排查日志可设置 `PROTON_LOG=1`、`PROTON_LOG_DIR=/tmp/proton-logs`、`DXVK_HUD=devinfo,fps`。
 
 ## CLI
 
 ```text
---api gl|vk|d3d11|d3d12   选择渲染后端，必须与 exe 对应
---windows N               窗口数量，默认 2
---frames N                渲染 N 帧后退出，默认 0（一直运行）
+--windows N   窗口数量，默认 1
+--frames N    渲染 N 帧后退出，默认 0（一直运行）
+--help        显示内置后端与参数
 ```
 
-每个 Windows exe 只包含一个后端：
+每个 exe 只链接一个渲染后端，并把它作为默认后端：
 
 ```text
-wcas-demo-gl.exe    -> --api gl
-wcas-demo-vk.exe    -> --api vk
-wcas-demo-d3d11.exe -> --api d3d11
-wcas-demo-d3d12.exe -> --api d3d12
+wcas-demo-gl.exe    -> gl
+wcas-demo-vk.exe    -> vk
+wcas-demo-d3d11.exe -> d3d11
+wcas-demo-d3d12.exe -> d3d12
 ```
 
 ## 结构
 
 ```text
 demos/game/
-  main.cpp              CLI 与入口
-  app.cpp               窗口/输入/多窗口循环
+  app.cpp               入口、CLI、窗口/输入/多窗口循环
   platform_sdl.cpp      SDL3 窗口、事件、GL 上下文
   common.h              平台/API 无关类型，使用 GLM 数学
   scene.h               方块网格与帧数据
@@ -184,7 +217,7 @@ python3 demos/game/tools/embed_spirv.py \
 - `DirectXMath`：只在 D3D 后端可用，会破坏四个后端共用 GLM 的一致性
 - `Dear ImGui`：需要额外交叉编译和字体资源；当前用窗口标题反馈状态
 - `stb_image`、`assimp`、`tinyobjloader`：当前是程序化地面/方块场景，没有纹理/模型加载需求
-- `CLI11` / `cxxopts`：目前只有 `--api` / `--windows` / `--frames` 三个参数
+- `CLI11` / `cxxopts`：目前只有 `--windows` / `--frames` 两个参数，手写解析足够
 
 ## 说明
 
