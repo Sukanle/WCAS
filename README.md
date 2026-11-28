@@ -121,7 +121,7 @@ ctest --test-dir build/Debug --output-on-failure
 ./proton-inject.sh /path/to/game.exe --graphics-api dxvk --cli
 
 # 使用 TOML profile 直接启动 Endfield（原生 Vulkan）
-./proton-inject.sh --config examples/wcas-profiles.toml --profile endfield --serve
+./proton-inject.sh --config profiles/game-hypergryph.toml --profile endfield --serve
 
 # QtWebEngine 启动器：启动器用 native Wayland + WineD3D
 ./proton-inject.sh /path/to/Launcher.exe --transport wayland --graphics-api opengl
