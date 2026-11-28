@@ -24,7 +24,6 @@ namespace wcas_test {
 
 struct DemoProgram {
     std::string path;
-    std::string api;
 };
 
 inline bool executable(const char *path) { return path != nullptr && path[0] != '\0' && ::access(path, X_OK) == 0; }
@@ -33,13 +32,13 @@ inline bool executable(const char *path) { return path != nullptr && path[0] != 
 /// Linux integration tests run natively and Xwayland is an X11 surface.
 inline std::optional<DemoProgram> find_demo_program() {
 #ifdef WCAS_DEMO_VK
-    if (executable(WCAS_DEMO_VK)) return DemoProgram{WCAS_DEMO_VK, "vk"};
+    if (executable(WCAS_DEMO_VK)) return DemoProgram{WCAS_DEMO_VK};
 #endif
 #ifdef WCAS_DEMO_GL
-    if (executable(WCAS_DEMO_GL)) return DemoProgram{WCAS_DEMO_GL, "gl"};
+    if (executable(WCAS_DEMO_GL)) return DemoProgram{WCAS_DEMO_GL};
 #endif
-    if (executable(std::getenv("WCAS_DEMO_VK"))) return DemoProgram{std::getenv("WCAS_DEMO_VK"), "vk"};
-    if (executable(std::getenv("WCAS_DEMO_GL"))) return DemoProgram{std::getenv("WCAS_DEMO_GL"), "gl"};
+    if (executable(std::getenv("WCAS_DEMO_VK"))) return DemoProgram{std::getenv("WCAS_DEMO_VK")};
+    if (executable(std::getenv("WCAS_DEMO_GL"))) return DemoProgram{std::getenv("WCAS_DEMO_GL")};
     return std::nullopt;
 }
 
@@ -53,8 +52,7 @@ inline pid_t spawn_demo(const DemoProgram &demo, const std::string &display, con
         ::setenv("SDL_AUDIODRIVER", "dummy", 1);
         ::unsetenv("WAYLAND_DISPLAY");
         ::unsetenv("WAYLAND_SOCKET");
-        ::execl(demo.path.c_str(), demo.path.c_str(), "--api", demo.api.c_str(), "--windows", "1",
-            static_cast<char *>(nullptr));
+        ::execl(demo.path.c_str(), demo.path.c_str(), "--windows", "1", static_cast<char *>(nullptr));
         ::_exit(127);
     }
     return pid;

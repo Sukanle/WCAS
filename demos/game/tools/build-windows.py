@@ -144,7 +144,7 @@ def main() -> int:
             env=env,
         )
 
-    common = [str(ROOT / "main.cpp"), str(ROOT / "app.cpp"), str(ROOT / "platform_sdl.cpp")]
+    common = [str(ROOT / "app.cpp"), str(ROOT / "platform_sdl.cpp")]
     includes = [f"-I{ROOT}", f"-I{build_dir / 'include'}", f"-I{sdl_inc}"]
     flags = [
         "-target",
@@ -156,6 +156,9 @@ def main() -> int:
         "-DWIN32_LEAN_AND_MEAN",
     ]
     link = [f"-L{sdl_lib}", str(sdl_lib / "libSDL3.dll.a")]
+
+    def backend(name: str) -> list[str]:
+        return [f"-DDEMO_DEFAULT_API_{name}"]
 
     print("Building Windows demos...")
     glad_include = ROOT / "third_party" / "glad" / "include"
@@ -181,6 +184,7 @@ def main() -> int:
             "zig",
             "c++",
             *flags,
+            *backend("GL"),
             *includes,
             f"-I{glad_include}",
             *common,
@@ -201,6 +205,7 @@ def main() -> int:
             "zig",
             "c++",
             *flags,
+            *backend("VK"),
             *includes,
             *common,
             str(ROOT / "render" / "VK.cpp"),
@@ -218,6 +223,7 @@ def main() -> int:
             "zig",
             "c++",
             *flags,
+            *backend("D3D11"),
             *includes,
             *common,
             str(ROOT / "render" / "D3D11.cpp"),
@@ -239,6 +245,7 @@ def main() -> int:
             "zig",
             "c++",
             *flags,
+            *backend("D3D12"),
             *includes,
             *common,
             str(ROOT / "render" / "D3D12.cpp"),

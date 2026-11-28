@@ -37,7 +37,7 @@ int main() {
     assert(use.has_value());
 
     LaunchConfig config(demo->path);
-    config.arg("--api").arg(demo->api).arg("--windows").arg("1");
+    config.arg("--windows").arg("1");
     config.env("SDL_VIDEODRIVER", "x11");
     config.env("SDL_AUDIODRIVER", "dummy");
     config.env_remove("WAYLAND_DISPLAY");

@@ -1,16 +1,43 @@
-#include "app.h"
+#include "common.h"
 #include "scene.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace demo {
+
+const char *api_name(Api api) {
+    switch (api) {
+        case Api::GL:    return "opengl";
+        case Api::VK:    return "vulkan";
+        case Api::D3D11: return "d3d11";
+        case Api::D3D12: return "d3d12";
+    }
+    return "unknown";
+}
+
 namespace {
+
+/// Backend baked into the executable by CMake / build-windows.py. Each target
+/// links exactly one renderer, so the backend is fixed at build time.
+Api builtin_api() {
+#if defined(DEMO_DEFAULT_API_VK)
+    return Api::VK;
+#elif defined(DEMO_DEFAULT_API_D3D11)
+    return Api::D3D11;
+#elif defined(DEMO_DEFAULT_API_D3D12)
+    return Api::D3D12;
+#else
+    return Api::GL;
+#endif
+}
 
 std::string state_title(const WindowState &state, Api api) {
     constexpr float rad_to_deg = 57.29577951308232f;
@@ -257,3 +284,28 @@ int run_demo(Api api, int window_count, int frames) {
 }
 
 }   // namespace demo
+
+int main(int argc, char **argv) {
+    using namespace demo;
+
+    const Api api = builtin_api();
+    int windows = 1;
+    int frames = 0;
+
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--windows") == 0 && i + 1 < argc) {
+            windows = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
+            frames = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
+            std::printf("usage: %s [--windows N] [--frames N]\n", argv[0]);
+            std::printf("       backend: %s\n", api_name(api));
+            return 0;
+        } else {
+            std::fprintf(stderr, "unknown argument '%s' (try --help)\n", argv[i]);
+            return 2;
+        }
+    }
+
+    return run_demo(api, windows, frames);
+}
