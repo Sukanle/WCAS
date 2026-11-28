@@ -302,7 +302,7 @@ int main(int argc, char **argv) {
 
     if (socket_path.empty()) socket_path = discover_socket();
     if (socket_path.empty()) {
-        fmt::println(stderr, "no WCAS IPC socket found (start proton-inject with --serve)");
+        fmt::println(stderr, "no WCAS IPC socket found (start wcasrun with --serve)");
         return 1;
     }
 

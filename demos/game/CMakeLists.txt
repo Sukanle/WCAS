@@ -1,10 +1,10 @@
 # Game demo targets, included from the top-level WCAS CMake project.
 #
 # Build from the repository root:
-#   cmake -S . -B build/Release -DWCAS_BUILD_DEMOS=ON
+#   cmake -S . -B build/Release -DWCAS_BUILD_TEST_DEMOS=ON
 #   cmake --build build/Release --target wcas-demo-gl wcas-demo-vk
 #
-# Disable with -DWCAS_BUILD_DEMOS=OFF when SDL3/OpenGL/GLM are unavailable.
+# Disable with -DWCAS_BUILD_TEST_DEMOS=OFF when SDL3/OpenGL/GLM are unavailable.
 
 find_package(SDL3 CONFIG REQUIRED)
 find_package(OpenGL REQUIRED)

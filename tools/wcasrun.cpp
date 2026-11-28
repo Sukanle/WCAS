@@ -50,7 +50,7 @@ volatile std::sig_atomic_t g_ipc_stop = 0;
 
 void handle_ipc_stop(int) { g_ipc_stop = 1; }
 
-/// Debug log categories, mirroring the Rust `Debug` bitflags.
+/// Debug log categories.
 struct DebugFlags {
     bool capture = false;
     bool dmabuf = false;
@@ -141,11 +141,11 @@ optional<LaunchTransport> parse_transport(const std::string &value) {
 
 void print_usage() {
     fmt::println(
-        "usage: proton-inject --program EXEC [--arg ARG] "
+        "usage: wcasrun --program EXEC [--arg ARG] "
         "[--proton|--wine|--umu] [--cli] [--serve [--socket PATH] [--detach]] "
         "[--capture-backend B] [--graphics-api A] [--transport auto|wayland|xwayland] [--debug-all] "
         "[--native-timeout SEC] [--output-dir DIR] [--test-dmabuf FD]\n"
-        "       proton-inject --config FILE [--profile ID] [--list-profiles] ...");
+        "       wcasrun --config FILE [--profile ID] [--list-profiles] ...");
 }
 
 /// Parse a trailing hold duration such as `3s`, `500ms`, `1.5s`.
@@ -297,7 +297,7 @@ optional<int> parse_arguments(int argc, char **argv, Options &options) {
     bool wine = false;
     bool umu = false;
 
-    po::options_description description("proton-inject options");
+    po::options_description description("wcasrun options");
 
     // clang-format off
     description.add_options()

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# proton-inject-lutris.sh — Lutris/Steam 预启动脚本
+# wcasrun-lutris.sh — Lutris/Steam 预启动脚本
 # ============================================================================
 # 将此脚本配置为 Lutris 的"预启动"脚本或 Steam 的"兼容性工具"包装器。
 # 它会启动 wcas 测试控制器，后者会接管游戏进程并执行
@@ -8,13 +8,13 @@
 #
 # 使用方法：
 #   # 1) Lutris 配置 → 系统选项 → 预启动脚本:
-#   #    /path/to/wcas/proton-inject-lutris.sh
+#   #    /path/to/wcas/scripts/wcasrun-lutris.sh
 #   #
 #   # 2) 命令行直接使用:
-#   #    ./proton-inject-lutris.sh /path/to/game.exe --dx11
+#   #    ./scripts/wcasrun-lutris.sh /path/to/game.exe --dx11
 #   #
 #   # 3) 环境变量覆盖:
-#   #    NATIVE_TIMEOUT=30 FALLBACK_TIMEOUT=120 ./proton-inject-lutris.sh game.exe
+#   #    NATIVE_TIMEOUT=30 FALLBACK_TIMEOUT=120 ./scripts/wcasrun-lutris.sh game.exe
 #
 # 环境变量（全部可选）：
 #   NATIVE_TIMEOUT    — Wayland 模式等待超时秒数（默认 30）
@@ -26,7 +26,7 @@
 #                       （DXVK/D3D11 经 WCAS 私有代理会渲染成白屏）
 #   WINEPREFIX        — Wine 前缀路径
 #   STEAM_APP_ID      — Steam AppID（自动从 Steam 环境变量读取）
-#   LOG_DIR           — 日志输出目录（默认 /tmp/agent-seat-logs）
+#   LOG_DIR           — 日志输出目录（默认 /tmp/WCAS-logs）
 # ============================================================================
 
 set -euo pipefail
@@ -37,7 +37,7 @@ PROJECT_DIR="${SCRIPT_DIR}"
 # --------------- 日志设置 ---------------
 LOG_DIR="${LOG_DIR:-/tmp/WCAS-logs}"
 mkdir -p "${LOG_DIR}"
-LOG_FILE="${LOG_DIR}/proton-inject-lutris.log"
+LOG_FILE="${LOG_DIR}/wcasrun-lutris.log"
 TIMESTAMP_FORMAT="+%H:%M:%S"
 
 log() {
@@ -72,11 +72,11 @@ check_environment() {
     fi
 
     # 检查 wcas 是否已编译
-    if [[ -f "${PROJECT_DIR}/build/Release/proton-inject" ]]; then
-        TEST_BINARY="${PROJECT_DIR}/build/Release/proton-inject"
+    if [[ -f "${PROJECT_DIR}/build/Release/tools/wcasrun" ]]; then
+        TEST_BINARY="${PROJECT_DIR}/build/Release/tools/wcasrun"
         log "[OK] 找到 Release 测试二进制: ${TEST_BINARY}"
-    elif [[ -f "${PROJECT_DIR}/build/Debug/proton-inject" ]]; then
-        TEST_BINARY="${PROJECT_DIR}/build/Debug/proton-inject"
+    elif [[ -f "${PROJECT_DIR}/build/Debug/tools/wcasrun" ]]; then
+        TEST_BINARY="${PROJECT_DIR}/build/Debug/tools/wcasrun"
         log "[OK] 找到 Debug 测试二进制: ${TEST_BINARY}"
     else
         log "[INFO] 未找到测试二进制，尝试编译..."
@@ -84,7 +84,7 @@ check_environment() {
             cd "${PROJECT_DIR}"
             cmake -B build/Release -DCMAKE_BUILD_TYPE=Release -S . -G "Ninja" -DDRMTAP_HELPER=OFF -DDRMTAP_EGL=AUTO
             cmake --build build/Release --parallel
-            TEST_BINARY="${PROJECT_DIR}/build/Release/proton-inject"
+            TEST_BINARY="${PROJECT_DIR}/build/Release/tools/wcasrun"
             if [[ ! -f "${TEST_BINARY}" ]]; then
                 log "[ERROR] 编译失败"
                 exit 1
@@ -271,7 +271,7 @@ trap cleanup EXIT
 check_environment
 
 # --------------- 脚本参数解析 ---------------
-# Lutris 调用方式: proton-inject-lutris.sh [--inherit-output] [--stale-timeout SEC] <原始命令> [参数...]
+# Lutris 调用方式: wcasrun-lutris.sh [--inherit-output] [--stale-timeout SEC] <原始命令> [参数...]
 # 脚本自己的标志必须放在游戏命令之前。
 SCRIPT_INHERIT_OUTPUT=false
 SCRIPT_STALE_TIMEOUT=""

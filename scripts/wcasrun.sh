@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# proton-inject.sh — 独立 Proton/Wine 游戏启动脚本
+# wcasrun.sh — 独立 Proton/Wine 游戏启动脚本
 # ============================================================================
 # 通过 umu-run 启动 Windows 游戏，由 wcas 接管进程并执行
 # 自动化操作（捕获、点击、拖拽、键盘等）。
@@ -9,19 +9,19 @@
 #
 # 使用方法：
 #   # 最简用法（.exe 自动启用 umu 模式，自动检测 WINEPREFIX 和 PROTONPATH）
-#   ./proton-inject.sh /path/to/game.exe
+#   ./scripts/wcasrun.sh /path/to/game.exe
 #
 #   # 指定 Wine 前缀和 Proton 路径
-#   ./proton-inject.sh game.exe --wine-prefix ~/Games/prefix --proton-path ~/Proton
+#   ./scripts/wcasrun.sh game.exe --wine-prefix ~/Games/prefix --proton-path ~/Proton
 #
 #   # 快速选择 Proton 变体（默认 DW-Proton）
-#   ./proton-inject.sh game.exe --proton ge
+#   ./scripts/wcasrun.sh game.exe --proton ge
 #
 #   # 非 .exe 程序（原生 Linux）
-#   ./proton-inject.sh /usr/bin/gnome-calculator
+#   ./scripts/wcasrun.sh /usr/bin/gnome-calculator
 #
 #   # 显式禁用 umu 模式
-#   ./proton-inject.sh game.exe --no-umu
+#   ./scripts/wcasrun.sh game.exe --no-umu
 #
 # 选项：
 #   --umu                  使用 umu-run 启动（.exe 自动启用）
@@ -58,7 +58,7 @@
 #   --profile ID           选择 --config 中的 profile
 #   --transport MODE       启动通道: auto (默认) | wayland (native) | xwayland (x11)
 #   --capture-backend BE   截图后端: dmabuf (默认), client, kms, shm
-#   --output-dir DIR       日志输出目录（默认 /tmp/agent-seat-logs）
+#   --output-dir DIR       日志输出目录（默认 /tmp/WCAS-logs）
 #   --inherit-output       继承游戏 stdout/stderr（调试用）
 #
 # 环境变量（全部可选，命令行选项优先）：
@@ -76,7 +76,7 @@
 #   TRANSPORT             启动通道: auto (默认) | wayland (native) | xwayland (x11)
 #   CAPTURE_BACKEND       截图后端: dmabuf (默认), client, kms, shm
 #   LOG_DIR               日志输出目录
-#   WCAS_TEST_BINARY      覆盖自动探测的 proton-inject 路径（开发/测试用）
+#   WCAS_TEST_BINARY      覆盖自动探测的 wcasrun 路径（开发/测试用）
 # ============================================================================
 
 set -euo pipefail
@@ -87,7 +87,7 @@ PROJECT_DIR="${SCRIPT_DIR}"
 # --------------- 日志设置 ---------------
 LOG_DIR="${LOG_DIR:-/tmp/WCAS-logs}"
 mkdir -p "${LOG_DIR}"
-LOG_FILE="${LOG_DIR}/proton-inject.log"
+LOG_FILE="${LOG_DIR}/wcasrun.log"
 TIMESTAMP_FORMAT="+%H:%M:%S"
 
 log() {
@@ -419,11 +419,11 @@ fi
 if [[ -n "${WCAS_TEST_BINARY:-}" && -x "${WCAS_TEST_BINARY}" ]]; then
     TEST_BINARY="${WCAS_TEST_BINARY}"
     log "[OK] 使用 WCAS_TEST_BINARY: ${TEST_BINARY}"
-elif [[ -f "${PROJECT_DIR}/build/Release/proton-inject" ]]; then
-    TEST_BINARY="${PROJECT_DIR}/build/Release/proton-inject"
+elif [[ -f "${PROJECT_DIR}/build/Release/tools/wcasrun" ]]; then
+    TEST_BINARY="${PROJECT_DIR}/build/Release/tools/wcasrun"
     log "[OK] 找到 Release 测试二进制: ${TEST_BINARY}"
-elif [[ -f "${PROJECT_DIR}/build/Debug/proton-inject" ]]; then
-    TEST_BINARY="${PROJECT_DIR}/build/Debug/proton-inject"
+elif [[ -f "${PROJECT_DIR}/build/Debug/tools/wcasrun" ]]; then
+    TEST_BINARY="${PROJECT_DIR}/build/Debug/tools/wcasrun"
     log "[OK] 找到 Debug 测试二进制: ${TEST_BINARY}"
 else
     log "[INFO] 未找到测试二进制，尝试编译..."
@@ -431,7 +431,7 @@ else
         cd "${PROJECT_DIR}"
         cmake -B build/Release -DCMAKE_BUILD_TYPE=Release -S . -G "Ninja" -DDRMTAP_HELPER=OFF -DDRMTAP_EGL=AUTO
         cmake --build build/Release --parallel
-        TEST_BINARY="${PROJECT_DIR}/build/Release/proton-inject"
+        TEST_BINARY="${PROJECT_DIR}/build/Release/tools/wcasrun"
         if [[ ! -f "${TEST_BINARY}" ]]; then
             log "[ERROR] 编译失败"
             exit 1
@@ -687,7 +687,7 @@ build_test_command() {
             cmd+=("--profile" "${PROFILE_ID}")
         fi
     elif [[ "${UMU_MODE}" == "yes" ]]; then
-        # umu 模式：program 传游戏 .exe 路径，--umu 让 Rust 端用 umu-run 包装
+        # umu 模式：program 传游戏 .exe 路径，--umu 让 wcasrun 用 umu-run 包装
         cmd+=("--program" "${PROGRAM}")
         cmd+=("--umu")
     else

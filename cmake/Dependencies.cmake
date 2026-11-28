@@ -49,7 +49,7 @@ set(WCAS_LIBDRMTAP_TAG "main" CACHE STRING "libdrmtap Git tag or branch")
 set(FETCHCONTENT_QUIET OFF)
 
 # ---------------------------------------------------------------------------
-# toml++: header-only profile configuration parser used by proton-inject.
+# toml++: header-only profile configuration parser used by wcasrun.
 # ---------------------------------------------------------------------------
 find_package(tomlplusplus CONFIG QUIET)
 if(NOT tomlplusplus_FOUND)
