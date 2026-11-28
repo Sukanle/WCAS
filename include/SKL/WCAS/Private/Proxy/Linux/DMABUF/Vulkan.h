@@ -6,8 +6,15 @@
 #include <vector>
 
 #include "SKL/WCAS/Types.h"
+#include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
 
 namespace WCAS_IMPL proxy::linux {
+
+/// Vulkan capability for a native surface layout.
+struct VulkanSurfaceCapability {
+    bool import = false;   ///< TRANSFER_SRC import is advertised
+    bool sample = false;   ///< SAMPLED usage is advertised
+};
 
 /// A frame read back through the GPU. `pixels` is tightly packed
 /// (`width * height * 4`) in the source channel order of the imported format.
@@ -34,6 +41,10 @@ bool vulkan_dmabuf_available();
 optional<VulkanFrame> vulkan_import_dmabuf(int fd, uint32_t width, uint32_t height, uint32_t stride, uint64_t modifier,
     uint32_t fourcc, uint32_t plane_offset);
 
+/// Query the Vulkan modifier/usage capability for a single-plane surface.
+/// Multi-plane formats return false until the YCbCr path lands.
+[[nodiscard]] VulkanSurfaceCapability vulkan_dmabuf_surface_capability(const native_buf::NativeBufDesc &desc);
+
 /// Export the producer fence of a DMA-BUF as a sync fd. Returns -1 when the
 /// driver does not support `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`. When the returned
 /// fd is >= 0, `*active` reports whether a real fence must be waited on.
@@ -47,7 +58,8 @@ void trace_capture(std::string message);
 /// Capture a single-plane DMA-BUF into a BGR `cv::Mat`. Tries the Vulkan
 /// import path first (tiled/non-mappable buffers) and falls back to a linear
 /// mmap. Returns false when the format is unsupported or neither path works.
+/// When successful, `backend` receives the decoder name (`vulkan`/`egl`/`cpu`).
 bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride, uint64_t modifier, uint32_t format,
-    uint32_t offset, cv::Mat &out);
+    uint32_t offset, cv::Mat &out, std::string *backend = nullptr);
 
 }   // namespace proxy::linux

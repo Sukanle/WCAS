@@ -23,6 +23,7 @@
 
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Decoder.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
 
@@ -344,6 +345,21 @@ void trace_capture(std::string message) {
 }
 
 bool vulkan_dmabuf_available() { return global_device().valid; }
+
+VulkanSurfaceCapability vulkan_dmabuf_surface_capability(const native_buf::NativeBufDesc &desc) {
+    VulkanSurfaceCapability capability;
+    if (desc.plane_count != 1 || desc.planes[0].handle.kind != native_buf::NativeBufKind::DmaBuf) return capability;
+
+    auto &d = global_device();
+    if (!d.valid) return capability;
+    const VkFormat format = fourcc_to_vk(desc.native_format);
+    if (format == VK_FORMAT_UNDEFINED) return capability;
+
+    const uint64_t modifier = desc.planes[0].modifier;
+    capability.import = drm_modifier_usage_supported(d.physical, format, modifier, VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+    capability.sample = drm_modifier_usage_supported(d.physical, format, modifier, VK_IMAGE_USAGE_SAMPLED_BIT);
+    return capability;
+}
 
 optional<VulkanFrame> vulkan_import_dmabuf(int fd, uint32_t width, uint32_t height, uint32_t stride, uint64_t modifier,
     uint32_t fourcc, uint32_t plane_offset) {
@@ -793,6 +809,13 @@ public:
             trace_capture(fmt::format("{} | GPU import failed", describe_dmabuf(*descriptor)));
             return decoder_error(errc::frame_capture_failed);
         }
+        if (!gpu->modifier_supported && ::getenv("WCAS_DMABUF_ALLOW_UNVERIFIED") == nullptr) {
+            trace_capture(
+                fmt::format("{} | refusing unverified Vulkan modifier "
+                            "(set WCAS_DMABUF_ALLOW_UNVERIFIED=1 to override)",
+                    describe_dmabuf(*descriptor)));
+            return decoder_error(errc::feature_not_implemented);
+        }
         cv::Mat image;
         if (!decode_plane(gpu->pixels.data(), gpu->pixels.size(), descriptor->width, descriptor->height,
                 static_cast<uint32_t>(descriptor->width) * 4, descriptor->format, 0, image)) {
@@ -890,20 +913,26 @@ public:
 
         const auto mode = capture_backend();
         const bool linear = modifier_is_linear(descriptor->modifier);
-        const bool vulkan_legal = mode == CaptureKind::Vulkan
-                               || (mode == CaptureKind::Auto
-                                   && (linear || vulkan_modifier_supported(descriptor->format, descriptor->modifier)));
-        const bool egl_selected = mode == CaptureKind::Egl
-                               || (mode == CaptureKind::Auto
-                                   && !vulkan_legal
-                                   && _egl.available()
-                                   && _egl.supports(descriptor->format, descriptor->modifier));
+
+        // Query the unified capability table instead of probing EGL/Vulkan
+        // independently on every frame. The table also caches failed layouts.
+        SurfaceCapability capability;
+        if (const auto native = to_native_desc(*descriptor); native)
+            capability = query_surface_capability(native.value());
+
+        // Screenshot priority is EGL first: it is the compositor's own import
+        // path and is consistently aware of vendor compressed modifiers. Vulkan
+        // then serves as the fallback when EGL cannot import/sample the layout.
+        const bool egl_selected = mode == CaptureKind::Egl || (mode == CaptureKind::Auto && capability.egl_ready());
 
         if (egl_selected) {
             auto decoded = _egl.decode(descriptor);
             if (decoded) return decoded;
             if (mode == CaptureKind::Egl) return decoder_error(errc::frame_capture_failed);
         }
+
+        const bool vulkan_legal =
+            mode == CaptureKind::Vulkan || (mode == CaptureKind::Auto && (linear || capability.vulkan_import));
         if (vulkan_legal) {
             auto decoded = _vulkan.decode(descriptor);
             if (decoded) return decoded;
@@ -996,7 +1025,7 @@ const DmaBufDecoder &auto_decoder() {
 }   // namespace
 
 bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride, uint64_t modifier, uint32_t format,
-    uint32_t offset, cv::Mat &out) {
+    uint32_t offset, cv::Mat &out, std::string *backend) {
     if (fd < 0 || width <= 0 || height <= 0) return false;
 
     DmaBufDescriptor descriptor{fd, width, height, stride, modifier, format, offset};
@@ -1008,6 +1037,7 @@ bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride
     if (!decoded) return false;
 
     out = std::move(decoded.value().image);
+    if (backend) *backend = decoder_name(decoded.value().decoder);
     if (capture_timing_enabled()) {
         const double ms =
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - capture_start).count();
@@ -1020,14 +1050,61 @@ bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride
 result<DmaBufDecoded> decode_native(const native_buf::NativeBuf &surface) {
     if (!surface.valid()) return decoder_error(errc::frame_capture_failed);
 
-    // The current decoder ABIX contract is single-plane; `to_legacy_desc`
-    // rejects multi-plane buffers explicitly instead of dropping planes.
-    auto descriptor = to_legacy_desc(surface.desc());
+    const native_buf::NativeBufDesc &desc = surface.desc();
+    if (desc.plane_count > 1) {
+        const SurfaceCapability capability = query_surface_capability(desc);
+        if (!capability.egl_ready()) {
+            trace_capture(
+                fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL multi-plane unsupported "
+                            "(import={}, sample={}, convert={})",
+                    desc.width, desc.height, desc.native_format, desc.plane_count, capability.egl_import ? "yes" : "no",
+                    capability.egl_sample ? "yes" : "no", capability.egl_convert ? "yes" : "no"));
+            return decoder_error(errc::feature_not_implemented);
+        }
+
+        auto pixels = egl_read_dmabuf(surface);
+        if (!pixels.has_value()) {
+            trace_capture(fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL multi-plane readback failed", desc.width,
+                desc.height, desc.native_format, desc.plane_count));
+            return decoder_error(errc::frame_capture_failed);
+        }
+
+        cv::Mat image;
+        // The shader outputs logical RGBA, so decode_plane reads it as ABGR.
+        if (!decode_plane(pixels->data(), pixels->size(), static_cast<int32_t>(desc.width),
+                static_cast<int32_t>(desc.height), desc.width * 4U, drm_abgr8888, 0, image)) {
+            trace_capture(fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL readback rejected by decode_plane",
+                desc.width, desc.height, desc.native_format, desc.plane_count));
+            return decoder_error(errc::frame_capture_failed);
+        }
+        trace_capture(fmt::format("{}x{} fourcc=0x{:08x} planes={} | EGL multi-plane readback | pixels=rgba logical",
+            desc.width, desc.height, desc.native_format, desc.plane_count));
+        return DmaBufDecoded{std::move(image), DmaBufDecoderKind::Egl, true};
+    }
+
+    // Single-plane buffers keep the existing ABIX decoder contract.
+    auto descriptor = to_legacy_desc(desc);
     if (!descriptor) return boost::outcome_v2::failure(descriptor.error());
 
     const auto &decoder = auto_decoder();
     if (!decoder.valid()) return decoder_error(errc::feature_not_implemented);
     return decoder.decode(&descriptor.value());
+}
+
+bool capture_native(const native_buf::NativeBuf &surface, cv::Mat &out, std::string *backend) {
+    const auto capture_start = std::chrono::steady_clock::now();
+    auto decoded = decode_native(surface);
+    if (!decoded) return false;
+
+    out = std::move(decoded.value().image);
+    if (backend) *backend = decoder_name(decoded.value().decoder);
+    if (capture_timing_enabled()) {
+        const double ms =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - capture_start).count();
+        fmt::print(stderr, "[wcas] capture timing: backend={} {:.2f} ms {}x{}\n", decoder_name(decoded.value().decoder),
+            ms, surface.desc().width, surface.desc().height);
+    }
+    return true;
 }
 
 }   // namespace proxy::linux

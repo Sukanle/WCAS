@@ -228,6 +228,7 @@ add_library(
     src/SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.cpp
     src/SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.cpp
     src/SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.cpp
     ${WCAS_WIRE_META_SOURCES}
     src/SKL/WCAS/Private/Harness/Linux/Session.cpp
     src/SKL/WCAS/Private/Harness/POSIX/ProcessHost.cpp

@@ -4,7 +4,6 @@
 
 #include "SKL/WCAS/Error.h"
 #include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
 
 namespace WCAS_IMPL proxy::linux {
 namespace {
@@ -54,17 +53,6 @@ result<DmaBufDescriptor> to_legacy_desc(const nb::NativeBufDesc &desc) {
     legacy.format = desc.native_format;
     legacy.offset = plane.offset;
     return legacy;
-}
-
-bool capture_native(const nb::NativeBuf &surface, cv::Mat &out) {
-    if (!surface.valid()) return false;
-
-    auto descriptor = to_legacy_desc(surface.desc());
-    if (!descriptor) return false;
-
-    const DmaBufDescriptor &legacy = descriptor.value();
-    return capture_dmabuf_plane(
-        legacy.fd, legacy.width, legacy.height, legacy.stride, legacy.modifier, legacy.format, legacy.offset, out);
 }
 
 }   // namespace proxy::linux

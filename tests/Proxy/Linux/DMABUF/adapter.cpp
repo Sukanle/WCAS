@@ -2,6 +2,7 @@
 // for fd ownership; no GPU/DRM path is required.
 
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.h"
 #include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
 
 #include <fcntl.h>
@@ -162,6 +163,39 @@ void test_native_rejects_invalid_input() {
     assert(!to_legacy_desc(zero_size));
 }
 
+void test_surface_capability_cache() {
+    NativeBufDesc rgb;
+    rgb.width = 64;
+    rgb.height = 48;
+    rgb.native_format = drm_argb8888;
+    rgb.format = NativeBufFormat::Bgra8;
+    rgb.plane_count = 1;
+    rgb.planes[0].handle = NativeBufHandle{NativeBufKind::DmaBuf, 0, 0};
+    rgb.planes[0].stride = 256;
+
+    const SurfaceCapability first = query_surface_capability(rgb);
+    const SurfaceCapability second = query_surface_capability(rgb);
+    assert(first.egl_import == second.egl_import);
+    assert(first.egl_sample == second.egl_sample);
+    assert(first.egl_convert == second.egl_convert);
+    assert(first.vulkan_import == second.vulkan_import);
+    assert(first.vulkan_sample == second.vulkan_sample);
+    assert(first.conversion_supported == second.conversion_supported);
+
+    NativeBufDesc nv12 = rgb;
+    nv12.native_format = drm_nv12;
+    nv12.format = NativeBufFormat::Nv12;
+    nv12.plane_count = 2;
+    nv12.planes[0].stride = 64;
+    nv12.planes[1].offset = 64 * 48;
+    nv12.planes[1].stride = 64;
+    nv12.planes[1].handle = NativeBufHandle{NativeBufKind::DmaBuf, 0, 1};
+    const SurfaceCapability multi = query_surface_capability(nv12);
+    // The Vulkan YCbCr path is not implemented yet.
+    assert(!multi.vulkan_import);
+    assert(!multi.vulkan_sample);
+}
+
 void test_capture_native_single_plane() {
     constexpr int width = 4;
     constexpr int height = 3;
@@ -227,6 +261,7 @@ int main() {
     test_native_to_legacy_roundtrip();
     test_native_rejects_multi_plane();
     test_native_rejects_invalid_input();
+    test_surface_capability_cache();
     test_capture_native_single_plane();
     test_decode_native_rejects_before_backend();
 

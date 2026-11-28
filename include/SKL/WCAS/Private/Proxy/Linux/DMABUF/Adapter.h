@@ -26,7 +26,8 @@ namespace WCAS_IMPL proxy::linux {
 [[nodiscard]] result<DmaBufDecoded> decode_native(const native_buf::NativeBuf &surface);
 
 /// Capture a native buffer into the unified BGR image. Multi-plane surfaces are
-/// rejected until the EGL/Vulkan conversion pipeline lands.
-[[nodiscard]] bool capture_native(const native_buf::NativeBuf &surface, cv::Mat &out);
+/// rejected until the EGL/Vulkan conversion pipeline lands. When successful,
+/// `backend` receives `vulkan`/`egl`/`cpu`.
+[[nodiscard]] bool capture_native(const native_buf::NativeBuf &surface, cv::Mat &out, std::string *backend = nullptr);
 
 }   // namespace proxy::linux
