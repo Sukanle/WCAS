@@ -237,7 +237,7 @@ result<ComputerUse> ComputerUse::create() {
     auto impl = std::make_unique<Impl>();
     impl->runtime = runtime;
     impl->upstream = display;
-    impl->socket_name = "agent-seat-" + std::to_string(::getpid());
+    impl->socket_name = "wcas-" + std::to_string(::getpid());
     impl->socket_path = runtime + "/" + impl->socket_name;
     impl->socket_fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (impl->socket_fd < 0 || impl->socket_path.size() >= sizeof(sockaddr_un::sun_path))

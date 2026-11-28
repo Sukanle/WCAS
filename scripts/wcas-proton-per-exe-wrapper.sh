@@ -13,7 +13,7 @@
 # Usage:
 #   ./scripts/wcas-proton-per-exe-wrapper.sh
 #   PROTONPATH="$HOME/.cache/wcas/proton-per-exe" \
-#   WCAS_PROTON_PER_EXE=1 ./proton-inject.sh ...
+#   WCAS_PROTON_PER_EXE=1 ./scripts/wcasrun.sh ...
 #
 # Set ORIG_PROTONPATH if the source Proton is not DW-Proton.
 set -euo pipefail
@@ -78,7 +78,7 @@ Source: ${source_proton}
 Use it for the launcher run:
   PROTONPATH="${wrapper}" \\
   WCAS_PROTON_PER_EXE=1 \\
-  ./proton-inject.sh ... --transport wayland --graphics-api dxvk
+  ./scripts/wcasrun.sh ... --transport wayland --graphics-api dxvk
 
 The wrapper strips global d3d9/d3d10/d3d10core/d3d11/d3d12/dxgi overrides
 only when WCAS_PROTON_PER_EXE=1. Keep the AppDefaults builtin overrides for

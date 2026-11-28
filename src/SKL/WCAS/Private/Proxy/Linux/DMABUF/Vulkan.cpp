@@ -128,7 +128,7 @@ struct Device {
     uint32_t queue_family = 0;
     VkCommandPool command_pool = VK_NULL_HANDLE;
     bool valid = false;
-    /// Reused host-visible staging buffer (mirrors the Rust cached staging).
+    /// Reused host-visible staging buffer.
     /// Kept across captures and only recreated when a larger size is required.
     /// Guarded by `g_device_mutex`.
     VkBuffer staging = VK_NULL_HANDLE;

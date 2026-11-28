@@ -28,8 +28,8 @@ optional<uint32_t> keysym_for_key(const std::string &name) {
 
     if (text.size() == 1) {
         const auto character = static_cast<unsigned char>(text[0]);
-        // Single characters are keyed by their lower-case ASCII value, which
-        // matches the Rust reference (`A` and `a` both resolve to 0x61).
+        // Single characters are keyed by their lower-case ASCII value, so `A` and
+        // `a` both resolve to 0x61.
         if (character >= 'A' && character <= 'Z') return static_cast<uint32_t>(character + 0x20);
         return static_cast<uint32_t>(character);
     }

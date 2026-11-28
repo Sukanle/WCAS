@@ -23,7 +23,7 @@ struct ProbeResults {
     std::string basic_info;
     std::vector<ProbeResult> results;
 
-    /// Multi-line human-readable report (mirrors the Rust probe's `report()`).
+    /// Multi-line human-readable report.
     [[nodiscard]] std::string report() const;
 };
 

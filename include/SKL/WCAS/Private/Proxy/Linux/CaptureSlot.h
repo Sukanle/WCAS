@@ -72,8 +72,7 @@ struct CaptureJob {
     }
 };
 
-/// One of the three capture pipeline slots. The state machine mirrors the Rust
-/// implementation. The GPU copy runs synchronously inside `submit()` because
+/// One of the three capture pipeline slots. The GPU copy runs synchronously inside `submit()` because
 /// the C++ readback path shares a single Vulkan device; the slot still owns its
 /// lifecycle so several captures can be in flight across the event loop.
 class CaptureSlot {

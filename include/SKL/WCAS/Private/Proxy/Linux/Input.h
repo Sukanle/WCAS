@@ -10,8 +10,8 @@
 namespace WCAS_IMPL proxy::linux {
 
 /// Surface synthetic input should be routed to: the keyboard-focused surface
-/// when known, otherwise the most recently committed one. Mirrors the Rust
-/// reference `target_surface`. Returns 0 when the app has no surface yet.
+/// when known, otherwise the most recently committed one. Returns 0 when the app
+/// has no surface yet.
 uint32_t target_surface(const std::shared_ptr<ConnState> &state);
 
 /// Surface to send `wl_keyboard.enter` for. Wine maps keyboard focus to a window

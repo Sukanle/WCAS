@@ -496,8 +496,8 @@ bool rewrite(std::vector<char> &msg, bool app_to_upstream, ObjectMap &map, ConnS
         // advertise supported formats/modifiers, and a client that never sees
         // them simply falls back to defaults. When one cannot be translated,
         // drop it instead of tearing down the connection -- a real
-        // compositor keeps serving the client, and the Rust reference likewise
-        // ignores failed forwards for this interface.
+        // compositor keeps serving the client and ignores failed forwards for
+        // this interface.
         if (role == "zwp_linux_dmabuf_feedback_v1") {
             *drop = true;
             return true;

@@ -1,6 +1,6 @@
 #!/bin/sh
-# CLI smoke test for proton-inject. Mirrors the Rust example's argument
-# contract: unknown/missing arguments fail, and `--test-dmabuf` runs the probe.
+# CLI smoke test for wcasrun. Covers the argument contract: unknown/missing
+# arguments fail, and `--test-dmabuf` runs the probe.
 set -eu
 
 BIN="$1"
