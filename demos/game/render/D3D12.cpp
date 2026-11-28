@@ -494,11 +494,8 @@ void D3D12Renderer::draw(const RenderFrame &frame) {
 
 }   // namespace
 
-std::unique_ptr<Renderer> create_d3d12_renderer(Window &window) { return std::make_unique<D3D12Renderer>(window); }
+Api linked_api() { return Api::D3D12; }
 
-std::unique_ptr<Renderer> create_renderer(Api api, Window &window) {
-    if (api != Api::D3D12) return nullptr;
-    return create_d3d12_renderer(window);
-}
+std::unique_ptr<Renderer> create_renderer(Window &window) { return std::make_unique<D3D12Renderer>(window); }
 
 }   // namespace demo

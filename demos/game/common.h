@@ -161,11 +161,11 @@ public:
     virtual void present() = 0;
 };
 
-std::unique_ptr<Renderer> create_renderer(Api api, Window &window);
-std::unique_ptr<Renderer> create_gl_renderer(Window &window);
-std::unique_ptr<Renderer> create_vk_renderer(Window &window);
-std::unique_ptr<Renderer> create_d3d11_renderer(Window &window);
-std::unique_ptr<Renderer> create_d3d12_renderer(Window &window);
+/// Backend implemented by the single render/*.cpp linked into this executable.
+/// Each renderer provides this definition, so no build-time API macro is needed.
+Api linked_api();
+
+std::unique_ptr<Renderer> create_renderer(Window &window);
 
 const char *api_name(Api api);
 

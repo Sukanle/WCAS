@@ -762,11 +762,8 @@ void VkRenderer::draw(const RenderFrame &frame) {
 
 }   // namespace
 
-std::unique_ptr<Renderer> create_vk_renderer(Window &window) { return std::make_unique<VkRenderer>(window); }
+Api linked_api() { return Api::VK; }
 
-std::unique_ptr<Renderer> create_renderer(Api api, Window &window) {
-    if (api != Api::VK) return nullptr;
-    return create_vk_renderer(window);
-}
+std::unique_ptr<Renderer> create_renderer(Window &window) { return std::make_unique<VkRenderer>(window); }
 
 }   // namespace demo

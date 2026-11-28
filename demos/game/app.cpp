@@ -25,20 +25,6 @@ const char *api_name(Api api) {
 
 namespace {
 
-/// Backend baked into the executable by CMake / build-windows.py. Each target
-/// links exactly one renderer, so the backend is fixed at build time.
-Api builtin_api() {
-#if defined(DEMO_DEFAULT_API_VK)
-    return Api::VK;
-#elif defined(DEMO_DEFAULT_API_D3D11)
-    return Api::D3D11;
-#elif defined(DEMO_DEFAULT_API_D3D12)
-    return Api::D3D12;
-#else
-    return Api::GL;
-#endif
-}
-
 std::string state_title(const WindowState &state, Api api) {
     constexpr float rad_to_deg = 57.29577951308232f;
     char buffer[320];
@@ -186,7 +172,8 @@ void handle_event(const InputEvent &event, std::vector<WindowState> &states,
 
 }   // namespace
 
-int run_demo(Api api, int window_count, int frames) {
+int run_demo(int window_count, int frames) {
+    const Api api = linked_api();
     window_count = std::clamp(window_count, 1, 8);
 
     auto platform = create_platform();
@@ -214,7 +201,7 @@ int run_demo(Api api, int window_count, int frames) {
             return 1;
         }
 
-        auto renderer = create_renderer(api, *window);
+        auto renderer = create_renderer(*window);
         if (!renderer || !renderer->init()) {
             std::fprintf(stderr, "demo: renderer init failed for %s\n", api_name(api));
             renderers.clear();
@@ -288,8 +275,7 @@ int run_demo(Api api, int window_count, int frames) {
 int main(int argc, char **argv) {
     using namespace demo;
 
-    const Api api = builtin_api();
-    int windows = 1;
+    int windows = 2;
     int frames = 0;
 
     for (int i = 1; i < argc; ++i) {
@@ -299,7 +285,7 @@ int main(int argc, char **argv) {
             frames = std::atoi(argv[++i]);
         } else if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
             std::printf("usage: %s [--windows N] [--frames N]\n", argv[0]);
-            std::printf("       backend: %s\n", api_name(api));
+            std::printf("       backend: %s\n", api_name(linked_api()));
             return 0;
         } else {
             std::fprintf(stderr, "unknown argument '%s' (try --help)\n", argv[i]);
@@ -307,5 +293,5 @@ int main(int argc, char **argv) {
         }
     }
 
-    return run_demo(api, windows, frames);
+    return run_demo(windows, frames);
 }

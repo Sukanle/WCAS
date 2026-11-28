@@ -345,11 +345,8 @@ void D3D11Renderer::present() {
 
 }   // namespace
 
-std::unique_ptr<Renderer> create_d3d11_renderer(Window &window) { return std::make_unique<D3D11Renderer>(window); }
+Api linked_api() { return Api::D3D11; }
 
-std::unique_ptr<Renderer> create_renderer(Api api, Window &window) {
-    if (api != Api::D3D11) return nullptr;
-    return create_d3d11_renderer(window);
-}
+std::unique_ptr<Renderer> create_renderer(Window &window) { return std::make_unique<D3D11Renderer>(window); }
 
 }   // namespace demo

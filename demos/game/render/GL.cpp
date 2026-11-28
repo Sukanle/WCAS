@@ -203,11 +203,8 @@ void GlRenderer::present() { _window.swap_gl(); }
 
 }   // namespace
 
-std::unique_ptr<Renderer> create_gl_renderer(Window &window) { return std::make_unique<GlRenderer>(window); }
+Api linked_api() { return Api::GL; }
 
-std::unique_ptr<Renderer> create_renderer(Api api, Window &window) {
-    if (api != Api::GL) return nullptr;
-    return create_gl_renderer(window);
-}
+std::unique_ptr<Renderer> create_renderer(Window &window) { return std::make_unique<GlRenderer>(window); }
 
 }   // namespace demo
