@@ -118,5 +118,5 @@ struct SinkStats {
 
 - 实现：`src/skl/wcas/harness/frame_bus.{h,cpp}`
 - 契约：`include/skl/wcas/frame.h`
-- 测试：`tests/frame_bus.cpp`
+- 测试：`tests/Harness/POSIX/frame_bus.cpp`
 - 计划与冻结状态：[INTERFACE.md](INTERFACE.md)

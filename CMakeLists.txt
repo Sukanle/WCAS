@@ -282,64 +282,68 @@ if(WCAS_BUILD_DEMOS)
 endif()
 
 if(BUILD_TESTING)
+    # 测试产物按源码目录镜像到 <build>/tests/...，例如 tests/Proxy/Linux/input.cpp → tests/Proxy/Linux/wcas-proxy-input。
+    function(wcas_test_output_dir target source)
+        get_filename_component(_test_dir "${source}" DIRECTORY)
+        set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${_test_dir}")
+    endfunction()
+
     # 辅助函数：注册一个测试可执行文件并加入 CTest。 用法：wcas_add_test(<名称> <源文件> [LIBS <额外链接库>...]) <名称>     → target 名 = wcas-<名称>，测试名同样
-    # <源文件>   → 该测试的主源文件路径 LIBS ...   → 除 WCAS::WCAS 之外需要额外链接的库
+    # <源文件>   → 相对源码根目录的测试主源文件 LIBS ...   → 除 WCAS::WCAS 之外需要额外链接的库
     function(wcas_add_test name source)
         cmake_parse_arguments(TEST "" "" "LIBS" ${ARGN})
 
         set(target "wcas-${name}")
-        add_executable(${target} ${source})
+        add_executable(${target} ${CMAKE_CURRENT_SOURCE_DIR}/${source})
+        wcas_test_output_dir(${target} ${source})
         target_link_libraries(${target} PRIVATE WCAS::WCAS ${TEST_LIBS})
-        target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_include_directories(
+            ${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/tests/Support)
         target_compile_options(${target} PRIVATE -UNDEBUG)
         add_test(NAME ${target} COMMAND ${target})
     endfunction()
 
     # ---- TOML launch profile parser ----
-    add_executable(wcas-profile-config tests/profile_config.cpp src/SKL/WCAS/Private/Harness/POSIX/ProfileConfig.cpp)
+    add_executable(wcas-profile-config tests/Harness/POSIX/profile_config.cpp
+                   src/SKL/WCAS/Private/Harness/POSIX/ProfileConfig.cpp)
+    wcas_test_output_dir(wcas-profile-config tests/Harness/POSIX/profile_config.cpp)
     target_link_libraries(wcas-profile-config PRIVATE tomlplusplus::tomlplusplus)
     target_include_directories(wcas-profile-config PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_options(wcas-profile-config PRIVATE -UNDEBUG)
     add_test(NAME wcas-profile-config COMMAND wcas-profile-config)
 
-    # ---- 常规单元/接口测试 ----
-    wcas_add_test(unit-tests tests/unit.cpp)
-    wcas_add_test(ipc-protocol tests/ipc_protocol.cpp LIBS wcas-ipc)
-    wcas_add_test(ipc-server tests/ipc_server.cpp LIBS wcas-ipc)
-    wcas_add_test(sdm-channel tests/sdm_channel.cpp LIBS wcas-sdm)
-    wcas_add_test(controller-interface tests/controller_interface.cpp)
-    wcas_add_test(capture-interface tests/capture_interface.cpp)
-    wcas_add_test(window-interface tests/window_interface.cpp)
-    wcas_add_test(frame-bus tests/frame_bus.cpp)
-    wcas_add_test(frame-pump tests/frame_pump.cpp)
-    wcas_add_test(dmabuf-decoder-interface tests/dmabuf_decoder.cpp)
-    wcas_add_test(process-host tests/process_host.cpp)
-    wcas_add_test(focus-backend tests/focus_backend.cpp)
-    wcas_add_test(health-monitor tests/health_monitor.cpp)
-    wcas_add_test(target-selector tests/target_selector.cpp)
-    wcas_add_test(transport-interface tests/transport_interface.cpp)
-    wcas_add_test(x11-input tests/x11_input.cpp)
-    wcas_add_test(launch-strategy tests/launch_strategy.cpp)
-    wcas_add_test(capture-runtime tests/capture_runtime.cpp)
-    wcas_add_test(runtime-bindings tests/runtime_bindings.cpp)
-    wcas_add_test(proxy-integration tests/proxy_integration.cpp)
-    wcas_add_test(dmabuf-capture tests/dmabuf_capture.cpp)
-    wcas_add_test(capture-scheduler tests/capture_scheduler.cpp)
-    wcas_add_test(capture-pipeline tests/capture_pipeline.cpp)
-    wcas_add_test(window-geometry tests/window_geometry.cpp)
-    wcas_add_test(kms-capture tests/kms_capture.cpp)
-    wcas_add_test(dmabuf-probe tests/dmabuf_probe.cpp)
-    wcas_add_test(x11-capture tests/x11_capture.cpp)
-    wcas_add_test(xwayland-bridge tests/xwayland_bridge.cpp)
+    # ---- 公共契约与核心 ----
+    wcas_add_test(unit-tests tests/Core/unit.cpp)
+    wcas_add_test(interface-contracts tests/Interface/contracts.cpp)
 
-    # ---- 额外链接库的测试 ----
-    wcas_add_test(input-injection tests/input_injection.cpp LIBS PkgConfig::XKBCOMMON)
-    wcas_add_test(xwayland-fallback tests/xwayland_fallback.cpp LIBS PkgConfig::WAYLAND)
+    # ---- Harness ----
+    wcas_add_test(harness-runtime tests/Harness/Linux/runtime.cpp)
+    wcas_add_test(frame-bus tests/Harness/POSIX/frame_bus.cpp)
+    wcas_add_test(frame-pump tests/Harness/frame_pump.cpp)
+    wcas_add_test(process-host tests/Harness/POSIX/process_host.cpp)
+
+    # ---- 平台模块 ----
+    wcas_add_test(window-geometry tests/Geometry/Linux/window_geometry.cpp)
+    wcas_add_test(dmabuf-probe tests/DMABUF/Linux/probe.cpp)
+    wcas_add_test(kms-capture tests/Capture/Linux/kms.cpp)
+    wcas_add_test(sdm-channel tests/SDM/POSIX/channel.cpp LIBS wcas-sdm)
+    wcas_add_test(ipc-tests tests/IPC/POSIX/ipc.cpp LIBS wcas-ipc)
+
+    # ---- Compositor ----
+    wcas_add_test(x11-capture tests/Compositor/Linux/x11.cpp)
+    wcas_add_test(xwayland tests/Compositor/Linux/xwayland.cpp LIBS PkgConfig::WAYLAND)
+
+    # ---- Wayland proxy ----
+    wcas_add_test(proxy-integration tests/Proxy/Linux/proxy_integration.cpp)
+    wcas_add_test(proxy-input tests/Proxy/Linux/input.cpp LIBS PkgConfig::XKBCOMMON)
+    wcas_add_test(proxy-capture tests/Proxy/Linux/capture.cpp)
+    wcas_add_test(dmabuf-capture tests/Proxy/Linux/DMABUF/capture.cpp)
+    wcas_add_test(dmabuf-decoder tests/Proxy/Linux/DMABUF/decoder.cpp)
 
     # Real-window integration tests launch the demo executables. The demo paths
     # are compile-time definitions so CTest works from any build directory.
     if(TARGET wcas-demo-gl AND TARGET wcas-demo-vk)
-        foreach(_wcas_demo_test x11-capture xwayland-bridge xwayland-fallback)
+        foreach(_wcas_demo_test x11-capture xwayland)
             target_compile_definitions(
                 wcas-${_wcas_demo_test} PRIVATE WCAS_DEMO_GL="$<TARGET_FILE:wcas-demo-gl>"
                                                 WCAS_DEMO_VK="$<TARGET_FILE:wcas-demo-vk>")
@@ -347,8 +351,8 @@ if(BUILD_TESTING)
         endforeach()
     endif()
 
-    # ---- 脚本型冒烟测试（保留原样）----
-    add_test(NAME wcas-cli-smoke COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_smoke.sh $<TARGET_FILE:proton-inject>)
+    # ---- 脚本型冒烟测试 ----
+    add_test(NAME wcas-cli-smoke COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/CLI/smoke.sh $<TARGET_FILE:proton-inject>)
 
     # ---- 条件编译/链接（针对已存在的 target 二次追加）----
     if(GBM_FOUND)
