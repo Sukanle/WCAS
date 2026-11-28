@@ -75,6 +75,12 @@ struct SKL_WCAS_API FrameView {
     void *owner = nullptr;
     void (*retain)(void *) = nullptr;
     void (*release)(void *) = nullptr;
+    /// Opaque native buffer attached to this frame, or nullptr for CPU-only
+    /// frames. It points to a private `native_buf::NativeBuf` and is valid for
+    /// the same lifetime as `data`, including after `retain()`. Public consumers
+    /// must ignore it; private GPU consumers use
+    /// `harness::posix::native_buffer(view)` rather than casting directly.
+    const void *native_buffer = nullptr;
 };
 
 /// Platform-neutral frame descriptor spelling; FrameView is the current POD

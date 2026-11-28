@@ -37,7 +37,7 @@ public:
     /// Reset slots stuck in WaitingProducer/Submitted. Returns the count.
     int check_timeouts();
     /// Take the most recently completed snapshot, freeing its slot.
-    optional<cv::Mat> take_latest_snapshot();
+    optional<CaptureSnapshot> take_latest_snapshot();
 
     [[nodiscard]] uint64_t total_captures() const { return _total_captures; }
     [[nodiscard]] uint64_t total_completed() const { return _total_completed; }

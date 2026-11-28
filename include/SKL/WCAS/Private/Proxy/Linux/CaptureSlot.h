@@ -4,8 +4,10 @@
 #include "SKL/WCAS/Types.h"
 
 #include <chrono>
+#include <memory>
 #include <utility>
 
+#include "SKL/WCAS/Private/Proxy/Linux/CaptureSnapshot.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Reactor.h"
 
 #include <opencv2/core.hpp>
@@ -37,6 +39,9 @@ struct CaptureJob {
     uint32_t stride = 0;
     uint32_t offset = 0;
     uint64_t generation = 0;
+    /// When set, the slot captures from this native surface instead of the
+    /// legacy single-plane fields above. The job keeps the buffer alive.
+    std::shared_ptr<const native_buf::NativeBuf> surface;
 
     CaptureJob() = default;
     CaptureJob(CaptureJob &&other) noexcept
@@ -47,7 +52,8 @@ struct CaptureJob {
         , modifier(other.modifier)
         , stride(other.stride)
         , offset(other.offset)
-        , generation(other.generation) {
+        , generation(other.generation)
+        , surface(std::move(other.surface)) {
         other.fd = -1;
     }
     CaptureJob &operator=(CaptureJob &&other) noexcept {
@@ -61,6 +67,7 @@ struct CaptureJob {
             stride = other.stride;
             offset = other.offset;
             generation = other.generation;
+            surface = std::move(other.surface);
             other.fd = -1;
         }
         return *this;
@@ -120,7 +127,7 @@ public:
     bool submit();
     /// Reset a slot stuck in WaitingProducer/Submitted for too long.
     bool check_timeout();
-    optional<cv::Mat> take_result();
+    optional<CaptureSnapshot> take_result();
     void reset();
 
 private:
@@ -130,7 +137,7 @@ private:
     CaptureState state_ = CaptureState::Free;
     optional<CaptureJob> _job;
     int _sync_fd = -1;
-    optional<cv::Mat> _result;
+    optional<CaptureSnapshot> _result;
     std::chrono::steady_clock::time_point _tick_start{};
 };
 

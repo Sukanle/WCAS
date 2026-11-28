@@ -507,14 +507,15 @@ README.md                 项目介绍、构建、安装与启动说明
 include/SKL/
   WCAS/                   公共契约（API / WCAS / Controller / Capture / Frame / Window /
                            Transport / Types / Error）
-  WCAS/Private/           内部头：按模块/平台分层（Capture、Compositor、DMABUF、Geometry、
+  WCAS/Private/           内部头：按模块/平台分层（Capture、Compositor、NativeBuf、Geometry、
                            Harness、IPC、Proxy、SDM；平台为 Linux、POSIX 等）
 src/SKL/WCAS/
   Error.cpp                WCAS EPCD 静态错误域、CategoryRegistry 注册与错误描述
   ControlledApp.cpp        公共 ControlledApp 方法实现
   ComputerUse.cpp          公共 ComputerUse / ComputerUseBuilder 实现
   Controller.cpp           公共 Controller 门面与 provider 选择
-  Private/DMABUF/Linux/    DMA-BUF 同步探针与 tracked-fd 诊断
+  Private/NativeBuf/      平台原生零拷贝缓冲区描述与实现
+  Private/NativeBuf/Linux/ DMA-BUF 实现、同步探针与 tracked-fd 诊断
   Private/Capture/         通用截图回退（ScreenBackend / capture_first）
   Private/Capture/Linux/   grim / spectacle / gnome-screenshot / libdrmtap KMS
   Private/Compositor/Linux/ X11/XComposite 抓取与窗口枚举、XWayland bridge

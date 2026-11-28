@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "SKL/WCAS/Frame.h"
+#include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
 
 namespace WCAS_IMPL harness::posix {
 
@@ -22,7 +23,10 @@ public:
 
     [[nodiscard]] result<uint64_t> attach(FrameSink sink, SinkPolicy policy);
     void detach(uint64_t id);
-    void publish(const cv::Mat &image);
+    /// Publish `image`, optionally attaching the native buffer it was decoded
+    /// from. The bus keeps the surface alive in the frame pool so `view` and
+    /// `native_buffer(view)` stay valid for the same lifetime.
+    void publish(const cv::Mat &image, std::shared_ptr<const native_buf::NativeBuf> surface = {});
     void publish_state(int32_t width, int32_t height);
     void publish_error(int32_t code, std::string message);
     void close();

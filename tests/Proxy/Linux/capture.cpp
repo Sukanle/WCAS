@@ -102,7 +102,7 @@ void run() {
 
     auto snapshot = scheduler.take_latest_snapshot();
     assert(snapshot.has_value());
-    check_pixels(*snapshot, width, height);
+    check_pixels(snapshot->image, width, height);
 
     // Fill all three slots without consuming: the fourth tick must be dropped.
     assert(scheduler.on_timer_tick(make_job(memfd, width, height, stride), reactor));
@@ -114,7 +114,7 @@ void run() {
     // Consuming the latest snapshot frees a slot for the next tick.
     snapshot = scheduler.take_latest_snapshot();
     assert(snapshot.has_value());
-    check_pixels(*snapshot, width, height);
+    check_pixels(snapshot->image, width, height);
     assert(scheduler.has_free_slot());
     assert(scheduler.on_timer_tick(make_job(memfd, width, height, stride), reactor));
 
@@ -347,7 +347,9 @@ void run() {
     assert(published);
 
     std::lock_guard lock(state->data_mutex);
-    const auto &image = *state->pre_captured_frame;
+    const auto &image = state->pre_captured_frame->image;
+    assert(state->pre_captured_frame->surface);
+    assert(state->pre_captured_frame->surface->valid());
     assert(image.rows == height && image.cols == width);
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {

@@ -88,7 +88,7 @@ int CaptureScheduler::check_timeouts() {
     return reset_count;
 }
 
-optional<cv::Mat> CaptureScheduler::take_latest_snapshot() {
+optional<CaptureSnapshot> CaptureScheduler::take_latest_snapshot() {
     if (!_latest_completed.has_value()) return std::nullopt;
     auto result = _slots[*_latest_completed].take_result();
     if (result.has_value()) _latest_completed.reset();

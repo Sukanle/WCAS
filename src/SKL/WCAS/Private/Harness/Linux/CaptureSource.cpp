@@ -38,9 +38,10 @@ optional<cv::Size> session_frame_size(const std::shared_ptr<proxy::linux::ConnSt
     const auto size_of = [&state](uint32_t surface_id) -> optional<cv::Size> {
         const auto it = state->surfaces.find(surface_id);
         if (it == state->surfaces.end()) return std::nullopt;
-        if (it->second.committed_dmabuf_frame.has_value()) {
-            const auto &frame = *it->second.committed_dmabuf_frame;
-            if (frame.width > 0 && frame.height > 0) return cv::Size{frame.width, frame.height};
+        if (it->second.committed_dmabuf_frame) {
+            const auto &desc = it->second.committed_dmabuf_frame->desc();
+            if (desc.width > 0 && desc.height > 0)
+                return cv::Size{static_cast<int32_t>(desc.width), static_cast<int32_t>(desc.height)};
         }
         if (it->second.committed_frame.has_value()) {
             const auto &frame = *it->second.committed_frame;
@@ -86,8 +87,13 @@ public:
     result<cv::Mat> capture() const;
     [[nodiscard]] optional<cv::Size> frame_size() const;
 
+    /// Native buffer backing the most recent successful `capture()`, or null
+    /// for CPU-only paths (shm / KMS / compositor / X11).
+    [[nodiscard]] std::shared_ptr<const native_buf::NativeBuf> last_native() const { return _last_native; }
+
 private:
     SessionContext *_state = nullptr;
+    mutable std::shared_ptr<const native_buf::NativeBuf> _last_native;
 
     [[nodiscard]] result<cv::Mat> capture_native() const;
     [[nodiscard]] result<cv::Mat> capture_x11() const;
@@ -136,7 +142,10 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
         // The background scheduler keeps the latest completed frame ready, so
         // prefer it over a synchronous capture.
         std::lock_guard lock(session->data_mutex);
-        if (session->pre_captured_frame.has_value()) image = session->pre_captured_frame->clone();
+        if (session->pre_captured_frame.has_value()) {
+            image = session->pre_captured_frame->image.clone();
+            if (!image.empty()) _last_native = session->pre_captured_frame->surface;
+        }
     }
     if (!image.empty()) return cv::Mat{std::move(image)};
 
@@ -150,12 +159,16 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
     // Prefer the requested backend, but a selected window may use the other
     // buffer type (the game renders through DMA-BUF while a child overlay uses
     // wl_shm). Try both so switching windows keeps working.
-    bool ok = backend == CaptureKind::DMABUF ? proxy::linux::capture_dmabuf(session, image)
+    std::shared_ptr<const native_buf::NativeBuf> captured;
+    bool ok = backend == CaptureKind::DMABUF ? proxy::linux::capture_dmabuf(session, image, &captured)
                                              : proxy::linux::capture_shm(session, image);
     if (!ok)
         ok = backend == CaptureKind::DMABUF ? proxy::linux::capture_shm(session, image)
-                                            : proxy::linux::capture_dmabuf(session, image);
-    if (ok) return cv::Mat{std::move(image)};
+                                            : proxy::linux::capture_dmabuf(session, image, &captured);
+    if (ok) {
+        _last_native = std::move(captured);
+        return cv::Mat{std::move(image)};
+    }
 
     // Last resort: the window's own buffer could not be decoded (e.g. a
     // framebuffer-compressed modifier that no import path accepts here).
@@ -190,6 +203,7 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
 
 result<cv::Mat> AutoCaptureSource::capture() const {
     if (!_state) return code(errc::frame_capture_failed);
+    _last_native.reset();
     if (_state->transport == Transport::xwayland) return capture_x11();
     return capture_native();
 }
@@ -272,6 +286,11 @@ CaptureRuntime::~CaptureRuntime() = default;
 result<cv::Mat> CaptureRuntime::capture() const {
     if (!_impl || !_impl->source.valid()) return code(errc::feature_not_implemented);
     return _impl->source.capture();
+}
+
+std::shared_ptr<const native_buf::NativeBuf> CaptureRuntime::last_native() const {
+    if (!_impl) return {};
+    return _impl->device.last_native();
 }
 
 optional<cv::Size> CaptureRuntime::frame_size() const {

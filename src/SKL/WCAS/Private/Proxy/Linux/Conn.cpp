@@ -13,11 +13,13 @@
 #include <unordered_set>
 
 #include "SKL/WCAS/Private/Debug.h"
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Input.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Interfaces.h"
 #include "SKL/WCAS/Private/Proxy/Linux/CaptureScheduler.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Reactor.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
 #include "SKL/WCAS/Private/Proxy/Linux/WireMeta.h"
 
@@ -35,62 +37,93 @@
 
 namespace WCAS_IMPL proxy::linux {
 
-Role role_from_interface(const std::string &name) {
-    if (name == "wl_registry") return Role::Registry;
-    if (name == "wl_surface") return Role::Surface;
-    if (name == "wl_shm") return Role::Shm;
-    if (name == "wl_shm_pool") return Role::ShmPool;
-    if (name == "wl_buffer") return Role::Buffer;
-    if (name == "wl_callback") return Role::Callback;
-    if (name == "xdg_wm_base") return Role::XdgWmBase;
-    if (name == "xdg_surface") return Role::XdgSurface;
-    if (name == "xdg_toplevel") return Role::XdgToplevel;
-    if (name == "xdg_popup") return Role::XdgPopup;
-    if (name == "xdg_positioner") return Role::XdgPositioner;
-    if (name == "wl_seat") return Role::Seat;
-    if (name == "wl_pointer") return Role::Pointer;
-    if (name == "wl_keyboard") return Role::Keyboard;
-    if (name == "wl_touch") return Role::Touch;
-    if (name == "wl_output") return Role::Output;
-    if (name == "wl_compositor") return Role::Compositor;
-    if (name == "wl_subcompositor") return Role::Subcompositor;
-    if (name == "wl_subsurface") return Role::Subsurface;
-    if (name == "wl_region") return Role::Region;
-    if (name == "wl_data_device_manager") return Role::DataDeviceManager;
-    if (name == "zwp_linux_dmabuf_v1") return Role::DmaBuf;
-    if (name == "zwp_linux_buffer_params_v1") return Role::DmaBufParams;
-    if (name == "zwp_linux_dmabuf_feedback_v1") return Role::DmaBufFeedback;
-    if (name == "wp_viewporter") return Role::Viewporter;
-    if (name == "wp_viewport") return Role::Viewport;
-    if (name == "wp_presentation") return Role::Presentation;
-    if (name == "wp_presentation_feedback") return Role::PresentationFeedback;
-    if (name == "wp_fractional_scale_manager_v1") return Role::FractionalScaleManager;
-    if (name == "wp_fractional_scale_v1") return Role::FractionalScale;
-    if (name == "wp_cursor_shape_manager_v1") return Role::CursorShapeManager;
-    if (name == "wp_cursor_shape_device_v1") return Role::CursorShapeDevice;
-    if (name == "zxdg_decoration_manager_v1") return Role::DecorationManager;
-    if (name == "zxdg_toplevel_decoration_v1") return Role::ToplevelDecoration;
-    if (name == "zxdg_output_manager_v1") return Role::XdgOutputManager;
-    if (name == "zxdg_output_v1") return Role::XdgOutput;
-    if (name == "zwp_text_input_manager_v3") return Role::TextInputManager;
-    if (name == "zwp_text_input_v3") return Role::TextInput;
-    if (name == "wp_single_pixel_buffer_manager_v1") return Role::SinglePixelBufferManager;
-    if (name == "xdg_activation_v1") return Role::Activation;
-    if (name == "xdg_activation_token_v1") return Role::ActivationToken;
-    if (name == "zwp_idle_inhibit_manager_v1") return Role::IdleInhibitManager;
-    if (name == "zwp_idle_inhibitor_v1") return Role::IdleInhibitor;
-    if (name == "zwp_pointer_constraints_v1") return Role::PointerConstraints;
-    if (name == "zwp_locked_pointer_v1") return Role::LockedPointer;
-    if (name == "zwp_confined_pointer_v1") return Role::ConfinedPointer;
-    if (name == "zwp_relative_pointer_manager_v1") return Role::RelativePointerManager;
-    if (name == "zwp_relative_pointer_v1") return Role::RelativePointer;
-    if (name == "zwp_pointer_gestures_v1") return Role::PointerGestures;
-    if (name == "zwp_tablet_manager_v2") return Role::TabletManager;
-    if (name == "zwp_input_timestamps_manager_v1") return Role::InputTimestampsManager;
-    return Role::Generic;
+namespace {
+
+struct RoleEntry {
+    std::string_view name;
+    Role role;
+};
+
+template<size_t N>
+constexpr auto sort_role_table(std::array<RoleEntry, N> t) {
+    for (std::size_t i = 0; i < t.size(); ++i)
+        for (std::size_t j = i + 1; j < t.size(); ++j)
+            if (t[j].name < t[i].name) std::swap(t[i], t[j]);
+    return t;
 }
 
-namespace {
+// 单一数据源：必须按 name 字典序排列
+constexpr auto kRoleTableUnsorted = std::to_array<RoleEntry>({
+    {                        "wl_buffer",                   Role::Buffer},
+    {                      "wl_callback",                 Role::Callback},
+    {                    "wl_compositor",               Role::Compositor},
+    {           "wl_data_device_manager",        Role::DataDeviceManager},
+    {                      "wl_keyboard",                 Role::Keyboard},
+    {                        "wl_output",                   Role::Output},
+    {                       "wl_pointer",                  Role::Pointer},
+    {                        "wl_region",                   Role::Region},
+    {                      "wl_registry",                 Role::Registry},
+    {                          "wl_seat",                     Role::Seat},
+    {                           "wl_shm",                      Role::Shm},
+    {                      "wl_shm_pool",                  Role::ShmPool},
+    {                 "wl_subcompositor",            Role::Subcompositor},
+    {                    "wl_subsurface",               Role::Subsurface},
+    {                       "wl_surface",                  Role::Surface},
+    {                         "wl_touch",                    Role::Touch},
+    {        "wp_cursor_shape_device_v1",        Role::CursorShapeDevice},
+    {       "wp_cursor_shape_manager_v1",       Role::CursorShapeManager},
+    {   "wp_fractional_scale_manager_v1",   Role::FractionalScaleManager},
+    {           "wp_fractional_scale_v1",          Role::FractionalScale},
+    {                  "wp_presentation",             Role::Presentation},
+    {         "wp_presentation_feedback",     Role::PresentationFeedback},
+    {"wp_single_pixel_buffer_manager_v1", Role::SinglePixelBufferManager},
+    {                      "wp_viewport",                 Role::Viewport},
+    {                    "wp_viewporter",               Role::Viewporter},
+    {          "xdg_activation_token_v1",          Role::ActivationToken},
+    {                "xdg_activation_v1",               Role::Activation},
+    {                        "xdg_popup",                 Role::XdgPopup},
+    {                   "xdg_positioner",            Role::XdgPositioner},
+    {                      "xdg_surface",               Role::XdgSurface},
+    {                     "xdg_toplevel",              Role::XdgToplevel},
+    {                      "xdg_wm_base",                Role::XdgWmBase},
+    {       "zxdg_decoration_manager_v1",        Role::DecorationManager},
+    {           "zxdg_output_manager_v1",         Role::XdgOutputManager},
+    {                   "zxdg_output_v1",                Role::XdgOutput},
+    {      "zxdg_toplevel_decoration_v1",       Role::ToplevelDecoration},
+    {          "zwp_confined_pointer_v1",          Role::ConfinedPointer},
+    {      "zwp_idle_inhibit_manager_v1",       Role::IdleInhibitManager},
+    {            "zwp_idle_inhibitor_v1",            Role::IdleInhibitor},
+    {  "zwp_input_timestamps_manager_v1",   Role::InputTimestampsManager},
+    {       "zwp_linux_buffer_params_v1",             Role::DmaBufParams},
+    {     "zwp_linux_dmabuf_feedback_v1",           Role::DmaBufFeedback},
+    {              "zwp_linux_dmabuf_v1",                   Role::DmaBuf},
+    {            "zwp_locked_pointer_v1",            Role::LockedPointer},
+    {       "zwp_pointer_constraints_v1",       Role::PointerConstraints},
+    {          "zwp_pointer_gestures_v1",          Role::PointerGestures},
+    {  "zwp_relative_pointer_manager_v1",   Role::RelativePointerManager},
+    {          "zwp_relative_pointer_v1",          Role::RelativePointer},
+    {            "zwp_tablet_manager_v2",            Role::TabletManager},
+    {        "zwp_text_input_manager_v3",         Role::TextInputManager},
+    {                "zwp_text_input_v3",                Role::TextInput},
+});
+
+constexpr auto kRoleTable = sort_role_table(kRoleTableUnsorted);
+
+// C++17：编译期断言表已按 name 排序，防止手工维护时插错位置
+constexpr bool kRoleTableSorted = [] {
+    for (std::size_t i = 1; i < kRoleTable.size(); ++i)
+        if (kRoleTable[i].name < kRoleTable[i - 1].name) return false;
+    return true;
+}();
+
+static_assert(kRoleTableSorted, "kRoleTable must be sorted by name");
+
+Role role_from_interface(std::string_view name) {
+    auto it = std::lower_bound(
+        kRoleTable.begin(), kRoleTable.end(), name, [](const RoleEntry &e, std::string_view n) { return e.name < n; });
+    if (it != kRoleTable.end() && it->name == name) return it->role;
+    return Role::Generic;
+}
 
 uint32_t word(const char *p) {
     uint32_t v;
@@ -180,11 +213,33 @@ bool replace_wire_string(std::vector<char> &msg, const std::string &value) {
     return true;
 }
 
-/// Close every plane fd retained in a DMA-BUF snapshot and mark it empty.
-void release_dmabuf_planes(const std::array<optional<DmaBufPlane>, 4> &planes) {
-    for (const auto &plane : planes) {
-        if (plane && plane->fd >= 0) ::close(plane->fd);
+/// Snapshot a protocol DMA-BUF buffer into an owned NativeBuf. The protocol
+/// buffer's fds stay owned by `dmabuf_buffers`; `duplicate()` gives the
+/// snapshot independent fds that survive buffer destruction.
+std::shared_ptr<const native_buf::NativeBuf> retain_dmabuf_surface(const DmaBufBuffer &buffer) {
+    if (buffer.width <= 0 || buffer.height <= 0) return {};
+
+    native_buf::NativeBufDesc desc;
+    desc.width = static_cast<uint32_t>(buffer.width);
+    desc.height = static_cast<uint32_t>(buffer.height);
+    desc.native_format = buffer.format;
+    desc.format = native_buf::linux::format_from_drm_fourcc(buffer.format);
+
+    std::array<int, 4> fds{-1, -1, -1, -1};
+    for (const auto &source : buffer.planes) {
+        if (!source || desc.plane_count >= desc.planes.size()) continue;
+        native_buf::NativeBufPlane &plane = desc.planes[desc.plane_count];
+        plane.offset = source->offset;
+        plane.stride = source->stride;
+        plane.modifier = source->modifier;
+        fds[desc.plane_count] = source->fd;
+        ++desc.plane_count;
     }
+    if (desc.plane_count == 0) return {};
+
+    auto surface = native_buf::linux::DMABuf::duplicate(std::move(desc), fds);
+    if (!surface) return {};
+    return surface.value();
 }
 
 // Wire metadata comes from the protocol XML (see codegen/generate_wire_meta.py).
@@ -776,41 +831,21 @@ bool rewrite(std::vector<char> &msg, bool app_to_upstream, ObjectMap &map, ConnS
         surf.last_commit_seq = state.commit_count.load();
 
         if (surf.pending_dmabuf.has_value()) {
-            // A DMA-BUF frame is snapshotted with duplicated plane FDs so it
-            // stays capturable after the client destroys the wl_buffer or its
-            // params object.
+            // A DMA-BUF frame is snapshotted into a NativeBuf with duplicated
+            // plane FDs so it stays capturable after the client destroys the
+            // wl_buffer or its params object.
             const auto dma_it =
                 *surf.pending_dmabuf ? state.dmabuf_buffers.find(*surf.pending_dmabuf) : state.dmabuf_buffers.end();
             if (*surf.pending_dmabuf == 0 || dma_it == state.dmabuf_buffers.end()) {
                 surf.committed_dmabuf.reset();
-                if (surf.committed_dmabuf_frame.has_value()) {
-                    release_dmabuf_planes(surf.committed_dmabuf_frame->planes);
-                    surf.committed_dmabuf_frame.reset();
-                }
+                surf.committed_dmabuf_frame.reset();
             } else {
                 surf.committed_dmabuf = *surf.pending_dmabuf;
-                RetainedDmaBuf retained;
-                retained.width = dma_it->second.width;
-                retained.height = dma_it->second.height;
-                retained.format = dma_it->second.format;
-                bool complete = true;
-                for (size_t i = 0; i < retained.planes.size(); ++i) {
-                    if (!dma_it->second.planes[i]) continue;
-                    const int copy = ::dup(dma_it->second.planes[i]->fd);
-                    if (copy < 0) {
-                        complete = false;
-                        break;
-                    }
-                    auto plane = *dma_it->second.planes[i];
-                    plane.fd = copy;
-                    retained.planes[i] = plane;
-                }
-                if (!complete) {
-                    release_dmabuf_planes(retained.planes);
+                auto retained = retain_dmabuf_surface(dma_it->second);
+                if (!retained) {
                     surf.committed_dmabuf.reset();
+                    surf.committed_dmabuf_frame.reset();
                 } else {
-                    if (surf.committed_dmabuf_frame.has_value())
-                        release_dmabuf_planes(surf.committed_dmabuf_frame->planes);
                     surf.committed_dmabuf_frame = std::move(retained);
                 }
             }
@@ -844,7 +879,7 @@ bool rewrite(std::vector<char> &msg, bool app_to_upstream, ObjectMap &map, ConnS
         }
         state.capturable_surface = false;
         for (const auto &[sid, s] : state.surfaces) {
-            if (s.committed_frame.has_value() || s.committed_dmabuf_frame.has_value()) {
+            if (s.committed_frame.has_value() || static_cast<bool>(s.committed_dmabuf_frame)) {
                 state.capturable_surface = true;
                 break;
             }
@@ -1094,9 +1129,7 @@ ConnState::~ConnState() {
     for (const auto &[sid, surf] : surfaces) {
         if (surf.committed_frame.has_value() && surf.committed_frame->fd >= 0) ::close(surf.committed_frame->fd);
     }
-    for (const auto &[sid, surf] : surfaces) {
-        if (surf.committed_dmabuf_frame.has_value()) release_dmabuf_planes(surf.committed_dmabuf_frame->planes);
-    }
+    // committed_dmabuf_frame owns its duplicated fds through NativeBuf.
     if (keymap_fd >= 0) ::close(keymap_fd);
     for (const auto &[id, params] : dmabuf_params) {
         for (const auto &plane : params.planes)
@@ -1201,25 +1234,26 @@ bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image) {
     return true;
 }
 
-bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image) {
+bool capture_dmabuf(
+    const std::shared_ptr<ConnState> &state, cv::Mat &image, std::shared_ptr<const native_buf::NativeBuf> *surface) {
     if (!state) return false;
     std::lock_guard lock(state->data_mutex);
 
-    const RetainedDmaBuf *selected = nullptr;
+    std::shared_ptr<const native_buf::NativeBuf> selected;
     // Mirror capture_shm: with no explicit target, use the input-routed surface
     // so capture and the movement coordinate space stay consistent.
     if (!state->capture_app_id && !state->capture_title) {
         const auto target = target_surface(state);
         if (const auto it = state->surfaces.find(target);
-            it != state->surfaces.end() && it->second.committed_dmabuf_frame.has_value()) {
-            selected = &*it->second.committed_dmabuf_frame;
+            it != state->surfaces.end() && it->second.committed_dmabuf_frame) {
+            selected = it->second.committed_dmabuf_frame;
         }
     }
     for (const auto &[sid, surf] : state->surfaces) {
         if (selected) break;
-        if (!surf.committed_dmabuf_frame.has_value()) continue;
+        if (!surf.committed_dmabuf_frame) continue;
         if (!state->capture_app_id && !state->capture_title) {
-            selected = &*surf.committed_dmabuf_frame;
+            selected = surf.committed_dmabuf_frame;
             break;
         }
         const auto toplevel_id = state->surface_to_toplevel.find(sid);
@@ -1231,23 +1265,17 @@ bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image) {
         const bool title_match =
             !state->capture_title || (top->second.title && *top->second.title == *state->capture_title);
         if (app_match && title_match) {
-            selected = &*surf.committed_dmabuf_frame;
+            selected = surf.committed_dmabuf_frame;
             break;
         }
     }
     if (!selected) return false;
 
-
-    int plane_count = 0;
-    for (const auto &plane : selected->planes) {
-        if (plane) ++plane_count;
-    }
-    // Multi-planar (usually YUV) buffers need GPU interop to decode.
-    if (plane_count != 1 || !selected->planes[0]) return false;
-
-    const auto &plane = *selected->planes[0];
-    return capture_dmabuf_plane(plane.fd, selected->width, selected->height, plane.stride, plane.modifier,
-        selected->format, plane.offset, image);
+    // Multi-plane (usually YUV) buffers are rejected by the adapter until the
+    // GPU conversion pipeline lands.
+    if (!capture_native(*selected, image)) return false;
+    if (surface) *surface = std::move(selected);
+    return true;
 }
 
 void set_capture_target(
@@ -1265,8 +1293,10 @@ std::vector<WindowInfo> list_windows(const std::shared_ptr<ConnState> &state) {
     const auto size_of = [&state](uint32_t sid) -> std::pair<int32_t, int32_t> {
         const auto it = state->surfaces.find(sid);
         if (it == state->surfaces.end()) return {0, 0};
-        if (it->second.committed_dmabuf_frame.has_value())
-            return {it->second.committed_dmabuf_frame->width, it->second.committed_dmabuf_frame->height};
+        if (it->second.committed_dmabuf_frame) {
+            const auto &desc = it->second.committed_dmabuf_frame->desc();
+            return {static_cast<int32_t>(desc.width), static_cast<int32_t>(desc.height)};
+        }
         if (it->second.committed_frame.has_value())
             return {it->second.committed_frame->width, it->second.committed_frame->height};
         return {0, 0};
@@ -1335,7 +1365,7 @@ std::vector<WindowInfo> list_windows(const std::shared_ptr<ConnState> &state) {
     uint64_t most_recent_seq = 0;
     for (const auto &[sid, surf] : state->surfaces) {
         if (listed.count(sid)) continue;
-        if (!surf.committed_frame.has_value() && !surf.committed_dmabuf_frame.has_value()) continue;
+        if (!surf.committed_frame.has_value() && !static_cast<bool>(surf.committed_dmabuf_frame)) continue;
         if (most_recent == 0 || surf.last_commit_seq >= most_recent_seq) {
             most_recent_seq = surf.last_commit_seq;
             most_recent = sid;
@@ -1348,7 +1378,7 @@ std::vector<WindowInfo> list_windows(const std::shared_ptr<ConnState> &state) {
     std::vector<std::pair<uint64_t, uint32_t>> rendered;
     for (const auto &[sid, surf] : state->surfaces) {
         if (listed.count(sid)) continue;
-        if (!surf.committed_frame.has_value() && !surf.committed_dmabuf_frame.has_value()) continue;
+        if (!surf.committed_frame.has_value() && !static_cast<bool>(surf.committed_dmabuf_frame)) continue;
         rendered.emplace_back(surf.last_commit_seq, sid);
     }
     std::sort(rendered.begin(), rendered.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
@@ -1411,14 +1441,15 @@ std::vector<SurfaceDebug> dump_surfaces(const std::shared_ptr<ConnState> &state)
             if (!info.app_id) info.app_id = meta->second.app_id;
             if (!info.title) info.title = meta->second.title;
         }
-        if (surf.committed_dmabuf_frame.has_value()) {
-            info.width = surf.committed_dmabuf_frame->width;
-            info.height = surf.committed_dmabuf_frame->height;
+        if (surf.committed_dmabuf_frame) {
+            const auto &desc = surf.committed_dmabuf_frame->desc();
+            info.width = static_cast<int32_t>(desc.width);
+            info.height = static_cast<int32_t>(desc.height);
         } else if (surf.committed_frame.has_value()) {
             info.width = surf.committed_frame->width;
             info.height = surf.committed_frame->height;
         }
-        info.has_frame = surf.committed_frame.has_value() || surf.committed_dmabuf_frame.has_value();
+        info.has_frame = surf.committed_frame.has_value() || static_cast<bool>(surf.committed_dmabuf_frame);
         info.last_commit_seq = surf.last_commit_seq;
         out.push_back(std::move(info));
     }
@@ -1434,8 +1465,8 @@ double input_scale(const std::shared_ptr<ConnState> &state, uint32_t surface_id)
         int32_t buffer_width = 0;
         const auto surface = state->surfaces.find(sid);
         if (surface != state->surfaces.end()) {
-            if (surface->second.committed_dmabuf_frame.has_value())
-                buffer_width = surface->second.committed_dmabuf_frame->width;
+            if (surface->second.committed_dmabuf_frame)
+                buffer_width = static_cast<int32_t>(surface->second.committed_dmabuf_frame->desc().width);
             else if (surface->second.committed_frame.has_value())
                 buffer_width = surface->second.committed_frame->width;
         }
@@ -1475,30 +1506,30 @@ double input_scale(const std::shared_ptr<ConnState> &state, uint32_t surface_id)
 
 namespace {
 
-/// Build a capture job from the primary committed DMA-BUF frame, duplicating
-/// the plane fd so it outlives the protocol message.
+/// Build a capture job from the primary committed DMA-BUF frame. The job holds
+/// the NativeBuf, which owns the duplicated plane fds for as long as needed.
 optional<CaptureJob> make_capture_job(const std::shared_ptr<ConnState> &state) {
     std::lock_guard lock(state->data_mutex);
-    const RetainedDmaBuf *selected = nullptr;
+    std::shared_ptr<const native_buf::NativeBuf> selected;
     for (const auto &[sid, surf] : state->surfaces) {
-        if (surf.committed_dmabuf_frame.has_value()) {
-            selected = &*surf.committed_dmabuf_frame;
+        if (surf.committed_dmabuf_frame) {
+            selected = surf.committed_dmabuf_frame;
             break;
         }
     }
-    if (!selected || !selected->planes[0]) return std::nullopt;
-    const auto &plane = *selected->planes[0];
-    if (plane.fd < 0) return std::nullopt;
-    const int dup_fd = ::dup(plane.fd);
-    if (dup_fd < 0) return std::nullopt;
+    if (!selected) return std::nullopt;
+
+    const native_buf::NativeBufDesc &desc = selected->desc();
+    if (desc.plane_count == 0) return std::nullopt;
+
     CaptureJob job;
-    job.fd = dup_fd;
-    job.width = selected->width;
-    job.height = selected->height;
-    job.format = selected->format;
-    job.modifier = plane.modifier;
-    job.stride = plane.stride;
-    job.offset = plane.offset;
+    job.surface = std::move(selected);
+    job.width = static_cast<int32_t>(desc.width);
+    job.height = static_cast<int32_t>(desc.height);
+    job.format = desc.native_format;
+    job.modifier = desc.planes[0].modifier;
+    job.stride = desc.planes[0].stride;
+    job.offset = desc.planes[0].offset;
     return job;
 }
 

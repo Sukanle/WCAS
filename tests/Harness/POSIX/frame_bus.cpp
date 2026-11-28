@@ -1,6 +1,12 @@
 // FrameBus fan-out/backpressure test. Uses the internal bus header so the
 // threading and queue policy are exercised, not just the ABIX contract.
 #include "SKL/WCAS/Private/Harness/POSIX/FrameBus.h"
+#include "SKL/WCAS/Private/Harness/POSIX/NativeFrame.h"
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
+
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 #include <assert.h>
 #include <chrono>
@@ -137,6 +143,22 @@ FrameSink make_sink(InterfaceRegistry<2> &registry, FakeSink &provider) {
 
 cv::Mat make_frame(int value) { return cv::Mat(4, 5, CV_8UC3, cv::Scalar(value, value, value)); }
 
+std::shared_ptr<const skl::wcas::impl::native_buf::NativeBuf> make_native_surface() {
+    using namespace skl::wcas::impl::native_buf;
+    const int fd = ::memfd_create("wcas-frame-bus-native", MFD_CLOEXEC);
+    assert(fd >= 0);
+    assert(::ftruncate(fd, 4'096) == 0);
+
+    NativeBufDesc desc;
+    desc.width = 5;
+    desc.height = 4;
+    desc.plane_count = 1;
+    desc.planes[0].stride = 20;
+    auto surface = skl::wcas::impl::native_buf::linux::DMABuf::adopt(desc, {fd, -1, -1, -1});
+    assert(surface);
+    return surface.value();
+}
+
 }   // namespace
 
 int main() {
@@ -204,6 +226,36 @@ int main() {
         bus.close();
         // The retained handle keeps the frame alive after the bus is closed.
         assert(retained.data[0] == 7);
+        assert(native_buffer(retained) == nullptr);
+        retained.release(retained.owner);
+    }
+
+    // A native surface travels with the frame and stays valid for the retained
+    // handle, so a GPU consumer can read the same buffer after the callback.
+    {
+        InterfaceRegistry<2> registry;
+        FakeSink provider(0, true);
+        auto sink = make_sink(registry, provider);
+        FrameBus bus;
+        SinkPolicy policy;
+        policy.overflow = SinkOverflow::LatestOnly;
+        auto id = bus.attach(std::move(sink), policy);
+        assert(id.has_value());
+
+        const auto surface = make_native_surface();
+        const auto *expected = surface.get();
+        bus.publish(make_frame(9), surface);
+        assert(provider.wait_for_frames(1, std::chrono::milliseconds(500)));
+        const auto retained = provider.retained();
+        assert(retained.native_buffer == expected);
+        assert(native_buffer(retained) == expected);
+        assert(native_buffer(retained)->desc().width == 5);
+        assert(native_buffer(retained)->desc().height == 4);
+
+        bus.close();
+        // The retained native buffer is still owned by the frame handle.
+        assert(native_buffer(retained) == expected);
+        assert(native_buffer(retained)->valid());
         retained.release(retained.owner);
     }
 

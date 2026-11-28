@@ -76,7 +76,7 @@ result<cv::Mat> capture_once(ControlledApp::Impl *impl) {
     if (impl->transport == Transport::wayland && !ensure_active_session_impl(impl))
         return code(errc::frame_capture_failed);
     auto frame = impl->capture->capture();
-    if (frame && impl->frames) impl->frames->publish(frame.value());
+    if (frame && impl->frames) impl->frames->publish(frame.value(), impl->capture->last_native());
     return frame;
 }
 
@@ -289,9 +289,11 @@ optional<cv::Size> ControlledApp::frame_size() const {
     const auto size_of = [&state](uint32_t surface_id) -> optional<cv::Size> {
         const auto it = state->surfaces.find(surface_id);
         if (it == state->surfaces.end()) return std::nullopt;
-        if (it->second.committed_dmabuf_frame.has_value())
-            if (const auto &frame = *it->second.committed_dmabuf_frame; frame.width > 0 && frame.height > 0)
-                return cv::Size{frame.width, frame.height};
+        if (it->second.committed_dmabuf_frame) {
+            const auto &desc = it->second.committed_dmabuf_frame->desc();
+            if (desc.width > 0 && desc.height > 0)
+                return cv::Size{static_cast<int32_t>(desc.width), static_cast<int32_t>(desc.height)};
+        }
         if (it->second.committed_frame.has_value())
             if (const auto &frame = *it->second.committed_frame; frame.width > 0 && frame.height > 0)
                 return cv::Size{frame.width, frame.height};

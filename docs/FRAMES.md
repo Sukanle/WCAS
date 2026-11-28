@@ -106,6 +106,28 @@ struct SinkStats {
 - 不调用 `retain` 的 sink 必须在回调返回前完成拷贝或处理；
 - `FrameView` 的 `owner/retain/release` 由 `FrameBus` 提供，模块 sink 不能自行 `free()` 或持有 `cv::Mat`。
 
+### 原生缓冲区
+
+`FrameView::native_buffer` 是不透明的进程内指针：
+
+- CPU 路径（shm / KMS / compositor / X11）为 `nullptr`；
+- DMA-BUF 路径指向私有 `native_buf::NativeBuf`；
+- 生命周期与 `data` 相同：跨越回调时需要先 `retain(owner)`，`release` 后失效；
+- 公共 sink 应忽略该字段；内部 GPU 消费者使用私有访问器：
+
+```cpp
+#include "SKL/WCAS/Private/Harness/POSIX/NativeFrame.h"
+
+SinkStatus on_frame(const FrameView *view) {
+    if (const auto *surface = native_buffer(*view)) {
+        // surface->desc() / surface->handle() ...
+    }
+    return SinkStatus::Accepted;
+}
+```
+
+该字段是私有扩展，不是稳定公共 ABI；模块化 sink 需要等 POD 原生帧描述与 owner handle 设计完成。
+
 ## 5. 当前限制
 
 - `on_state` 在帧尺寸变化时发射；`on_error` 在连续 capture 失败时发射一次（错误恢复后重新计数）。
@@ -116,7 +138,8 @@ struct SinkStats {
 
 ## 6. 相关
 
-- 实现：`src/skl/wcas/harness/frame_bus.{h,cpp}`
-- 契约：`include/skl/wcas/frame.h`
+- 实现：`src/SKL/WCAS/Private/Harness/POSIX/FrameBus.cpp`
+- 私有原生帧访问：`include/SKL/WCAS/Private/Harness/POSIX/NativeFrame.h`
+- 契约：`include/SKL/WCAS/Frame.h`
 - 测试：`tests/Harness/POSIX/frame_bus.cpp`
 - 计划与冻结状态：[INTERFACE.md](INTERFACE.md)

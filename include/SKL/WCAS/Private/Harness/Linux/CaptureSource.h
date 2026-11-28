@@ -6,6 +6,7 @@
 
 #include "SKL/WCAS/Capture.h"
 
+#include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
 #include "SKL/WCAS/Private/Harness/Linux/SessionContext.h"
 
 namespace WCAS_IMPL harness::linux {
@@ -22,6 +23,8 @@ public:
     CaptureRuntime &operator=(CaptureRuntime &&) = delete;
 
     [[nodiscard]] result<cv::Mat> capture() const;
+    /// Native buffer backing the latest capture, or null for CPU-only paths.
+    [[nodiscard]] std::shared_ptr<const native_buf::NativeBuf> last_native() const;
     [[nodiscard]] optional<cv::Size> frame_size() const;
     void set_target(const CaptureTarget &target);
 

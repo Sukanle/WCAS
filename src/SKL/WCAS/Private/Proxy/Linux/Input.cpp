@@ -88,7 +88,7 @@ uint32_t target_surface(const std::shared_ptr<ConnState> &state) {
         const auto &s = it->second;
         return s.committed_frame.has_value()
             || s.committed_buffer.has_value()
-            || s.committed_dmabuf_frame.has_value()
+            || s.committed_dmabuf_frame
             || s.committed_dmabuf.has_value();
     };
     // An explicitly selected window wins over the focus/commit heuristics so a
@@ -104,7 +104,7 @@ uint32_t target_surface(const std::shared_ptr<ConnState> &state) {
     for (const auto &[sid, surf] : state->surfaces) {
         if (!surf.committed_frame.has_value()
             && !surf.committed_buffer.has_value()
-            && !surf.committed_dmabuf_frame.has_value()
+            && !surf.committed_dmabuf_frame
             && !surf.committed_dmabuf.has_value())
             continue;
         if (best == 0 || surf.commit_count >= best_commits) {

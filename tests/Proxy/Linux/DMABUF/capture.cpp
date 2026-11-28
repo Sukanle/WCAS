@@ -293,16 +293,21 @@ int main() {
 
     {
         std::lock_guard lock(state->data_mutex);
-        assert(state->surfaces[surface_id].committed_dmabuf_frame.has_value());
-        assert(state->surfaces[surface_id].committed_dmabuf_frame->width == width);
-        assert(state->surfaces[surface_id].committed_dmabuf_frame->height == height);
+        assert(state->surfaces[surface_id].committed_dmabuf_frame);
+        assert(state->surfaces[surface_id].committed_dmabuf_frame->desc().width == width);
+        assert(state->surfaces[surface_id].committed_dmabuf_frame->desc().height == height);
     }
 
     // --- capture decodes BGRA and honours the plane offset/stride ---
     cv::Mat image;
     // One warm-up capture: the first call lazily initialises the shared Vulkan
     // device (opening driver fds), which must not count as a per-capture leak.
-    assert(skl::wcas::impl::proxy::linux::capture_dmabuf(state, image));
+    std::shared_ptr<const skl::wcas::impl::native_buf::NativeBuf> surface;
+    assert(skl::wcas::impl::proxy::linux::capture_dmabuf(state, image, &surface));
+    assert(surface);
+    assert(surface->valid());
+    assert(surface->desc().width == width);
+    assert(surface->desc().height == height);
     const int fds_before = open_fd_count();
     for (int i = 0; i < 20; ++i) {
         assert(skl::wcas::impl::proxy::linux::capture_dmabuf(state, image));

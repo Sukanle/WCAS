@@ -2,6 +2,8 @@
 
 #include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Types.h"
+#include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
+#include "SKL/WCAS/Private/Proxy/Linux/CaptureSnapshot.h"
 
 #include <memory>
 #include <mutex>
@@ -125,16 +127,6 @@ struct DmaBufBuffer {
     std::array<optional<DmaBufPlane>, 4> planes{};
 };
 
-/// A committed DMA-BUF frame, retained independently of the protocol buffer
-/// so capture still works after the client destroys the wl_buffer or the
-/// buffer params object. The plane FDs are duplicates owned by this struct.
-struct RetainedDmaBuf {
-    std::array<optional<DmaBufPlane>, 4> planes{};
-    int32_t width = 0;
-    int32_t height = 0;
-    uint32_t format = 0;
-};
-
 struct ToplevelState {
     uint32_t surface_id = 0;
     optional<std::string> app_id;
@@ -175,7 +167,10 @@ struct SurfaceState {
     optional<uint32_t> pending_dmabuf;
     optional<uint32_t> committed_dmabuf;
     optional<RetainedShm> committed_frame;
-    optional<RetainedDmaBuf> committed_dmabuf_frame;
+    /// A committed DMA-BUF snapshot. The buffer owns duplicated plane fds and
+    /// outlives the wl_buffer/params objects, so capture remains valid after
+    /// the client destroys or reuses the protocol buffer.
+    std::shared_ptr<const native_buf::NativeBuf> committed_dmabuf_frame;
     uint64_t commit_count = 0;
     /// Global commit counter value of this surface's most recent commit. Used
     /// to tell which of several rendering surfaces is the one the app is
@@ -254,7 +249,7 @@ struct ConnState {
     /// later-started child window (e.g. an in-game overlay) under control.
     uint32_t preferred_surface = 0;
     /// Latest frame produced by the background capture scheduler, if any.
-    optional<cv::Mat> pre_captured_frame;
+    optional<CaptureSnapshot> pre_captured_frame;
 
     // Input tracking
     uint32_t pointer_obj = 0;       // App-side wl_pointer object ID
@@ -311,7 +306,8 @@ private:
 };
 
 bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image);
-bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image);
+bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image,
+    std::shared_ptr<const native_buf::NativeBuf> *surface = nullptr);
 /// Ratio between a surface's buffer pixels (what capture returns) and its
 /// surface-local (logical) pixels used by wl_pointer. 1.0 when unknown.
 double input_scale(const std::shared_ptr<ConnState> &state, uint32_t surface_id);

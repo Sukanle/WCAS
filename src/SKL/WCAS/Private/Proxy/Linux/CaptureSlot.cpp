@@ -2,6 +2,7 @@
 #include <utility>
 
 #include "SKL/WCAS/Private/Proxy/Linux/CaptureSlot.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
 
 #include <fmt/base.h>
@@ -22,8 +23,15 @@ CaptureSlot::~CaptureSlot() { cleanup(); }
 bool CaptureSlot::start(CaptureJob job) {
     if (state_ != CaptureState::Free) return false;
 
+    int fd = job.fd;
+    if (fd < 0 && job.surface) {
+        const native_buf::NativeBufHandle handle = job.surface->handle(0);
+        if (handle.kind == native_buf::NativeBufKind::DmaBuf && handle.value <= INT32_MAX)
+            fd = static_cast<int>(handle.value);
+    }
+
     bool active = false;
-    const int sync_fd = export_dmabuf_sync_file(job.fd, &active);
+    const int sync_fd = export_dmabuf_sync_file(fd, &active);
     _job = std::move(job);
     _tick_start = std::chrono::steady_clock::now();
 
@@ -42,14 +50,18 @@ bool CaptureSlot::submit() {
     state_ = CaptureState::Submitted;
 
     cv::Mat image;
-    const bool ok = capture_dmabuf_plane(
-        _job->fd, _job->width, _job->height, _job->stride, _job->modifier, _job->format, _job->offset, image);
+    bool ok = false;
+    if (_job->surface)
+        ok = capture_native(*_job->surface, image);
+    else
+        ok = capture_dmabuf_plane(
+            _job->fd, _job->width, _job->height, _job->stride, _job->modifier, _job->format, _job->offset, image);
     state_ = CaptureState::GpuComplete;
     if (!ok) {
         reset();
         return false;
     }
-    _result = std::move(image);
+    _result = CaptureSnapshot{std::move(image), _job->surface};
     state_ = CaptureState::CpuProcessing;
     return true;
 }
@@ -62,7 +74,7 @@ bool CaptureSlot::check_timeout() {
     return true;
 }
 
-optional<cv::Mat> CaptureSlot::take_result() {
+optional<CaptureSnapshot> CaptureSlot::take_result() {
     if (state_ != CaptureState::CpuProcessing) return std::nullopt;
     auto result = std::move(_result);
     _result.reset();

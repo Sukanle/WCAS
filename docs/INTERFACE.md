@@ -27,10 +27,11 @@ WCAS 的后端不是一棵继承树：capture、输入、窗口、传输和帧�
 | 截图 provider      | `Private/Harness/Linux/CaptureSource.{h,cpp}`  | AutoCaptureSource / shm / DMA-BUF / KMS / grim / X11                                  |
 | 截图后端           | `Private/Capture/{,Linux/}`                    | `ScreenBackend` + `capture_first`；Linux grim/spectacle/gnome/KMS                     |
 | 合成器协议         | `Private/Compositor/Linux/`                    | X11/XComposite 抓取与窗口枚举、XWayland bridge                                        |
-| DMA-BUF 诊断       | `Private/DMABUF/Linux/`                        | `DMABUFSyncProbe`、ioctl/poll/io_uring 能力探针                                       |
+| DMA-BUF 描述       | `Private/NativeBuf/`                           | `NativeBuf` / `NativeBufDesc`；Linux `native_buf::linux::DMABuf`                      |
+| DMA-BUF 诊断       | `Private/NativeBuf/Linux/DMABufProbe.{h,cpp}`  | `DMABufSyncProbe`、ioctl/poll/io_uring 能力探针                                       |
 | DMA-BUF 解码       | `Private/Proxy/Linux/DMABUF/Decoder.h`         | `DmaBufDecoder` + Auto/Vulkan/EGL/Mmap                                                |
 | 推帧               | `include/SKL/WCAS/Frame.h`                     | `FrameSink` / `FrameView` / `SinkPolicy`                                              |
-| 推帧调度           | `Private/Harness/POSIX/FrameBus.{h,cpp}`       | per-sink mailbox、worker/shared dispatcher、背压                                      |
+| 推帧调度           | `Private/Harness/POSIX/FrameBus.{h,cpp}`       | per-sink mailbox、worker/shared dispatcher、背压；`NativeFrame.h` 提供原生缓冲区访问  |
 | 窗口枚举/几何      | `include/SKL/WCAS/Window.h`                    | `WindowEnumerator` / `WindowResolver`                                                 |
 | 窗口 runtime       | `Private/Harness/Linux/WindowSource.{h,cpp}`   | native proxy / X11 枚举，geometry 回退                                                |
 | 窗口几何后端       | `Private/Geometry/{,Linux/}`                   | `Resolver` + `find_window`；Linux sway/hyprland/xdotool、/proc 进程树                 |
@@ -70,7 +71,7 @@ namespace WCAS_IMPL geometry { ... }
 - `Private/Compositor/Linux/` → `compositor::linux`
 - `Private/IPC/POSIX/` → `ipc::posix`
 - `Private/SDM/POSIX/` → `sdm::posix`
-- `Private/DMABUF/Linux/` → `dmabuf::linux`
+- `Private/NativeBuf/Linux/` → `native_buf::linux`
 
 公共契约类型（`WindowResolver`、`CaptureSource` 等）仍位于 `skl::wcas`；只有公共类的成员定义保留在该命名空间，例如 `ControlledApp.cpp` / `ComputerUse.cpp`。
 

@@ -24,6 +24,7 @@ skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
 
 struct Frame {
     cv::Mat image;
+    std::shared_ptr<const native_buf::NativeBuf> surface;
     uint64_t sequence = 0;
     int64_t timestamp_ns = 0;
 };
@@ -67,6 +68,7 @@ private:
     void release(Frame *frame) {
         if (frame == nullptr) return;
         frame->image.release();
+        frame->surface.reset();
         frame->sequence = 0;
         frame->timestamp_ns = 0;
         std::lock_guard lock(_mutex);
@@ -161,6 +163,7 @@ FrameView make_view(FrameHandle *handle) {
     view.owner = handle;
     view.retain = &frame_retain;
     view.release = &frame_release;
+    view.native_buffer = frame.surface.get();
     return view;
 }
 
@@ -442,7 +445,7 @@ void FrameBus::detach(uint64_t id) {
     if (runtime) runtime->stop();
 }
 
-void FrameBus::publish(const cv::Mat &image) {
+void FrameBus::publish(const cv::Mat &image, std::shared_ptr<const native_buf::NativeBuf> surface) {
     if (!_impl || image.empty()) return;
     std::vector<std::shared_ptr<SinkRuntime>> targets;
     uint64_t sequence = 0;
@@ -460,6 +463,7 @@ void FrameBus::publish(const cv::Mat &image) {
     auto frame = _impl->pool->acquire();
     if (!frame) frame = std::make_shared<Frame>();   // pool exhausted: bounded fallback
     frame->image = image;                            // Mat copy is a refcount bump, not a pixel copy.
+    frame->surface = std::move(surface);
     frame->sequence = sequence;
     frame->timestamp_ns =
         std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
