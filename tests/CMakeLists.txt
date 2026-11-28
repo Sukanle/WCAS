@@ -39,7 +39,8 @@ wcas_add_test(process-host Harness/POSIX/process_host.cpp)
 
 # ---- 平台模块 ----
 wcas_add_test(window-geometry Geometry/Linux/window_geometry.cpp)
-wcas_add_test(dmabuf-probe DMABUF/Linux/probe.cpp)
+wcas_add_test(dmabuf-probe NativeBuf/Linux/probe.cpp)
+wcas_add_test(native-buf NativeBuf/Linux/dmabuf.cpp)
 wcas_add_test(kms-capture Capture/Linux/kms.cpp)
 wcas_add_test(sdm-channel SDM/POSIX/channel.cpp LIBS wcas-sdm)
 wcas_add_test(ipc-tests IPC/POSIX/ipc.cpp LIBS wcas-ipc)
@@ -54,6 +55,7 @@ wcas_add_test(proxy-input Proxy/Linux/input.cpp LIBS PkgConfig::XKBCOMMON)
 wcas_add_test(proxy-capture Proxy/Linux/capture.cpp)
 wcas_add_test(dmabuf-capture Proxy/Linux/DMABUF/capture.cpp)
 wcas_add_test(dmabuf-decoder Proxy/Linux/DMABUF/decoder.cpp)
+wcas_add_test(dmabuf-adapter Proxy/Linux/DMABUF/adapter.cpp)
 
 # Real-window integration tests launch the demo executables. The demo paths
 # are compile-time definitions so CTest works from any build directory.

@@ -1,6 +1,6 @@
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Error.h"
-#include "SKL/WCAS/Private/DMABUF/Linux/Probe.h"
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.h"
 #include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
 #include "SKL/WCAS/Private/IPC/POSIX/Server.h"
 #include "SKL/WCAS/Private/SDM/POSIX/Channel.h"
@@ -40,7 +40,7 @@
 namespace ipc = skl::wcas::impl::ipc::posix;
 namespace sdm = skl::wcas::impl::sdm::posix;
 using namespace skl::wcas::impl::harness::posix;
-using namespace skl::wcas::impl::dmabuf::linux;
+using namespace skl::wcas::impl::native_buf::linux;
 
 namespace {
 
@@ -196,7 +196,7 @@ int hyprctl_move_to_monitor(const std::string &cls, const std::string &monitor) 
 
 void run_dmabuf_probe(int fd) {
     fmt::print("\n═══ DMA-BUF 同步能力测试 (FD={}) ═══\n", fd);
-    DMABUFSyncProbe probe(fd);
+    DMABufSyncProbe probe(fd);
     fmt::print("{}", probe.run_all().report());
 }
 

@@ -8,7 +8,7 @@
 
 #include "SKL/WCAS/Private/Config.h"
 
-namespace WCAS_IMPL dmabuf::linux {
+namespace WCAS_IMPL native_buf::linux {
 
 /// Result of a single DMA-BUF sync probe.
 struct ProbeResult {
@@ -32,9 +32,9 @@ struct ProbeResults {
 /// Exercises `DMA_BUF_IOCTL_SYNC`, `DMA_BUF_IOCTL_EXPORT_SYNC_FILE` (READ /
 /// WRITE / READ|WRITE), `poll()` on both directions and the io_uring
 /// `POLL_ADD` single-shot and multishot paths. The caller owns `fd`.
-class DMABUFSyncProbe {
+class DMABufSyncProbe {
 public:
-    explicit DMABUFSyncProbe(int fd) noexcept
+    explicit DMABufSyncProbe(int fd) noexcept
         : _fd(fd) {}
 
     [[nodiscard]] std::string basic_info() const;
@@ -55,4 +55,4 @@ void track_dmabuf_fd(int fd);
 [[nodiscard]] std::vector<int> tracked_dmabuf_fds();
 void clear_tracked_dmabuf_fds();
 
-}   // namespace dmabuf::linux
+}   // namespace native_buf::linux

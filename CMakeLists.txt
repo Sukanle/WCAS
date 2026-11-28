@@ -204,7 +204,8 @@ add_library(
     src/SKL/WCAS/ControlledApp.cpp
     src/SKL/WCAS/ComputerUse.cpp
     src/SKL/WCAS/Controller.cpp
-    src/SKL/WCAS/Private/DMABUF/Linux/Probe.cpp
+    src/SKL/WCAS/Private/NativeBuf/Linux/DMABuf.cpp
+    src/SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.cpp
     src/SKL/WCAS/Private/Capture/Fallback.cpp
     src/SKL/WCAS/Private/Capture/Linux/Backends.cpp
     src/SKL/WCAS/Private/Capture/Linux/Compositor.cpp
@@ -226,6 +227,7 @@ add_library(
     src/SKL/WCAS/Private/Proxy/Linux/CaptureScheduler.cpp
     src/SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.cpp
     src/SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.cpp
     ${WCAS_WIRE_META_SOURCES}
     src/SKL/WCAS/Private/Harness/Linux/Session.cpp
     src/SKL/WCAS/Private/Harness/POSIX/ProcessHost.cpp

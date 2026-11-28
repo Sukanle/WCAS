@@ -22,6 +22,7 @@
 #endif
 
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Decoder.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
 
@@ -1014,6 +1015,19 @@ bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride
             ms, width, height);
     }
     return true;
+}
+
+result<DmaBufDecoded> decode_native(const native_buf::NativeBuf &surface) {
+    if (!surface.valid()) return decoder_error(errc::frame_capture_failed);
+
+    // The current decoder ABIX contract is single-plane; `to_legacy_desc`
+    // rejects multi-plane buffers explicitly instead of dropping planes.
+    auto descriptor = to_legacy_desc(surface.desc());
+    if (!descriptor) return boost::outcome_v2::failure(descriptor.error());
+
+    const auto &decoder = auto_decoder();
+    if (!decoder.valid()) return decoder_error(errc::feature_not_implemented);
+    return decoder.decode(&descriptor.value());
 }
 
 }   // namespace proxy::linux
