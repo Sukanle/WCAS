@@ -58,10 +58,42 @@ install(TARGETS wcas-demo-gl wcas-demo-vk RUNTIME DESTINATION ${CMAKE_INSTALL_BI
 # Optional Windows/Proton cross-build. Output and SDL3 cache live under the
 # root build tree, not in the source directory:
 #   ${CMAKE_CURRENT_BINARY_DIR}/windows
-add_custom_target(
-    wcas-demo-windows
+#
+# On Linux with zig available, the cross-build is part of the default target so
+# a normal demo build also produces the Windows/Proton executables.
+set(WCAS_DEMO_WINDOWS_ALL)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_program(ZIG_EXECUTABLE NAMES zig)
+    if(ZIG_EXECUTABLE)
+        set(WCAS_DEMO_WINDOWS_ALL ALL)
+        message(STATUS "Windows/Proton demos: automatic cross-build enabled (zig: ${ZIG_EXECUTABLE})")
+    else()
+        message(STATUS "Windows/Proton demos: zig not found; target stays manual")
+    endif()
+endif()
+
+set(WCAS_DEMO_WINDOWS_DIR "${CMAKE_CURRENT_BINARY_DIR}/windows")
+set(WCAS_DEMO_WINDOWS_OUTPUTS
+    "${WCAS_DEMO_WINDOWS_DIR}/wcas-demo-gl.exe" "${WCAS_DEMO_WINDOWS_DIR}/wcas-demo-vk.exe"
+    "${WCAS_DEMO_WINDOWS_DIR}/wcas-demo-d3d11.exe" "${WCAS_DEMO_WINDOWS_DIR}/wcas-demo-d3d12.exe"
+    "${WCAS_DEMO_WINDOWS_DIR}/SDL3.dll")
+file(
+    GLOB_RECURSE
+    WCAS_DEMO_WINDOWS_DEPS
+    CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.vert"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.frag"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.py")
+
+add_custom_command(
+    OUTPUT ${WCAS_DEMO_WINDOWS_OUTPUTS}
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/build-windows.py --build-dir
-            ${CMAKE_CURRENT_BINARY_DIR}/windows
+            ${WCAS_DEMO_WINDOWS_DIR}
+    DEPENDS ${WCAS_DEMO_WINDOWS_DEPS}
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMENT "Building Windows/Proton demo executables with Zig"
     VERBATIM)
+
+add_custom_target(wcas-demo-windows ${WCAS_DEMO_WINDOWS_ALL} DEPENDS ${WCAS_DEMO_WINDOWS_OUTPUTS})

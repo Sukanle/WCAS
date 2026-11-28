@@ -81,13 +81,13 @@ build/Release/demos/game/wcas-demo-vk --windows 2
 
 ## Windows / Proton
 
-使用 Zig 从 Linux 交叉构建，需要 `zig`、`python3` 和 `glslc`。构建目录由根 CMake 管理：
+使用 Zig 从 Linux 交叉构建，需要 `zig`、`python3` 和 `glslc`。在 Linux 上检测到 `zig` 时，`wcas-demo-windows` 会作为默认构建的一部分自动执行；也可以显式构建：
 
 ```bash
 cmake --build build/Release --target wcas-demo-windows
 ```
 
-输出在根构建树内：
+未安装 `zig` 时自动构建会跳过，target 仍可手动调用（需要自行保证 PATH 中有 `zig`）。输出在根构建树内：
 
 ```text
 build/Release/demos/game/windows/SDL3.dll
