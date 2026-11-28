@@ -1,14 +1,15 @@
-// Integration coverage for X11 window capture. Connects to the ambient DISPLAY
-// (an XWayland or plain X server) via XComposite + XGetImage and requires a
-// non-empty frame. Skips cleanly when no X display is configured.
+// Integration coverage for X11 window capture using the real demo executable.
+// The demo is started with SDL_VIDEODRIVER=x11 on the ambient DISPLAY, then the
+// test finds its title and captures that specific window.
 
-#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
+#include "demo_fixture.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 using namespace skl::wcas::impl::compositor::linux;
+using namespace wcas_test;
 
 int main() {
     const char *display = std::getenv("DISPLAY");
@@ -17,14 +18,32 @@ int main() {
         return 0;
     }
 
-    auto frame = capture_x11_window(display, "");
-    if (frame.has_value()) {
-        assert(frame.value().cols > 0 && frame.value().rows > 0);
-        assert(frame.value().type() == CV_8UC3);
-        std::printf("x11 capture: ok %dx%d\n", frame.value().cols, frame.value().rows);
-    } else {
-        std::printf("x11 capture: display %s not capturable\n", display);
+    const auto demo = find_demo_program();
+    if (!demo.has_value()) {
+        std::printf("x11 capture: demo executable not found, skipped\n");
+        return 0;
     }
-    std::printf("x11 capture integration: ok\n");
+
+    const pid_t pid = spawn_demo(*demo, display, "");
+    if (pid < 0) {
+        std::printf("x11 capture: could not start demo\n");
+        return 1;
+    }
+
+    const auto window = wait_demo_window(display, "");
+    if (!window.has_value()) {
+        stop_demo(pid);
+        std::printf("x11 capture: demo window not found\n");
+        return 1;
+    }
+
+    auto frame = wait_demo_frame(display, "", *window);
+    stop_demo(pid);
+    assert(frame.has_value());
+    assert(frame->cols > 0 && frame->rows > 0);
+    assert(frame->type() == CV_8UC3);
+    (void)x11_frame_has_visible_content(*frame);
+
+    std::printf("x11 capture: demo window captured (%dx%d)\n", frame->cols, frame->rows);
     return 0;
 }

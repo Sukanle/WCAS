@@ -336,6 +336,17 @@ if(BUILD_TESTING)
     wcas_add_test(input-injection tests/input_injection.cpp LIBS PkgConfig::XKBCOMMON)
     wcas_add_test(xwayland-fallback tests/xwayland_fallback.cpp LIBS PkgConfig::WAYLAND)
 
+    # Real-window integration tests launch the demo executables. The demo paths
+    # are compile-time definitions so CTest works from any build directory.
+    if(TARGET wcas-demo-gl AND TARGET wcas-demo-vk)
+        foreach(_wcas_demo_test x11-capture xwayland-bridge xwayland-fallback)
+            target_compile_definitions(
+                wcas-${_wcas_demo_test} PRIVATE WCAS_DEMO_GL="$<TARGET_FILE:wcas-demo-gl>"
+                                                WCAS_DEMO_VK="$<TARGET_FILE:wcas-demo-vk>")
+            add_dependencies(wcas-${_wcas_demo_test} wcas-demo-gl wcas-demo-vk)
+        endforeach()
+    endif()
+
     # ---- 脚本型冒烟测试（保留原样）----
     add_test(NAME wcas-cli-smoke COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_smoke.sh $<TARGET_FILE:proton-inject>)
 
