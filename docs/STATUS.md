@@ -27,7 +27,7 @@
 |  ✔   | CMake 包化与库拆分          | `wcas-core` 独立于 `wcas-ipc` / `wcas-sdm`；三个库均可选静态或动态构建；安装导出 `wcas-config.cmake`。           |
 |  /   | KMS 直接 ioctl              | 当前走 libdrmtap，真实捕获依赖外部 helper/权限，暂缓。                                                           |
 |  ✘   | WinAPI / Cocoa 后端         | 未开始。                                                                                                         |
-|  ✘   | 多平面 / YUV DMA-BUF        | 目前只支持单平面 RGB。                                                                                           |
+|  /   | 多平面 / YUV DMA-BUF        | EGL 已覆盖 NV12/NV21/I420/P010；YUV422/444 取决于驱动，显式色彩矩阵待续。                                        |
 
 ## 2. 阶段计划
 

@@ -350,6 +350,7 @@ void run() {
     const auto &image = state->pre_captured_frame->image;
     assert(state->pre_captured_frame->surface);
     assert(state->pre_captured_frame->surface->valid());
+    assert(!state->pre_captured_frame->backend.empty());
     assert(image.rows == height && image.cols == width);
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {

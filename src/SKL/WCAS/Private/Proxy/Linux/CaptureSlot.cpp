@@ -1,4 +1,5 @@
 #include <chrono>
+#include <string>
 #include <utility>
 
 #include "SKL/WCAS/Private/Proxy/Linux/CaptureSlot.h"
@@ -50,18 +51,19 @@ bool CaptureSlot::submit() {
     state_ = CaptureState::Submitted;
 
     cv::Mat image;
+    std::string backend;
     bool ok = false;
     if (_job->surface)
-        ok = capture_native(*_job->surface, image);
+        ok = capture_native(*_job->surface, image, &backend);
     else
-        ok = capture_dmabuf_plane(
-            _job->fd, _job->width, _job->height, _job->stride, _job->modifier, _job->format, _job->offset, image);
+        ok = capture_dmabuf_plane(_job->fd, _job->width, _job->height, _job->stride, _job->modifier, _job->format,
+            _job->offset, image, &backend);
     state_ = CaptureState::GpuComplete;
     if (!ok) {
         reset();
         return false;
     }
-    _result = CaptureSnapshot{std::move(image), _job->surface};
+    _result = CaptureSnapshot{std::move(image), _job->surface, std::move(backend)};
     state_ = CaptureState::CpuProcessing;
     return true;
 }

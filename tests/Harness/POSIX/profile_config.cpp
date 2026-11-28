@@ -24,6 +24,7 @@ int main() {
     const auto valid = write_config("valid", R"(
 version = 1
 default = "launcher"
+dmabuf_backend = "vk"
 
 [env]
 WINEPREFIX = "~/Games/hypergryph"
@@ -39,6 +40,7 @@ id = "game"
 type = "game"
 transport = "wayland"
 graphics = "vulkan"
+dmabuf_backend = "egl"
 command = "/tmp/Endfield.exe"
 dependencies = ["launcher"]
 launch = "parent-spoof"
@@ -48,10 +50,12 @@ helper = "/tmp/helper.exe"
     const auto config = load_profile_config(valid, error);
     assert(config.has_value());
     assert(config->default_profile == "launcher");
+    assert(config->dmabuf_backend == "vulkan");
     assert(config->global_env.size() == 1);
     assert(config->profiles.size() == 2);
     assert(config->profiles[1].dependencies.at(0) == "launcher");
     assert(config->profiles[1].launch == "parent-spoof");
+    assert(config->profiles[1].dmabuf_backend == "egl");
 
     const auto unknown = write_config("unknown", R"(
 [[profiles]]
@@ -73,6 +77,14 @@ command = "/tmp/b.exe"
 dependencies = ["a"]
 )");
     assert(!load_profile_config(cycle, error));
+
+    const auto invalid_backend = write_config("invalid-backend", R"(
+[[profiles]]
+id = "game"
+dmabuf_backend = "d3d"
+command = "/tmp/game.exe"
+)");
+    assert(!load_profile_config(invalid_backend, error));
 
     return 0;
 }

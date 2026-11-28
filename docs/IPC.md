@@ -82,17 +82,17 @@
 
 ### 4.2 截图与帧
 
-| 方法                 | 参数                    | 结果                                                    |
-| -------------------- | ----------------------- | ------------------------------------------------------- |
-| `capture`            | 无                      | `format:"png"`, `width`, `height`, `data`（base64 PNG） |
-| `capture_sdm`        | 无                      | SDM 元数据（见下）                                      |
-| `frames.subscribe`   | `fps`（1–240，默认 30） | SDM 元数据 + `fps`, `running:true`                      |
-| `frames.unsubscribe` | 无                      | SDM 元数据 + `running:false`                            |
-| `frames.status`      | 无                      | SDM 元数据                                              |
+| 方法                 | 参数                    | 结果                                                                                 |
+| -------------------- | ----------------------- | ------------------------------------------------------------------------------------ |
+| `capture`            | 无                      | `format:"png"`, `width`, `height`, `backend`（`VK`/`EGL`/...）, `data`（base64 PNG） |
+| `capture_sdm`        | 无                      | SDM 元数据（见下），并附带 `backend`                                                 |
+| `frames.subscribe`   | `fps`（1–240，默认 30） | SDM 元数据 + `fps`, `running:true`                                                   |
+| `frames.unsubscribe` | 无                      | SDM 元数据 + `running:false`                                                         |
+| `frames.status`      | 无                      | SDM 元数据                                                                           |
 
-SDM 元数据字段：`running`, `attempts`, `writes`, `errors`, `channel`, `seq`, `slot_count`, `slot_bytes`，有帧时还有 `width`, `height`, `stride`, `format`（`bgr8`/`bgra8`）。
+SDM 元数据字段：`running`, `attempts`, `writes`, `errors`, `channel`, `seq`, `slot_count`, `slot_bytes`，有帧时还有 `width`, `height`, `stride`, `format`（`bgr8`/`bgra8`）；已有采样时附带 `backend`（`VK`/`EGL`/`CPU` 等）。
 
-`capture` 返回 base64 编码的 PNG，适合单次截图；连续采集用 `frames.subscribe` + 共享内存通道（`wcasctl capture-sdm` 会打开该通道）。
+`capture` 返回 base64 编码的 PNG，适合单次截图；`backend` 是实际解码后端，DMA-BUF 路径会显示 `VK` 或 `EGL`，CPU 路径显示 `CPU`。连续采集用 `frames.subscribe` + 共享内存通道（`wcasctl capture-sdm` 会打开该通道）。
 
 SDM 通道正常销毁时会自动 `shm_unlink`。WCAS 启动时还会扫描 `/dev/shm/wcas-sdm-*`，清理创建者 PID 已退出且属于当前用户的遗留段；因此即使 WCAS 被 `SIGKILL`，下一次启动也会回收共享内存。
 

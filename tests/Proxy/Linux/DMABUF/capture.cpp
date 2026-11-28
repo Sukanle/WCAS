@@ -303,9 +303,11 @@ int main() {
     // One warm-up capture: the first call lazily initialises the shared Vulkan
     // device (opening driver fds), which must not count as a per-capture leak.
     std::shared_ptr<const skl::wcas::impl::native_buf::NativeBuf> surface;
-    assert(skl::wcas::impl::proxy::linux::capture_dmabuf(state, image, &surface));
+    std::string backend;
+    assert(skl::wcas::impl::proxy::linux::capture_dmabuf(state, image, &surface, &backend));
     assert(surface);
     assert(surface->valid());
+    assert(!backend.empty());
     assert(surface->desc().width == width);
     assert(surface->desc().height == height);
     const int fds_before = open_fd_count();

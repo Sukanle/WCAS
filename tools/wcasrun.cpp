@@ -200,6 +200,16 @@ void run_dmabuf_probe(int fd) {
     fmt::print("{}", probe.run_all().report());
 }
 
+/// Compact label for the capture path: Vulkan -> VK, EGL -> EGL, and every
+/// other source uppercased (`cpu` -> `CPU`, `shm` -> `SHM`, ...).
+std::string capture_backend_label(std::string backend) {
+    if (backend == "vulkan") return "VK";
+    if (backend == "egl") return "EGL";
+    for (char &ch : backend)
+        ch = static_cast<char>(::toupper(static_cast<unsigned char>(ch)));
+    return backend;
+}
+
 // ── option parsing ──────────────────────────────────────────────────────────
 
 optional<int> resolve_graphics_api(const boost::program_options::variables_map &vm, Options &options) {
@@ -514,6 +524,7 @@ bool apply_profile(Options &options, const ProfileConfig &config, const LaunchPr
         error = "profile '" + profile.id + "' has an empty command";
         return false;
     }
+    const std::string dmabuf_backend = !profile.dmabuf_backend.empty() ? profile.dmabuf_backend : config.dmabuf_backend;
 
     std::string mode = profile.mode;
     if (mode.empty()) {
@@ -616,6 +627,7 @@ bool apply_profile(Options &options, const ProfileConfig &config, const LaunchPr
         if (options.match_regex.empty()) options.match_regex = std::filesystem::path(command).filename().string();
         options.mode = "umu";
     }
+    if (!dmabuf_backend.empty()) ::setenv("WCAS_DMABUF_BACKEND", dmabuf_backend.c_str(), 1);
     return true;
 }
 
@@ -864,6 +876,8 @@ boost::json::object Shell::sdm_metadata() {
     result["attempts"] = _sdm_pump_attempts.load(std::memory_order_acquire);
     result["writes"] = _sdm_pump_writes.load(std::memory_order_acquire);
     result["errors"] = _sdm_pump_errors.load(std::memory_order_acquire);
+    const std::string backend = capture_backend_label(_session.app.last_capture_backend());
+    if (!backend.empty()) result["backend"] = backend;
     if (!_sdm_channel) return result;
     result["channel"] = _sdm_channel->name();
     result["seq"] = _sdm_channel->latest_seq();
@@ -1017,6 +1031,8 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
         result["format"] = "png";
         result["width"] = _frame.width;
         result["height"] = _frame.height;
+        const std::string backend = capture_backend_label(_session.app.last_capture_backend());
+        if (!backend.empty()) result["backend"] = backend;
         result["data"] =
             ipc::base64_encode(std::string_view(reinterpret_cast<const char *>(encoded.data()), encoded.size()));
         return ok(std::move(result));
@@ -1556,6 +1572,8 @@ void Shell::capture_screenshot(bool wait_fresh) {
     const auto path = std::filesystem::path(_options.output_dir) / name;
     cv::imwrite(path.string(), captured.value());
     auto log = std::format("saved {} ({}x{})", path.string(), captured.value().cols, captured.value().rows);
+    const std::string backend = capture_backend_label(_session.app.last_capture_backend());
+    if (!backend.empty()) log += fmt::format(" [{}]", backend);
     if (attempted) log += fmt::format("{}", fresh ? " fresh" : " stale");
     fmt::println("{}", log);
     _frame = cv::Size(captured.value().cols, captured.value().rows);

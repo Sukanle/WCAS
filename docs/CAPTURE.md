@@ -15,20 +15,26 @@
 
 `WCAS_DMABUF_BACKEND=auto|vulkan|egl`（默认 `auto`）。
 
-| 值       | 行为                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| `vulkan` | 只用 Vulkan 导入路径                                                                                 |
-| `egl`    | 只用 EGL/GBM 导入路径；失败即失败，不回退                                                            |
-| `auto`   | 按能力选：线性或 Vulkan 声明支持 → Vulkan；否则 EGL 广播了该格式+modifier → EGL；都不支持 → 明确拒绝 |
+| 值       | 行为                                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `vulkan` | 只用 Vulkan 导入路径                                                                                              |
+| `egl`    | 只用 EGL/GBM 导入路径；失败即失败，不回退                                                                         |
+| `auto`   | **EGL 优先**：EGL 广播了格式+modifier → EGL；否则 Vulkan 支持/线性 → Vulkan；再否则线性 mmap；都不支持 → 明确拒绝 |
 
 `auto` 的判定逻辑（`proxy/vulkan_dmabuf.cpp`）：
 
-```
+```text
+egl_selected = (backend==egl)
+            || (backend==auto && egl 可用 && egl 广播该格式+modifier)
+
 vulkan_legal = (backend==vulkan)
             || (backend==auto && (modifier 线性 || vulkan 声明支持该 modifier))
-选 EGL       = (backend==egl)
-            || (backend==auto && !vulkan_legal && egl 可用 && egl 广播该格式+modifier)
+
+顺序：
+  EGL → Vulkan → 线性 mmap → 明确拒绝
 ```
+
+EGL 作为截图首选，是因为它和合成器使用同一条 GBM/DRM 导入路径，对厂商压缩 modifier 的覆盖通常更完整；Vulkan 的 modifier 列表按设备/驱动/usage 逐项变化，不能假定“扩展存在 = 布局可用”。
 
 两条路都不满足、且 modifier 非线性时，**明确拒绝**而不是把垃圾当成功截图。
 
@@ -39,18 +45,116 @@ vulkan_legal = (backend==vulkan)
 
 关键认识：**`vkCreateImage` 或 DMA-BUF 导入成功 ≠ 像素正确。** 驱动可以接受一个它并不列出支持的 modifier，然后按错的布局解码，得到“像截图但花屏”的结果。因此 Vulkan 路径对未被声明支持的 modifier 会标 `modifier_supported=NO | pixels=unverified`，而不是谎称“OK”。
 
+### 统一能力表
+
+`Private/Proxy/Linux/DMABUF/Capability.h` 把 EGL 与 Vulkan 的能力合并为：
+
+```cpp
+struct SurfaceCapability {
+    bool egl_import, egl_sample, egl_convert;
+    bool vulkan_import, vulkan_sample;
+    bool conversion_supported;
+};
+```
+
+- 以 `(fourcc, plane_count, plane0..3 modifier)` 为键缓存；
+- EGL 的 import/sample/convert 与 Vulkan 的 import/sample 分开记录；
+- 失败结果也缓存，避免每帧重复查询驱动；
+- `auto` 使用能力表选择 EGL → Vulkan → 线性 mmap，而不是每帧临时探测；
+- 强制 `WCAS_DMABUF_BACKEND=vulkan` 仍会绕过 EGL 优先，只适合诊断。
+
 ## 为什么需要 EGL 后端
 
 NVIDIA 的帧缓冲压缩 surface（block-linear + `c != 0`）在 **Vulkan** 上： modifier 不在设备列表里，`transfer_src`/`sampled` 能力均为否 —— 于是 `vkCmdCopyImageToBuffer` 在没有受支持保证的布局上解码，产生固定的块状纹理（花屏）。
 
-同一个 surface 走 **EGL/GBM**（合成器自身用的路径）可以被正确解释。这里不是“EGL 更懂压缩”，而是 NVIDIA 对 EGL 导入提供了可用路径，对当前 Vulkan `VK_EXT_image_drm_format_modifier` 组合没有。EGL 后端因此是**兼容性路径**，不是“永远更快”。
+同一个 surface 走 **EGL/GBM**（合成器自身用的路径）可以被正确解释。这里不是“EGL 更懂压缩”，而是 NVIDIA 对 EGL 导入提供了可用路径，对当前 Vulkan `VK_EXT_image_drm_format_modifier` 组合没有。EGL 后端因此是**兼容性路径**，也是截图场景的默认优先路径。
 
-两条读回路径：
+## 跨厂商后端差异与 EGL 优先
+
+DMA-BUF modifier 由 Linux DRM UAPI 定义，但“能否正确导入/采样/回读”由用户态 GPU 驱动决定。NVIDIA、AMD、Intel 的实现并不对称，因此 `auto` 统一采用 **EGL 优先**。
+
+### NVIDIA
+
+已知最明确的案例是帧缓冲压缩 modifier：
+
+- Gamescope #492 的调试输出中，EGL/Weston 广播 `0x0300000000e08010..15`，而 Vulkan/Gamescope 只广播 `0x...606010..15`；
+- NVIDIA 工程师在评论中确认：**“Vulkan doesn't advertise compressed DRM format modifiers”**；
+- `0x0300000000e08014` 按 `DRM_FORMAT_MOD_NVIDIA_BLOCK_LINEAR_2D` 解码为 `c=1`（lossless framebuffer compression）、`k=8`（Turing compressed page kind）、`g=2`（Turing+）、`h=4`、`s=1`；
+- 本仓库实测该 modifier 在 Vulkan 查询中对 `TRANSFER_SRC`/`SAMPLED`/`COLOR_ATTACHMENT`/`TRANSFER_DST` 全部返回 `VK_ERROR_FORMAT_NOT_SUPPORTED`，但 `vkCreateImage` 仍成功并返回错误像素。
+
+相关公开记录：
+
+- [Gamescope #492](https://github.com/ValveSoftware/gamescope/issues/492)
+- [NVIDIA: Request for Gamescope and VK_EXT_image_drm_format_modifier](https://forums.developer.nvidia.com/t/request-for-gamescope-and-the-vk-ext-image-drm-format-modifier/208614)
+- [NVIDIA: EGL DMA-BUF export reports incorrect block height](https://forums.developer.nvidia.com/t/615-78-08-rtx-spark-n1x-egl-dma-buf-export-reports-incorrect-block-height-on-aarch64/389828)
+
+### AMD
+
+AMD 的 Vulkan 实现按驱动分化：
+
+- **RADV**（Mesa）实现了 `VK_EXT_image_drm_format_modifier`；
+- **AMDVLK**（AMD 官方开源用户态）长期缺少该扩展，见 [AMDVLK #317](https://github.com/GPUOpen-Drivers/AMDVLK/issues/317)；
+- RADV 的 DCC/tiled modifier 支持按 GPU 代际和 usage 变化，Mesa 仍在持续修 DCC/导入相关问题（例如 Mesa release notes 中的 RADV DCC 修复）。
+
+目前没有发现与 NVIDIA `0x0300000000e08014` 完全等价的“EGL 有、Vulkan 完全没有”广泛公开案例；但“modifier 支持随驱动/GPU/usage 不同”这一风险同样存在，所以 EGL 优先仍是更稳的截图策略。
+
+### Intel
+
+Intel ANV 也实现了 `VK_EXT_image_drm_format_modifier`，并支持 CCS（Color Control Surface）等压缩 modifier，但相关路径同样有持续修复：
+
+- Mesa 26.1.8 / 26.2.1 release notes：
+  - `anv: Refactor check on CCS modifiers`
+  - `anv: Set dedicated_only feature bit for CCS modifiers`
+  - `iris: Fix an assertion when importing dmabuf`
+
+来源：[Mesa 26.1.8](https://docs.mesa3d.org/relnotes/26.1.8.html)、[Mesa 26.2.1](https://docs.mesa3d.org/relnotes/26.2.1.html)。
+
+这说明 Intel 的 CCS/外部内存导入也存在“格式、modifier、usage、dedicated allocation”组合约束。它不像 NVIDIA 那样普遍缺失压缩 modifier，但不能假设所有 CCS modifier 在所有代际上都可 `TRANSFER_SRC`。
+
+### 统一策略
+
+```text
+截图（CPU 读回）：
+  EGL/GBM（优先，覆盖合成器同款压缩布局）
+    → Vulkan（EGL 不支持时）
+    → 线性 mmap（仅线性 RGB）
+    → 明确失败 / compositor 回退
+```
+
+原则：
+
+1. **EGL 优先，而不是 Vulkan 优先。** 截图是“把合成器已经能显示的 Surface 读回来”，EGL/GBM 与合成器路径一致，厂商压缩布局覆盖通常更完整。
+2. **Vulkan 必须逐 modifier/usage 查询。** 扩展存在、`vkCreateImage` 成功都不代表像素正确。
+3. **未声明支持的 modifier 不得返回“成功”像素。** 应拒绝或回退 EGL/合成器。
+4. **不跨设备复用能力表。** modifier 支持与具体 GPU、驱动版本绑定。
+
+### 两条读回路径
 
 - **Vulkan**：`vkCmdCopyImageToBuffer` → host-visible staging → CPU 解码。
 - **EGL**：`eglCreateImageKHR`（带 plane 的 fd/offset/pitch/modifier）→ `glEGLImageTargetTexture2DOES` → FBO → `glReadPixels(GL_RGBA)`。 EGLImage 把源缓冲区首行映射为 GL texel row 0，所以读回**不需要额外上下翻转**；读回是逻辑 RGBA，解码走 `R,G,B,A` 分支。
 
 导入**不复制**整张图（零拷贝导入）；但截图要交给 CPU 则必然有一次 GPU→CPU 读回，两种后端都一样。
+
+### 多平面 YUV
+
+多平面 DMA-BUF 不再走旧的单平面 `DmaBufDescriptor`，而是由 `NativeBuf` 保留 per-plane fd/offset/stride/modifier，`decode_native()` 直接选择 EGL：
+
+```text
+NativeBuf (NV12/NV21/I420/P010/...)
+    → eglCreateImageKHR(EGL_LINUX_DMA_BUF_EXT, plane0..planeN)
+    → glEGLImageTargetTexture2DOES(GL_TEXTURE_EXTERNAL_OES)
+    → GLES2 samplerExternalOES shader
+    → FBO + glReadPixels(RGBA)
+```
+
+- 支持 2–4 plane 的 YUV 格式：NV12/NV21、I420、YUV422、YUV444、P010；
+- 具体格式是否可用由驱动广播决定。本机实测：
+  - NVIDIA EGL：NV12/NV21/I420/P010 可用，YUV422/YUV444 **未广播**；
+  - Intel Mesa EGL：NV12/NV21/I420/YUV422/YUV444/P010 均被广播；
+- WCAS 的 EGL 后端当前绑定一个 render node（NVIDIA 优先），因此混合 GPU 系统上，Intel 产出的 YUV422/YUV444 能否被 WCAS 使用还取决于 EGL 设备选择；未做跨 GPU 自动切换；
+- 能力按 `(fourcc, plane_count, plane0..3.modifier)` 缓存，失败结果也缓存，避免每帧重复查询；
+- 目前依赖驱动完成 YUV→RGB 与范围转换；BT.601/709/2020、Limited/Full 的显式矩阵仍待后续接入；
+- 未被驱动广播的格式明确失败，不会回退到错误的单平面读取。
 
 ## 合成器回退（窗口对齐）
 
@@ -74,14 +178,17 @@ NVIDIA 的帧缓冲压缩 surface（block-linear + `c != 0`）在 **Vulkan** 上
 
 ## 环境变量
 
-| 变量                  |  默认  | 说明                          |
-| --------------------- | :----: | ----------------------------- |
-| `WCAS_DMABUF_BACKEND` | `auto` | `auto` / `vulkan` / `egl`     |
-| `WCAS_CAPTURE_TIMING` |   关   | 设 `1` 打开每次采集的计时日志 |
+| 变量                           |  默认  | 说明                                                            |
+| ------------------------------ | :----: | --------------------------------------------------------------- |
+| `WCAS_DMABUF_BACKEND`          | `auto` | `auto` / `vulkan` / `egl`                                       |
+| `WCAS_CAPTURE_TIMING`          |   关   | 设 `1` 打开每次采集的计时日志                                   |
+| `WCAS_DMABUF_ALLOW_UNVERIFIED` |   关   | 允许强制 Vulkan 返回未声明 modifier 的 `pixels=unverified` 像素 |
 
 ## 验证状态
 
-- 普通线性 RGB DMA-BUF：Vulkan/CPU 路径，测试覆盖。
+- 普通线性 RGB DMA-BUF：EGL/Vulkan/CPU 路径，测试覆盖。
+- NV12/NV21/I420/P010 多平面：EGL external texture + shader 路径已接入；具体格式取决于驱动广播，真实 surface 像素校验待补。
+- YUV422/YUV444：驱动广播时走同一 external texture 路径；本机 NVIDIA EGL 未广播，Intel Mesa EGL 广播，但 WCAS 当前只绑定一个 EGL render node，混合 GPU 需先解决设备选择。
 - NVIDIA 压缩 DMA-BUF：`auto` 路由到 EGL；实测 3D 游戏截图与合成器（`grim`）一致。
 - 未被任何后端声明支持的布局：明确拒绝，不输出花屏。
 - 窗口缓冲不可解码：窗口对齐回退到合成器截图。

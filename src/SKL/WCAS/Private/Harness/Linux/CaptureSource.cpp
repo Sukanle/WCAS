@@ -91,9 +91,13 @@ public:
     /// for CPU-only paths (shm / KMS / compositor / X11).
     [[nodiscard]] std::shared_ptr<const native_buf::NativeBuf> last_native() const { return _last_native; }
 
+    /// Decoder/source that produced the most recent successful capture.
+    [[nodiscard]] std::string last_backend() const { return _last_backend; }
+
 private:
     SessionContext *_state = nullptr;
     mutable std::shared_ptr<const native_buf::NativeBuf> _last_native;
+    mutable std::string _last_backend;
 
     [[nodiscard]] result<cv::Mat> capture_native() const;
     [[nodiscard]] result<cv::Mat> capture_x11() const;
@@ -144,7 +148,10 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
         std::lock_guard lock(session->data_mutex);
         if (session->pre_captured_frame.has_value()) {
             image = session->pre_captured_frame->image.clone();
-            if (!image.empty()) _last_native = session->pre_captured_frame->surface;
+            if (!image.empty()) {
+                _last_native = session->pre_captured_frame->surface;
+                _last_backend = session->pre_captured_frame->backend;
+            }
         }
     }
     if (!image.empty()) return cv::Mat{std::move(image)};
@@ -153,6 +160,7 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
     if (backend == CaptureKind::KMS) {
         auto frame = kms_screen(std::nullopt);
         if (!frame.has_value()) return code(errc::frame_capture_failed);
+        _last_backend = "kms";
         return cv::Mat{std::move(frame.value())};
     }
 
@@ -160,13 +168,25 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
     // buffer type (the game renders through DMA-BUF while a child overlay uses
     // wl_shm). Try both so switching windows keeps working.
     std::shared_ptr<const native_buf::NativeBuf> captured;
-    bool ok = backend == CaptureKind::DMABUF ? proxy::linux::capture_dmabuf(session, image, &captured)
-                                             : proxy::linux::capture_shm(session, image);
-    if (!ok)
-        ok = backend == CaptureKind::DMABUF ? proxy::linux::capture_shm(session, image)
-                                            : proxy::linux::capture_dmabuf(session, image, &captured);
+    std::string decoder;
+    bool ok = false;
+    if (backend == CaptureKind::DMABUF) {
+        ok = proxy::linux::capture_dmabuf(session, image, &captured, &decoder);
+        if (!ok) {
+            ok = proxy::linux::capture_shm(session, image);
+            if (ok) decoder = "shm";
+        }
+    } else {
+        ok = proxy::linux::capture_shm(session, image);
+        if (ok) {
+            decoder = "shm";
+        } else {
+            ok = proxy::linux::capture_dmabuf(session, image, &captured, &decoder);
+        }
+    }
     if (ok) {
         _last_native = std::move(captured);
+        _last_backend = std::move(decoder);
         return cv::Mat{std::move(image)};
     }
 
@@ -196,15 +216,22 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
     // grim takes compositor layout coordinates, so it stays aligned under
     // output scaling; KMS is the in-process fallback (its crop is in raw
     // framebuffer pixels). Both are window-scoped when `geometry` is known.
-    if (auto frame = capture_first(window_backends(), geometry); frame.has_value())
+    if (auto frame = capture_first(window_backends(), geometry); frame.has_value()) {
+        _last_backend = "compositor";
         return cv::Mat{std::move(frame.value())};
+    }
     return code(errc::frame_capture_failed);
 }
 
 result<cv::Mat> AutoCaptureSource::capture() const {
     if (!_state) return code(errc::frame_capture_failed);
     _last_native.reset();
-    if (_state->transport == Transport::xwayland) return capture_x11();
+    _last_backend.clear();
+    if (_state->transport == Transport::xwayland) {
+        auto frame = capture_x11();
+        if (frame) _last_backend = "x11";
+        return frame;
+    }
     return capture_native();
 }
 
@@ -291,6 +318,11 @@ result<cv::Mat> CaptureRuntime::capture() const {
 std::shared_ptr<const native_buf::NativeBuf> CaptureRuntime::last_native() const {
     if (!_impl) return {};
     return _impl->device.last_native();
+}
+
+std::string CaptureRuntime::last_backend() const {
+    if (!_impl) return {};
+    return _impl->device.last_backend();
 }
 
 optional<cv::Size> CaptureRuntime::frame_size() const {

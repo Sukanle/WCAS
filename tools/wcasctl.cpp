@@ -176,7 +176,10 @@ bool save_png(const boost::json::value &result, const std::string &output) {
         return false;
     }
     file.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-    fmt::println("saved {} ({} bytes)", output, bytes.size());
+    if (const auto it = object.find("backend"); it != object.end() && it->value().is_string())
+        fmt::println("saved {} ({} bytes) [{}]", output, bytes.size(), it->value().as_string().c_str());
+    else
+        fmt::println("saved {} ({} bytes)", output, bytes.size());
     return true;
 }
 
@@ -459,8 +462,14 @@ int main(int argc, char **argv) {
         }
         file.write(reinterpret_cast<const char *>(view.data), static_cast<std::streamsize>(view.size));
         channel->release(view);
-        fmt::println(
-            "saved {} ({} bytes, {}x{}, stride={})", path, frame_size, frame_width, frame_height, frame_stride);
+        if (const auto backend_it = result.as_object().find("backend");
+            backend_it != result.as_object().end() && backend_it->value().is_string()) {
+            fmt::println("saved {} ({} bytes, {}x{}, stride={}) [{}]", path, frame_size, frame_width, frame_height,
+                frame_stride, backend_it->value().as_string().c_str());
+        } else {
+            fmt::println(
+                "saved {} ({} bytes, {}x{}, stride={})", path, frame_size, frame_width, frame_height, frame_stride);
+        }
         return 0;
     }
     if (command == "stop") return 0;

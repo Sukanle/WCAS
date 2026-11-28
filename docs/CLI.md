@@ -47,11 +47,11 @@ IPC listening on /run/user/1000/wcas/12345.sock
 
 ### 截图
 
-| 命令               | 说明                 |
-| ------------------ | -------------------- |
-| `screenshot`, `ss` | 等待新帧后保存 PNG   |
-| `ss now`           | 立即保存当前帧       |
-| `ss raw`           | 保存最近一帧，不等待 |
+| 命令               | 说明                                                    |
+| ------------------ | ------------------------------------------------------- |
+| `screenshot`, `ss` | 等待新帧后保存 PNG，末尾显示 `[VK]` / `[EGL]` / `[CPU]` |
+| `ss now`           | 立即保存当前帧                                          |
+| `ss raw`           | 保存最近一帧，不等待                                    |
 
 输出文件由 `--output-dir` 控制，文件名自动递增。
 
@@ -136,6 +136,8 @@ wcasctl frames-subscribe 60             # 以 60 FPS 持续发布
 wcasctl frames-status
 wcasctl frames-unsubscribe
 ```
+
+`capture` / `capture-sdm` 成功后会打印实际采样后端，例如 `[VK]`、`[EGL]` 或 `[CPU]`。
 
 ### 输入
 

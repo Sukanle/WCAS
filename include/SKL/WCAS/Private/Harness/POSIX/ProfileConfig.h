@@ -22,6 +22,7 @@ struct LaunchProfile {
     std::string description;
     std::string transport = "auto";
     std::string graphics = "auto";
+    std::string dmabuf_backend;
     std::string capture_backend;
     std::string command;
     std::string match;
@@ -38,6 +39,7 @@ struct LaunchProfile {
 struct ProfileConfig {
     int version = 1;
     std::string default_profile;
+    std::string dmabuf_backend;
     std::vector<ProfileEnv> global_env;
     std::vector<LaunchProfile> profiles;
 };

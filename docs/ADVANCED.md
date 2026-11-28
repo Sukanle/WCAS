@@ -16,6 +16,36 @@
 
 因为原生 Vulkan 不经过 D3D，启动器可以使用 `opengl`/WineD3D，而它拉起的游戏仍走原生 Vulkan；前提是游戏命令行**不带** `-force-d3d11`。
 
+### DMA-BUF 解码后端（dmabuf_backend）
+
+`dmabuf_backend` 只控制 **WCAS 宿主进程**如何解码 DMA-BUF，映射到 `WCAS_DMABUF_BACKEND`：
+
+| 值              | 含义                                              |
+| --------------- | ------------------------------------------------- |
+| `auto`（默认）  | EGL 优先；EGL 不支持时按能力选 Vulkan 或线性 mmap |
+| `vulkan` / `vk` | 强制 Vulkan 导入/拷贝路径                         |
+| `egl` / `gl`    | 强制 EGL/GBM 路径；适合 NVIDIA 压缩 Surface       |
+
+它不影响 `graphics`（D3D 转译层），也不影响游戏自身是否使用 Vulkan。
+
+TOML 顶层默认值：
+
+```toml
+version = 1
+dmabuf_backend = "auto"
+```
+
+单个 profile 可以覆盖：
+
+```toml
+[[profiles]]
+id = "endfield"
+graphics = "vulkan"
+dmabuf_backend = "egl"
+```
+
+顶层配置作用于所有 profile；profile 内的值优先。运行后可用 `ss` / `capture` 返回的 `[VK]`、`[EGL]`、`[CPU]` 标签检查实际后端。
+
 ### DXVK / VKD3D（DX11 / DX12）
 
 `graphics = "dxvk"`（`--graphics-api dxvk`，默认）让 Proton 为整条进程树启用 D3D 转译：
@@ -312,16 +342,17 @@ key Alt-C            # 发送 Alt+C
 
 游戏窗口通常通过 DMA-BUF 提交 `wl_buffer`，其布局由 DRM modifier 描述（可能是厂商 tiled / block-linear，甚至带帧缓冲压缩）。WCAS 用环境变量选择解码后端：
 
-| 变量                  | 取值                            | 说明                                                               |
-| --------------------- | ------------------------------- | ------------------------------------------------------------------ |
-| `WCAS_DMABUF_BACKEND` | `auto`(默认) / `vulkan` / `egl` | DMA-BUF 解码后端                                                   |
-| `WCAS_CAPTURE_TIMING` | 设 `1` 打开                     | 每次采集打印 `[wcas] capture timing: backend=... <ms>`（默认关闭） |
+| 变量                           | 取值                            | 说明                                                               |
+| ------------------------------ | ------------------------------- | ------------------------------------------------------------------ |
+| `WCAS_DMABUF_BACKEND`          | `auto`(默认) / `vulkan` / `egl` | DMA-BUF 解码后端                                                   |
+| `WCAS_CAPTURE_TIMING`          | 设 `1` 打开                     | 每次采集打印 `[wcas] capture timing: backend=... <ms>`（默认关闭） |
+| `WCAS_DMABUF_ALLOW_UNVERIFIED` | 设 `1` 打开                     | 允许强制 Vulkan 返回未声明 modifier 的 `pixels=unverified` 像素    |
 
 三个后端：
 
 - **`vulkan`** —— `VK_EXT_image_drm_format_modifier` 显式导入 + `vkCmdCopyImageToBuffer` → staging → CPU 解码；只在设备为“该格式 + modifier + `TRANSFER_SRC`”声明支持时可用。
 - **`egl`** —— EGL/GBM（`EGL_EXT_image_dma_buf_import[_modifiers]`）导入 → GL 纹理 → FBO → `glReadPixels`。合成器同款路径，能解出 NVIDIA 帧缓冲压缩（modifier `c != 0`）的 surface。
-- **`auto`** —— 按**能力查询**选择：线性或 Vulkan 声明支持 → Vulkan；否则若 EGL 广播了该格式+modifier → EGL；两者都不支持则**明确拒绝**，不会把驱动在不支持的布局上解出的花屏当成成功。
+- **`auto`** —— **EGL 优先**：EGL 广播了该格式+modifier → EGL；否则线性或 Vulkan 声明支持 → Vulkan；再否则线性 mmap；两者都不支持则**明确拒绝**，不会把驱动在不支持的布局上解出的花屏当成成功。
 
 原则是“导入成功 ≠ 像素正确”：Vulkan 路径对未被声明支持的 modifier 会标 `modifier_supported=NO | pixels=unverified`，而不是谎称已验证。
 

@@ -65,6 +65,15 @@ namespace {
     return true;
 }
 
+[[nodiscard]] std::optional<std::string> normalize_dmabuf_backend(std::string value) {
+    std::transform(
+        value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (value == "auto") return "auto";
+    if (value == "vulkan" || value == "vk") return "vulkan";
+    if (value == "egl" || value == "gl") return "egl";
+    return std::nullopt;
+}
+
 [[nodiscard]] bool parse_profile(const toml::table &table, LaunchProfile &profile, std::string &error) {
     const auto id = string_value(table, "id");
     if (!id.has_value() || id->empty()) {
@@ -84,6 +93,14 @@ namespace {
     profile.description = string_value(table, "description").value_or("");
     profile.transport = string_value(table, "transport").value_or("auto");
     profile.graphics = string_value(table, "graphics").value_or("auto");
+    if (const auto value = string_value(table, "dmabuf_backend"); value.has_value()) {
+        const auto normalized = normalize_dmabuf_backend(*value);
+        if (!normalized) {
+            error = "profile '" + profile.id + "' has invalid dmabuf_backend (expected auto, vulkan/vk, egl/gl)";
+            return false;
+        }
+        profile.dmabuf_backend = *normalized;
+    }
     profile.capture_backend = string_value(table, "capture_backend").value_or("");
     profile.command = string_value(table, "command").value_or("");
     profile.match = string_value(table, "match").value_or(string_value(table, "match_regex").value_or(""));
@@ -178,6 +195,14 @@ std::optional<ProfileConfig> load_profile_config(const std::string &path, std::s
         }
     }
     config.default_profile = string_value(document, "default").value_or("");
+    if (const auto value = string_value(document, "dmabuf_backend"); value.has_value()) {
+        const auto normalized = normalize_dmabuf_backend(*value);
+        if (!normalized) {
+            error = "invalid dmabuf_backend (expected auto, vulkan/vk, egl/gl)";
+            return std::nullopt;
+        }
+        config.dmabuf_backend = *normalized;
+    }
     if (!env_table(document, config.global_env, error)) return std::nullopt;
 
     const auto *profiles = document.get("profiles");

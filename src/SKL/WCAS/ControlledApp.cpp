@@ -76,7 +76,10 @@ result<cv::Mat> capture_once(ControlledApp::Impl *impl) {
     if (impl->transport == Transport::wayland && !ensure_active_session_impl(impl))
         return code(errc::frame_capture_failed);
     auto frame = impl->capture->capture();
-    if (frame && impl->frames) impl->frames->publish(frame.value(), impl->capture->last_native());
+    if (frame) {
+        impl->last_capture_backend = impl->capture->last_backend();
+        if (impl->frames) impl->frames->publish(frame.value(), impl->capture->last_native());
+    }
     return frame;
 }
 
@@ -233,6 +236,12 @@ result<cv::Mat> ControlledApp::capture() const {
     if (!_impl) return code(errc::frame_capture_failed);
     std::lock_guard lock(_impl->capture_mutex);
     return capture_once(_impl.get());
+}
+
+std::string ControlledApp::last_capture_backend() const {
+    if (!_impl) return {};
+    std::lock_guard lock(_impl->capture_mutex);
+    return _impl->last_capture_backend;
 }
 
 result<uint64_t> ControlledApp::attach_frame_sink(FrameSink sink, SinkPolicy policy) {

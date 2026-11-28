@@ -5,6 +5,7 @@
 #include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
 
 #include <memory>
+#include <string>
 
 namespace WCAS_IMPL proxy::linux {
 
@@ -13,6 +14,8 @@ namespace WCAS_IMPL proxy::linux {
 struct CaptureSnapshot {
     cv::Mat image;
     std::shared_ptr<const native_buf::NativeBuf> surface;
+    /// Decoder that produced `image` (`vulkan`, `egl`, `cpu`, `shm`, ...).
+    std::string backend;
 };
 
 }   // namespace proxy::linux

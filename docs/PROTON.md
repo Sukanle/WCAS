@@ -79,6 +79,8 @@ windowrulev2 = center, class:^(wcas-launcher)$
 | `WCAS_DMABUF_BACKEND`                          | `auto`          | DMA-BUF 后端：`auto` / `vulkan` / `egl` |
 | `WCAS_CAPTURE_TIMING`                          | 关              | 设 `1` 打印每次采集耗时                 |
 
+TOML profile 可用 `dmabuf_backend = "auto|vulkan|egl"`（`vk`/`gl` 也可）配置同一项，顶层默认、profile 覆盖，详见 [ADVANCED.md](ADVANCED.md)。
+
 ## 集成机制
 
 ### 私有 seat
@@ -87,11 +89,11 @@ windowrulev2 = center, class:^(wcas-launcher)$
 
 ### 捕获后端（按能力选，自动回退）
 
-| 优先级 | 后端                    | 说明                                                                                                                                                           | 需特权          |
-| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| ★★★    | **DMA-BUF**             | 两条导入路径：**Vulkan**（`VK_EXT_image_drm_format_modifier`）与 **EGL/GBM**（`EGL_EXT_image_dma_buf_import[_modifiers]`），按设备能力选择；高效，可后台不抢占 | 无              |
-| ★★     | **DRM/KMS (libdrmtap)** | 从内核 DRM 子系统读最终合成帧缓冲，按窗口几何裁剪；**需权限且抢占前端显示**                                                                                    | `CAP_SYS_ADMIN` |
-| ★      | **wl_shm**              | 读代理的共享内存缓冲，适用于软件渲染；兼容好但性能差                                                                                                           | 无              |
+| 优先级 | 后端                    | 说明                                                                                                                                                                   | 需特权          |
+| ------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| ★★★    | **DMA-BUF**             | 两条导入路径：**EGL/GBM**（`EGL_EXT_image_dma_buf_import[_modifiers]`，优先）与 **Vulkan**（`VK_EXT_image_drm_format_modifier`，EGL 不支持时回退）；高效，可后台不抢占 | 无              |
+| ★★     | **DRM/KMS (libdrmtap)** | 从内核 DRM 子系统读最终合成帧缓冲，按窗口几何裁剪；**需权限且抢占前端显示**                                                                                            | `CAP_SYS_ADMIN` |
+| ★      | **wl_shm**              | 读代理的共享内存缓冲，适用于软件渲染；兼容好但性能差                                                                                                                   | 无              |
 
 > 若 DMA-BUF 失败，自动回退到 DRM/KMS → wl_shm。窗口自身缓冲无法解码时，**窗口对齐**回退到合成器截图（grim / KMS），不会返回整屏。
 
@@ -144,7 +146,7 @@ flowchart LR
 
 ### 压缩 surface 走 EGL/GBM
 
-NVIDIA 帧缓冲压缩（DRM modifier 的 `c` 字段非零）在 Vulkan 导入上既不被列出、也不支持 `TRANSFER_SRC`/`SAMPLED`，只能经 **EGL/GBM**（合成器同款路径）解出。`auto` 按能力查询选后端，两者都不支持时**明确拒绝**而非输出花屏；细节见 [CAPTURE.md](CAPTURE.md)。
+NVIDIA 帧缓冲压缩（DRM modifier 的 `c` 字段非零）在 Vulkan 导入上既不被列出、也不支持 `TRANSFER_SRC`/`SAMPLED`，只能经 **EGL/GBM**（合成器同款路径）解出。`auto` 以 EGL 为优先，EGL 不支持时再尝试 Vulkan/线性回退；两者都不支持时**明确拒绝**而非输出花屏；细节见 [CAPTURE.md](CAPTURE.md)。
 
 ## CLI 操作
 

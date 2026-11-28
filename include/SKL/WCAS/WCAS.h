@@ -118,6 +118,9 @@ public:
     void set_capture_backend(CaptureKind backend);
     void set_capture_target(CaptureTarget target);
     [[nodiscard]] result<cv::Mat> capture() const;
+    /// Decoder/source behind the latest successful capture: `vulkan`, `egl`,
+    /// `cpu`, `shm`, `kms`, `x11`, `compositor`, or empty before the first one.
+    [[nodiscard]] std::string last_capture_backend() const;
 
     [[nodiscard]] optional<cv::Size> frame_size() const;
     [[nodiscard]] optional<CursorPosition> cursor_position() const;

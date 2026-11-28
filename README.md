@@ -44,7 +44,7 @@ flowchart LR
 
 WCAS 启动一个目标应用，并在它与合成器之间插入私有 Wayland 代理，从而可以：
 
-- **捕获窗口画面** —— `wl_shm` 或 DMA-BUF（Vulkan 导入优先，线性 mmap 回退）
+- **捕获窗口画面** —— `wl_shm` 或 DMA-BUF（EGL/GBM 优先，Vulkan/线性 mmap 回退）
 - **注入输入** —— 鼠标移动/点击/长按滑动/滚轮、按键与组合键、Unicode 文本
 - **枚举与切换窗口** —— 一个应用的多进程、多 surface 窗口均可列出并指定目标
 - **跟踪几何与光标** —— frame 像素与 surface 逻辑像素之间的正确换算
@@ -222,7 +222,7 @@ WCAS 的输入、截图、DMA-BUF 解码、窗口、推帧、进程/会话和启
 ### 已实现（Linux / Wayland + XWayland）
 
 - **协议感知代理** —— 翻译 core Wayland 与 47 个扩展协议接口，处理 `new_id`、`SCM_RIGHTS` FD 转发、双向对象 ID 映射、registry allowlist/denylist
-- **截图** —— `wl_shm`（mmap ARGB/XRGB）；DMA-BUF 通过 `DmaBufDecoder` 契约按能力选 Vulkan / EGL+GBM / 线性 mmap，无法解码时窗口对齐回退到合成器截图（见 [docs/CAPTURE.md](docs/CAPTURE.md)）；后台采集在独立线程运行，不阻塞 Wayland 消息转发
+- **截图** —— `wl_shm`（mmap ARGB/XRGB）；DMA-BUF 通过 `DmaBufDecoder` 契约按能力选 EGL+GBM / Vulkan / 线性 mmap（EGL 优先），无法解码时窗口对齐回退到合成器截图（见 [docs/CAPTURE.md](docs/CAPTURE.md)）；后台采集在独立线程运行，不阻塞 Wayland 消息转发
 - **推帧消费** —— `FrameSink` / `FrameBus`：push 式帧 fan-out、per-sink worker/ shared dispatcher、LatestOnly/有界队列/背压与帧池（见 [docs/FRAMES.md](docs/FRAMES.md)）
 - **输入注入** —— native：keymap（xkbcommon）解析按键/修饰键、Unicode 文本（优先 text-input-v3）、pointer / scroll / drag、长按、长按滑动、二维拖动；XWayland：Xlib + XTest 的 `X11InputDevice` 实现同一 `PointerController` / `KeyboardController` 契约；指针锁定游戏经 `zwp_relative_pointer_v1` 注入相对位移
 - **窗口管理** —— `WindowEnumerator` / `WindowResolver` 枚举进程树内全部窗口（含同一进程的多条 Wayland 连接）、按 index 或平台中性 `TargetId` 切换目标、标注窗口来源（toplevel / subsurface / bare）
@@ -237,7 +237,7 @@ WCAS 的输入、截图、DMA-BUF 解码、窗口、推帧、进程/会话和启
 | --------------------- | --------------------------------------------------------------------------------------- |
 | WinAPI 后端           | 计划中，未开始                                                                          |
 | Cocoa 后端            | 计划中，未开始                                                                          |
-| 多平面 / YUV DMA-BUF  | `DmaBufDecoder` 目前只支持单平面 RGB                                                    |
+| 多平面 / YUV DMA-BUF  | EGL 已覆盖 NV12/NV21/I420/P010；YUV422/444 取决于驱动，显式色彩矩阵待续                 |
 | KMS 抓取              | 已作为合成器回退接入（需 libdrmtap 与 `CAP_SYS_ADMIN`）；改为直接 DRM/KMS ioctl 暂缓    |
 | X11 TargetId capture  | XWayland 输入已接入；按 `TargetId` 选择 X11 窗口捕获尚未完成                            |
 | X11 焦点/激活         | XWayland 当前 `FocusBackend::available() == false`                                      |

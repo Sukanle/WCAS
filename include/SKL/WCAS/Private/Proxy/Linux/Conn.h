@@ -307,7 +307,7 @@ private:
 
 bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image);
 bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image,
-    std::shared_ptr<const native_buf::NativeBuf> *surface = nullptr);
+    std::shared_ptr<const native_buf::NativeBuf> *surface = nullptr, std::string *backend = nullptr);
 /// Ratio between a surface's buffer pixels (what capture returns) and its
 /// surface-local (logical) pixels used by wl_pointer. 1.0 when unknown.
 double input_scale(const std::shared_ptr<ConnState> &state, uint32_t surface_id);

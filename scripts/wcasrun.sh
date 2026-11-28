@@ -82,7 +82,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="${SCRIPT_DIR}"
+PROJECT_DIR="${SCRIPT_DIR}/.."
 
 # --------------- 日志设置 ---------------
 LOG_DIR="${LOG_DIR:-/tmp/WCAS-logs}"

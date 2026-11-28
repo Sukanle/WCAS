@@ -1234,8 +1234,8 @@ bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image) {
     return true;
 }
 
-bool capture_dmabuf(
-    const std::shared_ptr<ConnState> &state, cv::Mat &image, std::shared_ptr<const native_buf::NativeBuf> *surface) {
+bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image,
+    std::shared_ptr<const native_buf::NativeBuf> *surface, std::string *backend) {
     if (!state) return false;
     std::lock_guard lock(state->data_mutex);
 
@@ -1273,7 +1273,7 @@ bool capture_dmabuf(
 
     // Multi-plane (usually YUV) buffers are rejected by the adapter until the
     // GPU conversion pipeline lands.
-    if (!capture_native(*selected, image)) return false;
+    if (!capture_native(*selected, image, backend)) return false;
     if (surface) *surface = std::move(selected);
     return true;
 }

@@ -8,6 +8,11 @@
 version = 1
 default = "hypergryph-launcher"
 
+# Optional host-side DMA-BUF decoder for every profile:
+#   "auto" (default) | "vulkan"/"vk" | "egl"/"gl"
+# Per-profile `dmabuf_backend = "..."` overrides this value.
+# dmabuf_backend = "auto"
+
 [env]
 WINEPREFIX = '~/Games/hypergryph'
 PROTONPATH = '~/.local/share/Steam/compatibilitytools.d/DW-Proton Latest'

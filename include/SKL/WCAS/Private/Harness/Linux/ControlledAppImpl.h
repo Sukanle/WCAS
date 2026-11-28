@@ -47,6 +47,8 @@ struct ControlledApp::Impl : SessionContext {
 
     /// Serializes capture-path state (session selection, backend, target).
     mutable std::recursive_mutex capture_mutex;
+    /// Backend that produced the latest successful capture.
+    std::string last_capture_backend;
     /// Background capture pump state. Kept separate from capture_mutex so
     /// stop_frame_pump() can join without holding the capture lock.
     std::mutex pump_mutex;
