@@ -11,8 +11,8 @@
 namespace WCAS_IMPL harness::linux {
 namespace {
 
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 class NativeStrategy {
@@ -54,8 +54,8 @@ static_assert(std::size(kXWaylandMethods) == LaunchStrategyTraits::signatures.si
 constexpr auto kNativeType = skl::abix::model::canonical_type_id("skl::wcas::NativeLaunchStrategy");
 constexpr auto kXWaylandType = skl::abix::model::canonical_type_id("skl::wcas::XWaylandLaunchStrategy");
 
-InterfaceStatus register_launch_strategies(InterfaceRegistry<4> &registry) {
-    InterfaceStatus status = registry.add({LaunchStrategyTraits::id, kNativeType, kNativeMethods,
+skl::abix::Status register_launch_strategies(InterfaceCatalog<4> &registry) {
+    skl::abix::Status status = registry.add({LaunchStrategyTraits::id, kNativeType, kNativeMethods,
         static_cast<uint32_t>(std::size(kNativeMethods)), LaunchStrategyTraits::version, 0});
     if (status != InterfaceStatus::ok) return status;
     return registry.add({LaunchStrategyTraits::id, kXWaylandType, kXWaylandMethods,
@@ -66,10 +66,10 @@ struct StrategyRegistry {
     StrategyRegistry() {
         if (register_launch_strategies(registry) != InterfaceStatus::ok) return;
     }
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
 };
 
-const InterfaceRegistry<4> &strategy_registry() {
+const InterfaceCatalog<4> &strategy_registry() {
     static const StrategyRegistry holder;
     return holder.registry;
 }

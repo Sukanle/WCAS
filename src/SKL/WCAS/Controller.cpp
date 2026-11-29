@@ -31,8 +31,8 @@ using namespace impl::compositor::linux;
 
 namespace {
 
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
@@ -636,8 +636,8 @@ static_assert(std::size(kX11KeyboardMethods) == KeyboardControllerTraits::signat
 
 constexpr auto kX11InputType = skl::abix::model::canonical_type_id("skl::wcas::X11InputDevice");
 
-InterfaceStatus register_x11_input(InterfaceRegistry<8> &registry) {
-    InterfaceStatus status = registry.add({DeviceInfoTraits::id, kX11InputType, kX11InfoMethods,
+skl::abix::Status register_x11_input(InterfaceCatalog<8> &registry) {
+    skl::abix::Status status = registry.add({DeviceInfoTraits::id, kX11InputType, kX11InfoMethods,
         static_cast<uint32_t>(std::size(kX11InfoMethods)), DeviceInfoTraits::version, 0});
     if (status != InterfaceStatus::ok) return status;
 
@@ -651,8 +651,8 @@ InterfaceStatus register_x11_input(InterfaceRegistry<8> &registry) {
 
 constexpr auto kKeyboardMouseType = skl::abix::model::canonical_type_id("skl::wcas::KeyboardMouse");
 
-InterfaceStatus register_keyboard_mouse(InterfaceRegistry<8> &registry) {
-    InterfaceStatus status = registry.add(SKL_ABIX_INTERFACE_IMPLEMENTATION(DeviceInfo, kKeyboardMouseType, 0));
+skl::abix::Status register_keyboard_mouse(InterfaceCatalog<8> &registry) {
+    skl::abix::Status status = registry.add(SKL_ABIX_INTERFACE_IMPLEMENTATION(DeviceInfo, kKeyboardMouseType, 0));
     if (status != InterfaceStatus::ok) return status;
 
     status = registry.add(SKL_ABIX_INTERFACE_IMPLEMENTATION(PointerController, kKeyboardMouseType, 0));
@@ -664,9 +664,9 @@ InterfaceStatus register_keyboard_mouse(InterfaceRegistry<8> &registry) {
 // The registry only describes providers: it maps (concrete TypeId, interface,
 // version) to static adapter tables. It holds no per-object state, so one
 // process-wide instance is enough. Keeping it out of Controller::Impl avoids
-// 464 bytes per controller; it is only needed while binding.
+// 1496 bytes per controller; it is only needed while binding.
 //
-// InterfaceRegistry is neither copyable nor movable (it owns an atomic lookup
+// InterfaceCatalog is neither copyable nor movable (it owns an atomic lookup
 // counter), so initialize it in place through a small holder. The holder's
 // constructor runs during thread-safe function-local static initialization;
 // afterwards the registry is read-only.
@@ -678,10 +678,10 @@ struct ControllerRegistry {
         // (void)register_gamepad(registry);
     }
 
-    InterfaceRegistry<8> registry;
+    InterfaceCatalog<8> registry;
 };
 
-const InterfaceRegistry<8> &controller_registry() {
+const InterfaceCatalog<8> &controller_registry() {
     static const ControllerRegistry holder;
     return holder.registry;
 }

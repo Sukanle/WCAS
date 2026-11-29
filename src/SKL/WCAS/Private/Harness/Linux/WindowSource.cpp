@@ -20,8 +20,8 @@ using namespace compositor::linux;
 
 namespace {
 
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
@@ -124,8 +124,8 @@ static_assert(std::size(WindowResolverMethods) == WindowResolverTraits::signatur
 
 constexpr auto kAutoWindowType = skl::abix::model::canonical_type_id("skl::wcas::AutoWindowProvider");
 
-InterfaceStatus register_window_provider(InterfaceRegistry<4> &registry) {
-    InterfaceStatus status = registry.add(SKL_ABIX_INTERFACE_IMPLEMENTATION(WindowEnumerator, kAutoWindowType, 0));
+skl::abix::Status register_window_provider(InterfaceCatalog<4> &registry) {
+    skl::abix::Status status = registry.add(SKL_ABIX_INTERFACE_IMPLEMENTATION(WindowEnumerator, kAutoWindowType, 0));
     if (status != InterfaceStatus::ok) return status;
     return registry.add(SKL_ABIX_INTERFACE_IMPLEMENTATION(WindowResolver, kAutoWindowType, 0));
 }
@@ -134,10 +134,10 @@ struct WindowRegistry {
     WindowRegistry() {
         if (register_window_provider(registry) != InterfaceStatus::ok) return;
     }
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
 };
 
-const InterfaceRegistry<4> &window_registry() {
+const InterfaceCatalog<4> &window_registry() {
     static const WindowRegistry holder;
     return holder.registry;
 }

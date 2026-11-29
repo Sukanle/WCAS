@@ -767,8 +767,8 @@ bool capture_timing_enabled() {
     return enabled;
 }
 
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 skl::epcd::ErrorCode decoder_error(errc value) { return make_error_code(value); }
@@ -991,7 +991,7 @@ constexpr auto kEglType = skl::abix::model::canonical_type_id("skl::wcas::EglDMA
 constexpr auto kMmapType = skl::abix::model::canonical_type_id("skl::wcas::MmapDMABufDecoder");
 constexpr auto kAutoType = skl::abix::model::canonical_type_id("skl::wcas::AutoDMABufDecoder");
 
-InterfaceStatus register_dmabuf_decoders(InterfaceRegistry<8> &registry) {
+skl::abix::Status register_dmabuf_decoders(InterfaceCatalog<8> &registry) {
     const auto add = [&](const auto &type, const InterfaceMethod *methods, size_t count) {
         return registry.add(
             {DMABufDecoderTraits::id, type, methods, static_cast<uint32_t>(count), DMABufDecoderTraits::version, 0});
@@ -1009,10 +1009,10 @@ struct DMABufDecoderRegistry {
     DMABufDecoderRegistry() {
         if (register_dmabuf_decoders(registry) != InterfaceStatus::ok) return;
     }
-    InterfaceRegistry<8> registry;
+    InterfaceCatalog<8> registry;
 };
 
-const InterfaceRegistry<8> &dmabuf_decoder_registry() {
+const InterfaceCatalog<8> &dmabuf_decoder_registry() {
     static const DMABufDecoderRegistry holder;
     return holder.registry;
 }

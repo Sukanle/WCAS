@@ -17,8 +17,8 @@ namespace {
 
 using namespace skl::wcas;
 using skl::abix::model::TypeId;
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 class FakeDecoder {
@@ -47,7 +47,7 @@ constexpr TypeId kFakeType = skl::abix::model::canonical_type_id("test::FakeDMAB
 }   // namespace
 
 int main() {
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
     const auto status = registry.add({DMABufDecoderTraits::id, kFakeType, kMethods,
         static_cast<uint32_t>(std::size(kMethods)), DMABufDecoderTraits::version, 0});
     assert(status == InterfaceStatus::ok);

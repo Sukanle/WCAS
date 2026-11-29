@@ -48,7 +48,7 @@ const InterfaceMethod methods[] = {
     SKL_ABIX_INTERFACE_MEMBER_ENTRY(FrameSinkTraits, on_error, &Recorder::on_error),
 };
 
-InterfaceRegistry<4> registry;
+InterfaceCatalog<4> registry;
 registry.add({FrameSinkTraits::id, recorder_type, methods, 3, FrameSinkTraits::version, 0});
 
 Recorder recorder;

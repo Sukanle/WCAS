@@ -28,8 +28,8 @@ namespace focus_contract {
 using namespace skl::wcas::impl::harness::linux;
 using namespace skl::wcas;
 using skl::abix::model::TypeId;
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 class FakeFocus {
@@ -63,7 +63,7 @@ const InterfaceMethod kMethods[] = {
 constexpr TypeId kFakeType = skl::abix::model::canonical_type_id("test::FakeFocus");
 
 void run() {
-    InterfaceRegistry<2> registry;
+    InterfaceCatalog<2> registry;
     assert(registry.add({FocusBackendTraits::id, kFakeType, kMethods, static_cast<uint32_t>(std::size(kMethods)),
                FocusBackendTraits::version, 0})
            == InterfaceStatus::ok);
@@ -93,8 +93,8 @@ namespace health_contract {
 using namespace skl::wcas::impl::harness::linux;
 using namespace skl::wcas;
 using skl::abix::model::TypeId;
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 class FakeHealth {
@@ -124,7 +124,7 @@ const InterfaceMethod kMethods[] = {
 constexpr TypeId kFakeType = skl::abix::model::canonical_type_id("test::FakeHealth");
 
 void run() {
-    InterfaceRegistry<2> registry;
+    InterfaceCatalog<2> registry;
     assert(registry.add({HealthMonitorTraits::id, kFakeType, kMethods, static_cast<uint32_t>(std::size(kMethods)),
                HealthMonitorTraits::version, 0})
            == InterfaceStatus::ok);
@@ -157,8 +157,8 @@ namespace target_contract {
 using namespace skl::wcas::impl::harness::linux;
 using namespace skl::wcas;
 using skl::abix::model::TypeId;
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 class FakeTarget {
@@ -201,7 +201,7 @@ const InterfaceMethod kMethods[] = {
 constexpr TypeId kFakeType = skl::abix::model::canonical_type_id("test::FakeTarget");
 
 void run() {
-    InterfaceRegistry<2> registry;
+    InterfaceCatalog<2> registry;
     assert(registry.add({TargetSelectorTraits::id, kFakeType, kMethods, static_cast<uint32_t>(std::size(kMethods)),
                TargetSelectorTraits::version, 0})
            == InterfaceStatus::ok);

@@ -90,7 +90,7 @@ namespace WCAS_IMPL geometry { ... }
 
 4. **Unique vs Shared** 一个 app/对象一个的代理用 `UniqueInterfaceProxy`；大量 proxy 共享同一实现时才用 `SharedInterfaceProxy` + `InterfaceSlotTable`。
 
-5. **registry 只用于绑定** `InterfaceRegistry` 一次填充后只读；并发 `find()` 安全，`add()` 必须由调用方串行化。动态 provider 使用 `ModuleRegistry` + module lease。
+5. **registry 只用于绑定** `InterfaceCatalog` 一次填充后只读；并发 `find()` 安全，`add()` 必须由调用方串行化。动态 provider 使用 `ModuleCatalog` + module lease。
 
 6. **显式失败** 能力缺失返回 `errc::feature_not_implemented`；不静默切换实现。
 

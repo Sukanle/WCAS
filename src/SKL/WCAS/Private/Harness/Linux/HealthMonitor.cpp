@@ -12,8 +12,8 @@
 namespace WCAS_IMPL harness::linux {
 namespace {
 
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 class HealthProvider {
@@ -66,7 +66,7 @@ static_assert(std::size(kMethods) == HealthMonitorTraits::signatures.size());
 
 constexpr auto kProviderType = skl::abix::model::canonical_type_id("skl::wcas::AutoHealthProvider");
 
-InterfaceStatus register_health_provider(InterfaceRegistry<4> &registry) {
+skl::abix::Status register_health_provider(InterfaceCatalog<4> &registry) {
     return registry.add({HealthMonitorTraits::id, kProviderType, kMethods, static_cast<uint32_t>(std::size(kMethods)),
         HealthMonitorTraits::version, 0});
 }
@@ -75,10 +75,10 @@ struct HealthRegistry {
     HealthRegistry() {
         if (register_health_provider(registry) != InterfaceStatus::ok) return;
     }
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
 };
 
-const InterfaceRegistry<4> &health_registry() {
+const InterfaceCatalog<4> &health_registry() {
     static const HealthRegistry holder;
     return holder.registry;
 }

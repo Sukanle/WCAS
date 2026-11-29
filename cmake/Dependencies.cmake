@@ -81,7 +81,7 @@ endif()
 # ABIX: header-only runtime (plus MICS); prefer an installed package, otherwise
 # clone the repository and build it runtime-only.
 # ---------------------------------------------------------------------------
-find_package(ABIX 0.2.3 CONFIG QUIET COMPONENTS runtime)
+find_package(ABIX 0.4.0 CONFIG QUIET COMPONENTS runtime)
 if(NOT ABIX_FOUND AND NOT TARGET ABIX::runtime)
     set(ABIX_BUILD_RUNTIME_ONLY ON CACHE BOOL "Build only the header-only ABIX runtime" FORCE)
     set(ABIX_INSTALL OFF CACHE BOOL "Do not generate ABIX install rules" FORCE)

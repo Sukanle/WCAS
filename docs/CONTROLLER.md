@@ -36,13 +36,13 @@ ABIX 的接口 id 是 **接口名 + 版本 + 有序方法签名** 的内容哈�
 
 ### 3. 绑定一次，调用是普通间接调用
 
-`InterfaceRegistry` / `InterfaceRef` 是**绑定期**设施。`bind()` 或 `resolve()` 做一次查找并缓存适配器指针；之后每次 `move()` / `key()` 都是普通函数指针调用，不做名称比较、类型检查或注册表查找。ABIX 的测试用 `lookup_count()` 证明这一点。
+`InterfaceCatalog` / `InterfaceRef` 是**绑定期**设施。`bind()` 或 `resolve()` 做一次查找并缓存适配器指针；之后每次 `move()` / `key()` 都是普通函数指针调用，不做名称比较、类型检查或注册表查找。ABIX 的测试用 `lookup_count()` 证明这一点。
 
 这适合输入注入这种高频路径：分辨率、事件数量和窗口切换都可能很频繁，不能在每个事件上做一次动态查找。
 
 ### 4. 为后续的设备模块留出空间
 
-如果手柄后端以后作为独立 `.so` 发布，ABIX 的 `ModuleManifest` + `ModuleRegistry` 可以让消费者在运行时发现它：
+如果手柄后端以后作为独立 `.so` 发布，ABIX 的 `ModuleManifest` + `ModuleCatalog` 可以让消费者在运行时发现它：
 
 - provider 导出固定的 `abix_module_query_v1`，不需要解码 C++ 符号名；
 - 消费者用 `InterfaceId` 查询，不依赖具体类名；
@@ -53,7 +53,7 @@ ABIX 的接口 id 是 **接口名 + 版本 + 有序方法签名** 的内容哈�
 
 ### 5. 失败是显式的
 
-ABIX 提供返回 `InterfaceStatus` 的 checked 重载，`Controller` 门面也会先检查 `valid()`，因此不会因为 slot 没绑定而跳到空指针：
+ABIX 提供返回 `skl::abix::Status` 的 checked 重载（可继续与 `InterfaceStatus` 诊断值比较），`Controller` 门面也会先检查 `valid()`，因此不会因为 slot 没绑定而跳到空指针：
 
 - 绑定失败有 `interface_not_found` / `version_mismatch` / `method_not_found`；
 - `Controller` 门面在能力未实现时返回 `errc::feature_not_implemented`；
@@ -63,13 +63,13 @@ ABIX 提供返回 `InterfaceStatus` 的 checked 重载，`Controller` 门面也�
 
 ### 与其它方案的对比
 
-| 方案                     | 侵入性                  | ABI 稳定性                    | 版本/签名校验  | 运行时发现         | 失败语义            |
-| ------------------------ | ----------------------- | ----------------------------- | -------------- | ------------------ | ------------------- |
-| C++ 虚基类               | 必须继承、必须 override | vtable/布局随编译器和接口变化 | 无             | 无                 | 调错即 UB           |
-| 手写函数指针表           | 无                      | 依赖人工约定 slot             | 无             | 需自己做           | 容易空指针/错签名   |
-| `std::variant` + `visit` | 无                      | 进程内                        | 编译期         | 不支持后加载       | 编译期穷举          |
-| C ABI + `dlsym`          | 无                      | 较稳定                        | 需自己做       | 需自己做           | 需自己做            |
-| **ABIX Interface**       | **无**                  | **内容哈希 + 显式版本**       | **绑定期校验** | **ModuleRegistry** | **InterfaceStatus** |
+| 方案                     | 侵入性                  | ABI 稳定性                    | 版本/签名校验  | 运行时发现        | 失败语义                     |
+| ------------------------ | ----------------------- | ----------------------------- | -------------- | ----------------- | ---------------------------- |
+| C++ 虚基类               | 必须继承、必须 override | vtable/布局随编译器和接口变化 | 无             | 无                | 调错即 UB                    |
+| 手写函数指针表           | 无                      | 依赖人工约定 slot             | 无             | 需自己做          | 容易空指针/错签名            |
+| `std::variant` + `visit` | 无                      | 进程内                        | 编译期         | 不支持后加载      | 编译期穷举                   |
+| C ABI + `dlsym`          | 无                      | 较稳定                        | 需自己做       | 需自己做          | 需自己做                     |
+| **ABIX Interface**       | **无**                  | **内容哈希 + 显式版本**       | **绑定期校验** | **ModuleCatalog** | **Status / InterfaceStatus** |
 
 ### 代价与边界
 
@@ -103,22 +103,22 @@ ABIX 现在提供两种 proxy 布局：
 
 | 布局                   | 每个 proxy 的大小 | 适配器存储                                  | 调用路径                 |
 | ---------------------- | ----------------- | ------------------------------------------- | ------------------------ |
-| `UniqueInterfaceProxy` | `24 + 8 * N`      | 内联在 proxy 中                             | proxy → 函数指针         |
-| `SharedInterfaceProxy` | `24`              | 所有 proxy 共享一个 `InterfaceSlotTable<N>` | proxy → table → 函数指针 |
+| `UniqueInterfaceProxy` | `32 + 8 * N`      | 内联在 proxy 中                             | proxy → 函数指针         |
+| `SharedInterfaceProxy` | `32`              | 所有 proxy 共享一个 `InterfaceSlotTable<N>` | proxy → table → 函数指针 |
 
 WCAS 的四个 Controller 契约在当前实现下的实测大小（Debug，x86-64）：
 
 ```text
-unique:  DeviceInfo=64  Pointer=72  Keyboard=40  Gamepad=48  total=224 bytes
+unique:  DeviceInfo=72  Pointer=80  Keyboard=48  Gamepad=56  total=256 bytes
 tables:  DeviceInfo=48  Pointer=56  Keyboard=24  Gamepad=32  total=160 bytes
-shared:  每个 proxy 24 bytes
+shared:  每个 proxy 32 bytes
 ```
 
 也就是说，**只创建一个 Controller 时**：
 
-- Unique：224 bytes，没有额外 table；
-- Shared：4 × 24 + 160 = 256 bytes，反而更大；
-- Shared 只有在同一个 `(TypeId, InterfaceId, version)` 的 table 被**多个 proxy 共享** 时才划算。以 Pointer 为例：`72 vs 24 + 56/N`，N ≥ 2 时共享开始占优。
+- Unique：256 bytes，没有额外 table；
+- Shared：4 × 32 + 160 = 288 bytes，反而更大；
+- Shared 只有在同一个 `(TypeId, InterfaceId, version)` 的 table 被**多个 proxy 共享** 时才划算。以 Pointer 为例：`80 vs 32 + 56/N`，N ≥ 2 时共享开始占优。
 
 WCAS 的实际情况是：
 
@@ -133,33 +133,33 @@ WCAS 的实际情况是：
 3. 用 `SKL_ABIX_INTERFACE_DECLARE_SHARED` 生成 `SharedXxx` 代理；
 4. 模块发现路径下继续持有 module lease。
 
-### Registry 也是共享的
+### Catalog 也是共享的
 
-`InterfaceRegistry<8>` 本身约 464 字节，但它是**绑定期**结构：只保存 `(TypeId, InterfaceId, version) -> 静态方法表`，不保存每个对象的状态。因此它不应该放进 `Controller::Impl`，否则每个 controller 都会多一份。
+`InterfaceCatalog<8>` 本身约 1.5 KB（含 `add_owned()` 的固定方法表存储），但它是**绑定期**结构：只保存 `(TypeId, InterfaceId, version) -> 静态方法表`，不保存每个对象的状态。因此它不应该放进 `Controller::Impl`，否则每个 controller 都会多一份。
 
 当前实现：
 
 ```cpp
-// InterfaceRegistry 含 atomic 计数器，不可拷贝/移动，所以用 holder 原地构造。
+// InterfaceCatalog 含 atomic 计数器，不可拷贝/移动，所以用 holder 原地构造。
 struct ControllerRegistry {
     ControllerRegistry() {
         if (register_keyboard_mouse(registry) != InterfaceStatus::ok) return;
         // register_gamepad(registry);  // 以后新增
     }
-    InterfaceRegistry<8> registry;
+    InterfaceCatalog<8> registry;
 };
 
-const InterfaceRegistry<8> &controller_registry() {
+const InterfaceCatalog<8> &controller_registry() {
     static const ControllerRegistry holder;
     return holder.registry;
 }
 ```
 
-这样整个进程只有一份 registry（464 B），`Controller::create` 绑定完就只保留代理里的函数指针。以后新增后端，把注册调用加进 `ControllerRegistry` 的构造函数即可。
+这样整个进程只有一份 catalog（约 1.5 KB），`Controller::create` 绑定完就只保留代理里的函数指针。以后新增后端，把注册调用加进 `ControllerRegistry` 的构造函数即可。
 
-`InterfaceRegistry` **不做内部同步**：`add()` 必须由调用方串行化，并且不能与 `find()` 并发。这里的 registry 在函数内静态初始化时一次性填充，发布之后不再修改；因此多个线程同时 `Controller::create()` 执行 `find()` 是安全的，不需要额外的锁。诊断用的 lookup 计数器是 relaxed atomic，不会引入数据竞争。
+`InterfaceCatalog` **不做内部同步**：`add()` 必须由调用方串行化，并且不能与 `find()` 并发。这里的 registry 在函数内静态初始化时一次性填充，发布之后不再修改；因此多个线程同时 `Controller::create()` 执行 `find()` 是安全的，不需要额外的锁。诊断用的 lookup 计数器是 relaxed atomic，不会引入数据竞争。
 
-如果以后要支持运行时动态注册 provider，应使用带模块生命周期/lease 管理的 `ModuleRegistry`，而不是往这个静态 registry 里并发写；`ModuleRegistry` 的注册调用同样需要调用方串行化。
+如果以后要支持运行时动态注册 provider，应使用带模块生命周期/lease 管理的 `ModuleCatalog`，而不是往这个静态 registry 里并发写；`ModuleCatalog` 的注册调用同样需要调用方串行化。
 
 ## 2. 使用
 
@@ -243,7 +243,7 @@ const InterfaceMethod kGamepadMethods[] = {
 constexpr auto kGamepadType =
     skl::abix::model::canonical_type_id("skl::wcas::Gamepad");
 
-InterfaceStatus register_gamepad(InterfaceRegistry<8> &registry) {
+skl::abix::Status register_gamepad(InterfaceCatalog<8> &registry) {
     auto status = registry.add({DeviceInfoTraits::id, kGamepadType, kGamepadInfo,
         std::size(kGamepadInfo), DeviceInfoTraits::version, 0});
     if (status != InterfaceStatus::ok) return status;
@@ -278,7 +278,7 @@ struct Controller::Impl {
 
     KeyboardMouseDevice keyboard_mouse;
     Gamepad pad;                 // 新增设备
-    InterfaceRegistry<16> registry;
+    InterfaceCatalog<16> registry;
     // ... proxies ...
 };
 
@@ -292,10 +292,10 @@ impl->gamepad.bind(impl->registry, &impl->pad, kGamepadType);
 
 ## 4. 作为模块动态发现
 
-如果手柄后端以后以独立共享库发布，可以让它导出 `ModuleManifest`，由 `ModuleRegistry` 发现：
+如果手柄后端以后以独立共享库发布，可以让它导出 `ModuleManifest`，由 `ModuleCatalog` 发现：
 
 ```cpp
-ModuleRegistry<> modules;
+ModuleCatalog<> modules;
 ModuleControl control;
 control.name = "gamepad";
 modules.register_module(control, manifest);
@@ -317,10 +317,10 @@ lease 保证模块不会在缓存的函数指针仍被使用时卸载。模块�
 - **调用点参数类型必须与适配器一致**。`SKL_ABIX_INTERFACE_*` 宏从调用点推导 `std::decay_t<Args>...`；例如适配器参数是 `std::string` 时，传 `"ctrl+s"` 会推导成 `const char*`，编译不报错但运行错误。统一传 `std::string` 变量，复杂签名用 AMC 或手写 proxy。
 - **provider 对象必须比 Controller 活得久**。当前 `Controller` 持有 `ControlledApp` 的内部状态指针，不能比 `ControlledApp` 活得更久，也不能在 `ControlledApp` 移动后继续使用旧 Controller。
 - **接口必须实现全部 slot**。`InterfaceProxy` 绑定后会校验所有签名，缺一个 slot 整个代理就是 `valid() == false`。这也是按能力拆分接口的原因。
-- **接口注册表容量固定**。`InterfaceRegistry<N>` 的 `N` 要覆盖所有 `(TypeId, InterfaceId)` 条目。
+- **接口注册表容量固定**。`InterfaceCatalog<N>` 的 `N` 要覆盖所有 `(TypeId, InterfaceId)` 条目。
 - **跨语言/跨编译器**：`result<void>`、`std::string`、`std::chrono::milliseconds` 是 C++ 类型。真正跨语言时应换成 POD 状态码和固定布局参数。
 
 ## 6. 相关文档
 
-- [ABIX Interface 文档](https://github.com/Sukanle/ABIX/blob/v0.2.3/docs/abix/interface_zh.md)
-- [ABIX 无 AMC 用法](https://github.com/Sukanle/ABIX/blob/v0.2.3/docs/abix/without_amc_zh.md)
+- [ABIX Interface 文档](https://github.com/Sukanle/ABIX/blob/v0.4.0/docs/abix/interface_zh.md)
+- [ABIX 无 AMC 用法](https://github.com/Sukanle/ABIX/blob/v0.4.0/docs/abix/without_amc_zh.md)

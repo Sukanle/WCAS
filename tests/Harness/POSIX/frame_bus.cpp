@@ -25,8 +25,8 @@ namespace {
 
 using namespace skl::wcas;
 using skl::abix::model::TypeId;
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 class FakeSink {
@@ -132,7 +132,7 @@ const InterfaceMethod kSinkMethods[] = {
 
 constexpr TypeId kFakeSinkType = skl::abix::model::canonical_type_id("test::FakeFrameSink");
 
-FrameSink make_sink(InterfaceRegistry<2> &registry, FakeSink &provider) {
+FrameSink make_sink(InterfaceCatalog<2> &registry, FakeSink &provider) {
     const auto status = registry.add({FrameSinkTraits::id, kFakeSinkType, kSinkMethods,
         static_cast<uint32_t>(std::size(kSinkMethods)), FrameSinkTraits::version, 0});
     assert(status == InterfaceStatus::ok);
@@ -164,7 +164,7 @@ std::shared_ptr<const skl::wcas::impl::native_buf::NativeBuf> make_native_surfac
 int main() {
     // LatestOnly coalesces a burst while the sink is busy.
     {
-        InterfaceRegistry<2> registry;
+        InterfaceCatalog<2> registry;
         FakeSink provider(30);
         auto sink = make_sink(registry, provider);
         FrameBus bus;
@@ -188,7 +188,7 @@ int main() {
 
     // DropOldest keeps the newest frames in a bounded queue.
     {
-        InterfaceRegistry<2> registry;
+        InterfaceCatalog<2> registry;
         FakeSink provider(20);
         auto sink = make_sink(registry, provider);
         FrameBus bus;
@@ -210,7 +210,7 @@ int main() {
 
     // A sink may retain a frame beyond the callback and release it later.
     {
-        InterfaceRegistry<2> registry;
+        InterfaceCatalog<2> registry;
         FakeSink provider(0, true);
         auto sink = make_sink(registry, provider);
         FrameBus bus;
@@ -233,7 +233,7 @@ int main() {
     // A native surface travels with the frame and stays valid for the retained
     // handle, so a GPU consumer can read the same buffer after the callback.
     {
-        InterfaceRegistry<2> registry;
+        InterfaceCatalog<2> registry;
         FakeSink provider(0, true);
         auto sink = make_sink(registry, provider);
         FrameBus bus;
@@ -262,7 +262,7 @@ int main() {
     // Control events are delivered on the sink worker, preserving the same
     // thread model as frames.
     {
-        InterfaceRegistry<2> registry;
+        InterfaceCatalog<2> registry;
         FakeSink provider;
         auto sink = make_sink(registry, provider);
         FrameBus bus;
@@ -279,8 +279,8 @@ int main() {
 
     // Two fast sinks can share one dispatcher; both still receive the frame.
     {
-        InterfaceRegistry<2> registry_a;
-        InterfaceRegistry<2> registry_b;
+        InterfaceCatalog<2> registry_a;
+        InterfaceCatalog<2> registry_b;
         FakeSink provider_a;
         FakeSink provider_b;
         auto sink_a = make_sink(registry_a, provider_a);
@@ -303,7 +303,7 @@ int main() {
 
     // A sink that did not register the contract fails attach explicitly.
     {
-        InterfaceRegistry<2> registry;
+        InterfaceCatalog<2> registry;
         FakeSink provider;
         const auto status = registry.add({FrameSinkTraits::id, kFakeSinkType, kSinkMethods,
             static_cast<uint32_t>(std::size(kSinkMethods)), FrameSinkTraits::version, 0});

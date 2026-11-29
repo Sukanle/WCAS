@@ -16,8 +16,8 @@ using namespace compositor::linux;
 
 namespace {
 
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
@@ -83,7 +83,7 @@ static_assert(std::size(kMethods) == FocusBackendTraits::signatures.size());
 
 constexpr auto kProviderType = skl::abix::model::canonical_type_id("skl::wcas::AutoFocusProvider");
 
-InterfaceStatus register_focus_provider(InterfaceRegistry<4> &registry) {
+skl::abix::Status register_focus_provider(InterfaceCatalog<4> &registry) {
     return registry.add({FocusBackendTraits::id, kProviderType, kMethods, static_cast<uint32_t>(std::size(kMethods)),
         FocusBackendTraits::version, 0});
 }
@@ -92,10 +92,10 @@ struct FocusRegistry {
     FocusRegistry() {
         if (register_focus_provider(registry) != InterfaceStatus::ok) return;
     }
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
 };
 
-const InterfaceRegistry<4> &focus_registry() {
+const InterfaceCatalog<4> &focus_registry() {
     static const FocusRegistry holder;
     return holder.registry;
 }

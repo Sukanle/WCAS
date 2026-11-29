@@ -15,8 +15,8 @@ namespace {
 
 using namespace skl::wcas;
 using skl::abix::model::TypeId;
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 class CountingSink {
@@ -96,7 +96,7 @@ int main() {
         return 0;
     }
 
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
     CountingSink provider;
     const auto status = registry.add({FrameSinkTraits::id, kSinkType, kSinkMethods,
         static_cast<uint32_t>(std::size(kSinkMethods)), FrameSinkTraits::version, 0});

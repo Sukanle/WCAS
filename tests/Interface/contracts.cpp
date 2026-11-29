@@ -1,7 +1,7 @@
 // Contract tests for the public ABIX interfaces.
 //
 // Every provider below is a plain fake registered through the public
-// InterfaceRegistry. The point is to prove that Capture, Controller, Window and
+// InterfaceCatalog. The point is to prove that Capture, Controller, Window and
 // Transport can be implemented independently of the concrete backends, and
 // that an unimplemented capability fails explicitly instead of caching an
 // unsafe slot.
@@ -28,8 +28,8 @@ namespace capture_contract {
 using namespace skl::wcas;
 using skl::abix::model::TypeId;
 using skl::abix::poly::interface_entry;
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 struct FakeCapture {
@@ -95,7 +95,7 @@ const InterfaceMethod kDeviceSourceMethods[] = {
 constexpr TypeId kFakeType = skl::abix::model::canonical_type_id("test::FakeCaptureDevice");
 
 void run() {
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
     assert(registry.add({CaptureInfoTraits::id, kFakeType, kDeviceInfoMethods,
                static_cast<uint32_t>(std::size(kDeviceInfoMethods)), CaptureInfoTraits::version, 0})
            == InterfaceStatus::ok);
@@ -143,8 +143,8 @@ namespace controller_contract {
 using namespace skl::wcas;
 using skl::abix::model::TypeId;
 using skl::abix::poly::interface_entry;
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 struct FakeDevice {
@@ -240,14 +240,14 @@ const InterfaceMethod kGamepadMethods[] = {
 constexpr TypeId kFakeType = skl::abix::model::canonical_type_id("test::FakeDevice");
 
 template<size_t N>
-void add(InterfaceRegistry<8> &registry, skl::abix::poly::InterfaceId id, uint32_t version,
+void add(InterfaceCatalog<8> &registry, skl::abix::poly::InterfaceId id, uint32_t version,
     const InterfaceMethod (&methods)[N]) {
     const auto status = registry.add({id, kFakeType, methods, static_cast<uint32_t>(N), version, 0});
     assert(status == InterfaceStatus::ok);
 }
 
 void run() {
-    InterfaceRegistry<8> registry;
+    InterfaceCatalog<8> registry;
     add(registry, DeviceInfoTraits::id, DeviceInfoTraits::version, kInfoMethods);
     add(registry, PointerControllerTraits::id, PointerControllerTraits::version, kPointerMethods);
     add(registry, KeyboardControllerTraits::id, KeyboardControllerTraits::version, kKeyboardMethods);
@@ -299,8 +299,8 @@ namespace window_contract {
 
 using namespace skl::wcas;
 using skl::abix::model::TypeId;
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 class FakeWindowProvider {
@@ -350,7 +350,7 @@ const InterfaceMethod kResolverMethods[] = {
 constexpr TypeId kFakeType = skl::abix::model::canonical_type_id("test::FakeWindowProvider");
 
 void run() {
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
     assert(registry.add({WindowEnumeratorTraits::id, kFakeType, kEnumeratorMethods,
                static_cast<uint32_t>(std::size(kEnumeratorMethods)), WindowEnumeratorTraits::version, 0})
            == InterfaceStatus::ok);
@@ -395,8 +395,8 @@ namespace transport_contract {
 
 using namespace skl::wcas;
 using skl::abix::model::TypeId;
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 // Pins the reserved TransportBackend descriptor shape; it does not implement
@@ -421,7 +421,7 @@ const InterfaceMethod kMethods[] = {
 constexpr TypeId kFakeType = skl::abix::model::canonical_type_id("test::FakeTransport");
 
 void run() {
-    InterfaceRegistry<2> registry;
+    InterfaceCatalog<2> registry;
     assert(registry.add({TransportBackendTraits::id, kFakeType, kMethods, static_cast<uint32_t>(std::size(kMethods)),
                TransportBackendTraits::version, 0})
            == InterfaceStatus::ok);

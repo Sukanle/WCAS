@@ -21,8 +21,8 @@ using namespace compositor::linux;
 
 namespace {
 
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
@@ -195,7 +195,7 @@ static_assert(std::size(kMethods) == TargetSelectorTraits::signatures.size());
 
 constexpr auto kProviderType = skl::abix::model::canonical_type_id("skl::wcas::AutoTargetProvider");
 
-InterfaceStatus register_target_provider(InterfaceRegistry<4> &registry) {
+skl::abix::Status register_target_provider(InterfaceCatalog<4> &registry) {
     return registry.add({TargetSelectorTraits::id, kProviderType, kMethods, static_cast<uint32_t>(std::size(kMethods)),
         TargetSelectorTraits::version, 0});
 }
@@ -204,10 +204,10 @@ struct TargetRegistry {
     TargetRegistry() {
         if (register_target_provider(registry) != InterfaceStatus::ok) return;
     }
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
 };
 
-const InterfaceRegistry<4> &target_registry() {
+const InterfaceCatalog<4> &target_registry() {
     static const TargetRegistry holder;
     return holder.registry;
 }

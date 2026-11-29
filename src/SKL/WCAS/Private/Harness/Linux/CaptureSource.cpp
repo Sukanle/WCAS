@@ -26,8 +26,8 @@ using namespace compositor::linux;
 
 namespace {
 
+using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
-using skl::abix::poly::InterfaceRegistry;
 using skl::abix::poly::InterfaceStatus;
 
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
@@ -273,8 +273,8 @@ static_assert(std::size(CaptureSourceMethods) == CaptureSourceTraits::signatures
 
 constexpr auto kAutoCaptureType = skl::abix::model::canonical_type_id("skl::wcas::AutoCaptureSource");
 
-InterfaceStatus register_capture_source(InterfaceRegistry<4> &registry) {
-    InterfaceStatus status = registry.add(SKL_ABIX_INTERFACE_IMPLEMENTATION(CaptureInfo, kAutoCaptureType, 0));
+skl::abix::Status register_capture_source(InterfaceCatalog<4> &registry) {
+    skl::abix::Status status = registry.add(SKL_ABIX_INTERFACE_IMPLEMENTATION(CaptureInfo, kAutoCaptureType, 0));
     if (status != InterfaceStatus::ok) return status;
     return registry.add(SKL_ABIX_INTERFACE_IMPLEMENTATION(CaptureSource, kAutoCaptureType, 0));
 }
@@ -283,10 +283,10 @@ struct CaptureRegistry {
     CaptureRegistry() {
         if (register_capture_source(registry) != InterfaceStatus::ok) return;
     }
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
 };
 
-const InterfaceRegistry<4> &capture_registry() {
+const InterfaceCatalog<4> &capture_registry() {
     static const CaptureRegistry holder;
     return holder.registry;
 }

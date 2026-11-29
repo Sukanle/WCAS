@@ -143,7 +143,7 @@ ctest --test-dir build/Debug --output-on-failure
 
 > 始终使用**独立构建目录**。历史上曾因混用旧的构建产物误判“协议元数据损坏”。
 >
-> 默认以 runtime-only 方式构建自动获取的 ABIX，无需预装 LLVM/AMC 或 ABIX 包；若系统已有 ABIX ≥ 0.2.3 / EPCD ≥ 0.1 的 CMake 包，配置 `CMAKE_PREFIX_PATH` 后会自动优先使用已安装版本。
+> 默认以 runtime-only 方式构建自动获取的 ABIX，无需预装 LLVM/AMC 或 ABIX 包；若系统已有 ABIX ≥ 0.4.0 / EPCD ≥ 0.1 的 CMake 包，配置 `CMAKE_PREFIX_PATH` 后会自动优先使用已安装版本。
 
 ### 启动
 
