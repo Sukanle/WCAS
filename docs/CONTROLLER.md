@@ -135,7 +135,7 @@ WCAS 的实际情况是：
 
 ### Catalog 也是共享的
 
-`InterfaceCatalog<8>` 本身约 1.5 KB（含 `add_owned()` 的固定方法表存储），但它是**绑定期**结构：只保存 `(TypeId, InterfaceId, version) -> 静态方法表`，不保存每个对象的状态。因此它不应该放进 `Controller::Impl`，否则每个 controller 都会多一份。
+`InterfaceCatalog<8>` 本身约 464 B，它只借用 provider 的方法表，不内联方法存储。如果将来需要让 catalog 拥有方法表，才使用 `OwningInterfaceCatalog<8>`（约 1.5 KB）。它仍是**绑定期**结构：只保存 `(TypeId, InterfaceId, version) -> 方法表`，不保存每个对象的状态。因此它不应该放进 `Controller::Impl`，否则每个 controller 都会多一份。
 
 当前实现：
 
@@ -155,7 +155,7 @@ const InterfaceCatalog<8> &controller_registry() {
 }
 ```
 
-这样整个进程只有一份 catalog（约 1.5 KB），`Controller::create` 绑定完就只保留代理里的函数指针。以后新增后端，把注册调用加进 `ControllerRegistry` 的构造函数即可。
+这样整个进程只有一份 catalog（约 464 B），`Controller::create` 绑定完就只保留代理里的函数指针。以后新增后端，把注册调用加进 `ControllerRegistry` 的构造函数即可。
 
 `InterfaceCatalog` **不做内部同步**：`add()` 必须由调用方串行化，并且不能与 `find()` 并发。这里的 registry 在函数内静态初始化时一次性填充，发布之后不再修改；因此多个线程同时 `Controller::create()` 执行 `find()` 是安全的，不需要额外的锁。诊断用的 lookup 计数器是 relaxed atomic，不会引入数据竞争。
 
