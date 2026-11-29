@@ -45,6 +45,11 @@ optional<VulkanFrame> vulkan_import_dmabuf(int fd, uint32_t width, uint32_t heig
 /// Multi-plane formats return false until the YCbCr path lands.
 [[nodiscard]] VulkanSurfaceCapability vulkan_dmabuf_surface_capability(const native_buf::NativeBufDesc &desc);
 
+/// Import a multi-plane YUV DMA-BUF, copy each plane to the host staging buffer
+/// and run the explicit CPU colour conversion. Requires a single shared fd and
+/// colour metadata in the descriptor; returns nullopt otherwise.
+[[nodiscard]] optional<cv::Mat> vulkan_read_yuv(const native_buf::NativeBuf &surface);
+
 /// Export the producer fence of a DMA-BUF as a sync fd. Returns -1 when the
 /// driver does not support `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`. When the returned
 /// fd is >= 0, `*active` reports whether a real fence must be waited on.

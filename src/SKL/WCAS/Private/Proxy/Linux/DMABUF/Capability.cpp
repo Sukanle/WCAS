@@ -45,7 +45,9 @@ SurfaceCapability query_surface_capability(const native_buf::NativeBufDesc &desc
     capability.vulkan_sample = vulkan.sample;
     capability.cpu_convert = can_decode_yuv_native(desc);
 
-    capability.conversion_supported = capability.egl_ready() || capability.vulkan_import || capability.cpu_convert;
+    const bool vulkan_convert =
+        desc.plane_count > 1 ? (capability.vulkan_import && capability.cpu_convert) : capability.vulkan_import;
+    capability.conversion_supported = capability.egl_ready() || vulkan_convert || capability.cpu_convert;
 
     {
         std::lock_guard<std::mutex> lock(g_capability_mutex);

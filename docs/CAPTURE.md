@@ -84,10 +84,17 @@ EGL 侧：
 - `egl_dmabuf_surface_capability()` 会按“提示设备优先，其他 render node 依次尝试”的顺序寻找真正能 import/sample/convert 的设备；
 - `egl_read_dmabuf()` 使用同一选择结果，避免固定绑定到第一个 GPU。
 
+Vulkan 侧：
+
+- 仍使用单个默认 discrete physical device；
+- 启动时通过 `VK_EXT_physical_device_drm` 记录其 DRM render major/minor；
+- `NativeBufDesc::device` 与默认设备不一致时，Vulkan 能力探测直接返回 false，交给 EGL/CPU；
+- 尚未实现 Vulkan 多 physical-device 动态绑定。
+
 限制：
 
 - `PRIME_FD_TO_HANDLE` 只能证明“该设备能导入”，不一定能唯一证明“该设备是 producer”；
-- 最终仍以 EGL 的实际 import/sample/convert 能力为准；
+- 最终仍以 EGL/Vulkan 的实际 import/sample/convert 能力为准；
 - 跨厂商 EGL 初始化必须成功（例如 Intel EGL 在某些 GBM/配置下可能没有可用 ES2 config）；
 - 仍需要真实的多平面 producer 做像素级校验。
 
@@ -179,9 +186,10 @@ NativeBuf (NV12/NV21/I420/P010/...)
 - 具体格式是否可用由驱动广播决定。本机实测：
   - NVIDIA EGL：NV12/NV21/I420/P010 可用，YUV422/YUV444 **未广播**；
   - Intel Mesa EGL：NV12/NV21/I420/YUV422/YUV444/P010 均被广播；
-- WCAS 的 EGL 后端当前绑定一个 render node（NVIDIA 优先），因此混合 GPU 系统上，Intel 产出的 YUV422/YUV444 能否被 WCAS 使用还取决于 EGL 设备选择；未做跨 GPU 自动切换；
+- WCAS 的 EGL 后端按 render node 注册独立 display/context；`NativeBufDesc::device` 作为提示优先，其他节点按实际 import/sample/convert 能力回退；
 - 能力按 `(fourcc, plane_count, plane0..3.modifier)` 缓存，失败结果也缓存，避免每帧重复查询；
 - EGL 路径仍依赖驱动完成 YUV→RGB 与范围转换；若 EGL 不可用或 import 失败，linear/mappable 的 NV12/NV21/I420/YUV422/YUV444 可回退到 CPU 显式转换；
+- Vulkan 多平面路径：使用 `VK_KHR_sampler_ycbcr_conversion` 特性导入 `VkImage`，按 plane copy 到 staging，再走 CPU 显式转换；需要单一共享 fd、色彩元数据和 `samplerYcbcrConversion` 特性；
 - CPU 显式转换使用 `NativeBufDesc` 的 `color_space` / `color_range` / `chroma_siting`，支持 BT.601/709/2020、Limited/Full、cosited/midpoint；
 - Wayland/DRM 协议当前不携带这些色彩元数据，可用环境变量显式指定：
 
@@ -231,7 +239,33 @@ WCAS_YUV_CHROMA_SITING=cosited|midpoint
 
 - 普通线性 RGB DMA-BUF：EGL/Vulkan/CPU 路径，测试覆盖。
 - NV12/NV21/I420/P010 多平面：EGL external texture + shader 路径已接入；具体格式取决于驱动广播，真实 surface 像素校验待补。
-- YUV422/YUV444：驱动广播时走同一 external texture 路径；本机 NVIDIA EGL 未广播，Intel Mesa EGL 广播，但 WCAS 当前只绑定一个 EGL render node，混合 GPU 需先解决设备选择。
+- YUV422/YUV444：驱动广播时走同一 external texture 路径；本机 NVIDIA EGL 未广播，Intel Mesa EGL 广播；跨 GPU 设备选择已接入，但 Intel EGL 在当前环境没有可用 ES2 config，真实路径仍待验证。
 - NVIDIA 压缩 DMA-BUF：`auto` 路由到 EGL；实测 3D 游戏截图与合成器（`grim`）一致。
 - 未被任何后端声明支持的布局：明确拒绝，不输出花屏。
 - 窗口缓冲不可解码：窗口对齐回退到合成器截图。
+
+### 实验性：真实 producer 与测试源
+
+多平面 YUV 的“真实像素正确性”目前无法做可移植的端到端验证：
+
+- 需要一个真实产生 NV12/I420/YUV422/YUV444 DMA-BUF 的 producer，或
+- 一个可导出 Vulkan/GBM YUV Surface 的测试源，并且该 Surface 的 modifier/plane layout 可被 WCAS 重新导入。
+
+当前 NVIDIA / AMD / Intel 的公开 Vulkan 能力描述中，没有可直接用于构造这类测试源的通用导出/查询特性：
+
+- 没有跨厂商统一的“从 VkImage 导出多平面 YUV DMA-BUF”测试接口；
+- 没有可靠方式从 DMA-BUF FD 反查 producer 的 YUV/色彩元数据；
+- 各驱动对多平面 modifier、plane layout、`samplerYcbcrConversion` 的支持组合不一致。
+
+因此以下能力标记为 **实验性**：
+
+- Vulkan YCbCr import + plane copy；
+- EGL YUV422/YUV444 multi-plane import；
+- 真实多平面 Surface 的像素级正确性。
+
+已完成的验证只覆盖：
+
+- 合成 linear memfd 的 CPU YUV 转换（NV12/I420、颜色矩阵、EGL 失败回退）；
+- 驱动能力查询与安全拒绝/回退路径。
+
+生产环境仍应以 `auto`（EGL 优先）+ compositor screencopy 回退为准；不要仅凭“import 成功”认定像素正确。

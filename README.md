@@ -237,7 +237,7 @@ WCAS 的输入、截图、DMA-BUF 解码、窗口、推帧、进程/会话和启
 | --------------------- | --------------------------------------------------------------------------------------- |
 | WinAPI 后端           | 计划中，未开始                                                                          |
 | Cocoa 后端            | 计划中，未开始                                                                          |
-| 多平面 / YUV DMA-BUF  | EGL 已覆盖 NV12/NV21/I420/P010；YUV422/444 取决于驱动，显式色彩矩阵待续                 |
+| 多平面 / YUV DMA-BUF  | EGL/CPU/Vulkan plane copy 已接入；缺少真实 producer 测试源，相关路径为实验性            |
 | KMS 抓取              | 已作为合成器回退接入（需 libdrmtap 与 `CAP_SYS_ADMIN`）；改为直接 DRM/KMS ioctl 暂缓    |
 | X11 TargetId capture  | XWayland 输入已接入；按 `TargetId` 选择 X11 窗口捕获尚未完成                            |
 | X11 焦点/激活         | XWayland 当前 `FocusBackend::available() == false`                                      |

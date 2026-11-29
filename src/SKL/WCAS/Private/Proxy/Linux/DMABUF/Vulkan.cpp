@@ -21,6 +21,8 @@
 #  include <sys/ioctl.h>
 #endif
 
+#include <sys/sysmacros.h>
+
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.h"
@@ -38,6 +40,11 @@ constexpr uint32_t drm_argb8888 = 0X34325241U;
 constexpr uint32_t drm_xrgb8888 = 0X34325258U;
 constexpr uint32_t drm_abgr8888 = 0X34324241U;
 constexpr uint32_t drm_xbgr8888 = 0X34324258U;
+constexpr uint32_t drm_nv12 = 0X3231564EU;
+constexpr uint32_t drm_nv21 = 0X3132564EU;
+constexpr uint32_t drm_yuv420 = 0X32315559U;
+constexpr uint32_t drm_yuv422 = 0X36315559U;
+constexpr uint32_t drm_yuv444 = 0X34325559U;
 
 constexpr uint64_t drm_format_modifier_linear = 0U;
 constexpr uint64_t drm_format_modifier_tiled = 1ULL << 0;
@@ -66,6 +73,42 @@ VkFormat fourcc_to_vk(uint32_t fourcc) {
         case drm_abgr8888:
         case drm_xbgr8888: return VK_FORMAT_R8G8B8A8_UNORM;
         default:           return VK_FORMAT_UNDEFINED;
+    }
+}
+
+struct YuvFormat {
+    VkFormat format = VK_FORMAT_UNDEFINED;
+    uint32_t plane_count = 0;
+    std::array<uint32_t, 3> widths{};
+    std::array<uint32_t, 3> heights{};
+};
+
+optional<YuvFormat> yuv_format(uint32_t fourcc, uint32_t width, uint32_t height) {
+    const uint32_t half_width = (width + 1U) / 2U;
+    const uint32_t half_height = (height + 1U) / 2U;
+    switch (fourcc) {
+        case drm_nv12:
+        case drm_nv21:
+            return YuvFormat{
+                VK_FORMAT_G8_B8R8_2PLANE_420_UNORM, 2, { width,  half_width, 0},
+                  {height, half_height, 0}
+            };
+        case drm_yuv420:
+            return YuvFormat{
+                VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM, 3, { width,  half_width,  half_width},
+                {height, half_height, half_height}
+            };
+        case drm_yuv422:
+            return YuvFormat{
+                VK_FORMAT_G8_B8_R8_3PLANE_422_UNORM, 3, { width, half_width, half_width},
+                  {height,     height,     height}
+            };
+        case drm_yuv444:
+            return YuvFormat{
+                VK_FORMAT_G8_B8_R8_3PLANE_444_UNORM, 3, { width,  width,  width},
+                  {height, height, height}
+            };
+        default: return std::nullopt;
     }
 }
 
@@ -131,6 +174,19 @@ struct Device {
     uint32_t queue_family = 0;
     VkCommandPool command_pool = VK_NULL_HANDLE;
     bool valid = false;
+    bool sampler_ycbcr_conversion = false;
+    bool have_drm_properties = false;
+    uint32_t drm_render_major = 0;
+    uint32_t drm_render_minor = 0;
+
+    /// A buffer from another DRM render node must not be sent to the default
+    /// Vulkan device; capability query will route it to EGL/CPU instead.
+    [[nodiscard]] bool accepts_device(const native_buf::NativeDevice &device) const noexcept {
+        if (!have_drm_properties || !device.valid() || device.kind != native_buf::NativeDeviceKind::DrmRenderNode)
+            return true;
+        if (device.id == 0) return true;
+        return static_cast<dev_t>(device.id) == makedev(drm_render_major, drm_render_minor);
+    }
     /// Reused host-visible staging buffer.
     /// Kept across captures and only recreated when a larger size is required.
     /// Guarded by `g_device_mutex`.
@@ -233,6 +289,25 @@ Device &global_device() {
             d.physical = physical;
             d.queue_family = family;
             vkGetDeviceQueue(d.device, family, 0, &d.queue);
+
+            VkPhysicalDeviceVulkan11Features features11{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES};
+            VkPhysicalDeviceFeatures2 features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+            features.pNext = &features11;
+            vkGetPhysicalDeviceFeatures2(physical, &features);
+            d.sampler_ycbcr_conversion = features11.samplerYcbcrConversion == VK_TRUE;
+
+            if (auto get_properties2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(
+                    vkGetInstanceProcAddr(d.instance, "vkGetPhysicalDeviceProperties2"))) {
+                VkPhysicalDeviceDrmPropertiesEXT drm{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT};
+                VkPhysicalDeviceProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+                properties.pNext = &drm;
+                get_properties2(physical, &properties);
+                if (drm.hasRender == VK_TRUE) {
+                    d.have_drm_properties = true;
+                    d.drm_render_major = drm.renderMajor;
+                    d.drm_render_minor = drm.renderMinor;
+                }
+            }
 
             VkCommandPoolCreateInfo pool_info{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
             pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -349,16 +424,34 @@ bool vulkan_dmabuf_available() { return global_device().valid; }
 
 VulkanSurfaceCapability vulkan_dmabuf_surface_capability(const native_buf::NativeBufDesc &desc) {
     VulkanSurfaceCapability capability;
-    if (desc.plane_count != 1 || desc.planes[0].handle.kind != native_buf::NativeBufKind::DMABuf) return capability;
-
     auto &d = global_device();
-    if (!d.valid) return capability;
-    const VkFormat format = fourcc_to_vk(desc.native_format);
-    if (format == VK_FORMAT_UNDEFINED) return capability;
+    if (!d.valid || desc.plane_count == 0 || desc.plane_count > desc.planes.size()) return capability;
+    if (!d.accepts_device(desc.device)) return capability;
 
-    const uint64_t modifier = desc.planes[0].modifier;
-    capability.import = drm_modifier_usage_supported(d.physical, format, modifier, VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
-    capability.sample = drm_modifier_usage_supported(d.physical, format, modifier, VK_IMAGE_USAGE_SAMPLED_BIT);
+    for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
+        if (desc.planes[plane].handle.kind != native_buf::NativeBufKind::DMABuf) return capability;
+        if (desc.planes[plane].handle.value != desc.planes[0].handle.value) return capability;
+        if (desc.planes[plane].modifier != desc.planes[0].modifier) return capability;
+    }
+
+    VkFormat format = fourcc_to_vk(desc.native_format);
+    if (format == VK_FORMAT_UNDEFINED) {
+        const auto yuv = yuv_format(desc.native_format, desc.width, desc.height);
+        if (!yuv.has_value() || yuv->plane_count != desc.plane_count || !d.sampler_ycbcr_conversion) return capability;
+        format = yuv->format;
+    } else if (desc.plane_count != 1) {
+        return capability;
+    }
+
+    bool import = true;
+    bool sample = true;
+    for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
+        const uint64_t modifier = desc.planes[plane].modifier;
+        import = import && drm_modifier_usage_supported(d.physical, format, modifier, VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+        sample = sample && drm_modifier_usage_supported(d.physical, format, modifier, VK_IMAGE_USAGE_SAMPLED_BIT);
+    }
+    capability.import = import;
+    capability.sample = sample;
     return capability;
 }
 
@@ -1048,6 +1141,236 @@ bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride
     return true;
 }
 
+optional<cv::Mat> vulkan_read_yuv(const native_buf::NativeBuf &surface) {
+    if (!surface.valid()) return std::nullopt;
+
+    const native_buf::NativeBufDesc &desc = surface.desc();
+    if (desc.width == 0 || desc.height == 0) return std::nullopt;
+    const auto yuv = yuv_format(desc.native_format, desc.width, desc.height);
+    if (!yuv.has_value() || yuv->plane_count != desc.plane_count || !can_decode_yuv_native(desc)) return std::nullopt;
+
+    auto &d = global_device();
+    if (!d.valid || !d.sampler_ycbcr_conversion || !d.accepts_device(desc.device)) return std::nullopt;
+
+    int shared_fd = -1;
+    for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
+        const native_buf::NativeBufHandle handle = surface.handle(plane);
+        if (handle.kind != native_buf::NativeBufKind::DMABuf || handle.value > INT32_MAX) return std::nullopt;
+        if (shared_fd < 0)
+            shared_fd = static_cast<int>(handle.value);
+        else if (shared_fd != static_cast<int>(handle.value))
+            return std::nullopt;
+        if (desc.planes[plane].modifier != desc.planes[0].modifier) return std::nullopt;
+    }
+    if (shared_fd < 0) return std::nullopt;
+
+    std::lock_guard<std::mutex> device_lock(g_device_mutex);
+
+    const int import_fd = ::dup(shared_fd);
+    if (import_fd < 0) return std::nullopt;
+    bool import_fd_owned_by_vulkan = false;
+
+    const auto exported = export_sync_file(shared_fd);
+    VkSemaphore wait_semaphore = VK_NULL_HANDLE;
+    if (exported.fd >= 0 && exported.active) {
+        auto import_semaphore =
+            reinterpret_cast<PFN_vkImportSemaphoreFdKHR>(vkGetDeviceProcAddr(d.device, "vkImportSemaphoreFdKHR"));
+        VkSemaphoreCreateInfo semaphore_info{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+        if (import_semaphore && vkCreateSemaphore(d.device, &semaphore_info, nullptr, &wait_semaphore) == VK_SUCCESS) {
+            VkImportSemaphoreFdInfoKHR import_info{VK_STRUCTURE_TYPE_IMPORT_SEMAPHORE_FD_INFO_KHR};
+            import_info.semaphore = wait_semaphore;
+            import_info.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+            import_info.fd = exported.fd;
+            if (import_semaphore(d.device, &import_info) != VK_SUCCESS) {
+                vkDestroySemaphore(d.device, wait_semaphore, nullptr);
+                wait_semaphore = VK_NULL_HANDLE;
+                ::close(exported.fd);
+            }
+        } else {
+            ::close(exported.fd);
+        }
+    } else if (exported.fd >= 0) {
+        ::close(exported.fd);
+    } else {
+        vkDeviceWaitIdle(d.device);
+    }
+
+    std::array<VkSubresourceLayout, 3> plane_layouts{};
+    for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
+        plane_layouts[plane].offset = desc.planes[plane].offset;
+        plane_layouts[plane].rowPitch = desc.planes[plane].stride;
+    }
+
+    VkImageDrmFormatModifierExplicitCreateInfoEXT explicit_info{
+        VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT};
+    explicit_info.drmFormatModifier = desc.planes[0].modifier;
+    explicit_info.drmFormatModifierPlaneCount = desc.plane_count;
+    explicit_info.pPlaneLayouts = plane_layouts.data();
+
+    VkExternalMemoryImageCreateInfo external_info{VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
+    external_info.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
+    external_info.pNext = &explicit_info;
+
+    VkImageCreateInfo image_info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    image_info.pNext = &external_info;
+    image_info.imageType = VK_IMAGE_TYPE_2D;
+    image_info.format = yuv->format;
+    image_info.extent = {desc.width, desc.height, 1};
+    image_info.mipLevels = 1;
+    image_info.arrayLayers = 1;
+    image_info.samples = VK_SAMPLE_COUNT_1_BIT;
+    image_info.tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
+    image_info.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    image_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    image_info.initialLayout = VK_IMAGE_LAYOUT_GENERAL;
+
+    VkImage image = VK_NULL_HANDLE;
+    VkDeviceMemory image_memory = VK_NULL_HANDLE;
+    VkCommandBuffer command = VK_NULL_HANDLE;
+    VkFence fence = VK_NULL_HANDLE;
+    optional<cv::Mat> result;
+
+    auto cleanup = [&] {
+        if (fence) vkDestroyFence(d.device, fence, nullptr);
+        if (command) vkFreeCommandBuffers(d.device, d.command_pool, 1, &command);
+        if (image) vkDestroyImage(d.device, image, nullptr);
+        if (image_memory) vkFreeMemory(d.device, image_memory, nullptr);
+        if (wait_semaphore) vkDestroySemaphore(d.device, wait_semaphore, nullptr);
+        if (import_fd >= 0 && !import_fd_owned_by_vulkan) ::close(import_fd);
+    };
+
+    if (vkCreateImage(d.device, &image_info, nullptr, &image) != VK_SUCCESS) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    auto get_fd_properties =
+        reinterpret_cast<PFN_vkGetMemoryFdPropertiesKHR>(vkGetDeviceProcAddr(d.device, "vkGetMemoryFdPropertiesKHR"));
+    if (get_fd_properties == nullptr) {
+        cleanup();
+        return std::nullopt;
+    }
+    VkMemoryFdPropertiesKHR fd_properties{VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR};
+    if (get_fd_properties(d.device, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, shared_fd, &fd_properties)
+        != VK_SUCCESS) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    VkPhysicalDeviceMemoryProperties memory_properties{};
+    vkGetPhysicalDeviceMemoryProperties(d.physical, &memory_properties);
+    VkMemoryRequirements image_requirements{};
+    vkGetImageMemoryRequirements(d.device, image, &image_requirements);
+    const uint32_t image_type =
+        find_memory_type(memory_properties, image_requirements.memoryTypeBits & fd_properties.memoryTypeBits, 0);
+    if (image_type == UINT32_MAX) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    VkImportMemoryFdInfoKHR import_memory{VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR};
+    import_memory.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
+    import_memory.fd = import_fd;
+    VkMemoryAllocateInfo image_alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    image_alloc.pNext = &import_memory;
+    image_alloc.allocationSize = image_requirements.size;
+    image_alloc.memoryTypeIndex = image_type;
+    if (vkAllocateMemory(d.device, &image_alloc, nullptr, &image_memory) != VK_SUCCESS) {
+        cleanup();
+        return std::nullopt;
+    }
+    import_fd_owned_by_vulkan = true;
+    if (vkBindImageMemory(d.device, image, image_memory, 0) != VK_SUCCESS) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    std::array<VkDeviceSize, 3> offsets{};
+    VkDeviceSize staging_size = 0;
+    for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
+        const VkDeviceSize plane_size =
+            static_cast<VkDeviceSize>(yuv->widths[plane]) * static_cast<VkDeviceSize>(yuv->heights[plane]);
+        offsets[plane] = (staging_size + 3U) & ~static_cast<VkDeviceSize>(3U);
+        staging_size = offsets[plane] + plane_size;
+    }
+    if (!ensure_staging(d, staging_size)) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    VkCommandBufferAllocateInfo command_alloc{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    command_alloc.commandPool = d.command_pool;
+    command_alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    command_alloc.commandBufferCount = 1;
+    if (vkAllocateCommandBuffers(d.device, &command_alloc, &command) != VK_SUCCESS) {
+        cleanup();
+        return std::nullopt;
+    }
+    VkCommandBufferBeginInfo begin_info{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    vkBeginCommandBuffer(command, &begin_info);
+
+    VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    barrier.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+    barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    barrier.srcAccessMask = VK_ACCESS_MEMORY_READ_BIT;
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
+        nullptr, 1, &barrier);
+
+    const std::array<VkImageAspectFlags, 3> plane_aspects{
+        VK_IMAGE_ASPECT_PLANE_0_BIT, VK_IMAGE_ASPECT_PLANE_1_BIT, VK_IMAGE_ASPECT_PLANE_2_BIT};
+    for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
+        VkBufferImageCopy region{};
+        region.bufferOffset = offsets[plane];
+        region.imageSubresource = {plane_aspects[plane], 0, 0, 1};
+        region.imageExtent = {yuv->widths[plane], yuv->heights[plane], 1};
+        vkCmdCopyImageToBuffer(command, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, d.staging, 1, &region);
+    }
+    vkEndCommandBuffer(command);
+
+    VkFenceCreateInfo fence_info{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    if (vkCreateFence(d.device, &fence_info, nullptr, &fence) != VK_SUCCESS) {
+        cleanup();
+        return std::nullopt;
+    }
+    VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    if (wait_semaphore) {
+        submit.waitSemaphoreCount = 1;
+        submit.pWaitSemaphores = &wait_semaphore;
+        submit.pWaitDstStageMask = &wait_stage;
+    }
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &command;
+    if (vkQueueSubmit(d.queue, 1, &submit, fence) != VK_SUCCESS
+        || vkWaitForFences(d.device, 1, &fence, VK_TRUE, 5'000'000'000ULL) != VK_SUCCESS) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    void *mapped = nullptr;
+    if (vkMapMemory(d.device, d.staging_memory, 0, staging_size, 0, &mapped) != VK_SUCCESS) {
+        cleanup();
+        return std::nullopt;
+    }
+
+    std::array<const uint8_t *, 4> data{};
+    std::array<uint32_t, 4> strides{};
+    for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
+        data[plane] = static_cast<const uint8_t *>(mapped) + offsets[plane];
+        strides[plane] = yuv->widths[plane];
+    }
+    result = decode_yuv_planes(desc, data, strides);
+    vkUnmapMemory(d.device, d.staging_memory);
+    cleanup();
+    return result;
+}
+
 result<DMABufDecoded> decode_native(const native_buf::NativeBuf &surface) {
     if (!surface.valid()) return decoder_error(errc::frame_capture_failed);
 
@@ -1075,6 +1398,14 @@ result<DMABufDecoded> decode_native(const native_buf::NativeBuf &surface) {
                             "(import={}, sample={}, convert={})",
                     desc.width, desc.height, desc.native_format, desc.plane_count, capability.egl_import ? "yes" : "no",
                     capability.egl_sample ? "yes" : "no", capability.egl_convert ? "yes" : "no"));
+        }
+
+        if (capability.vulkan_import) {
+            if (auto image = vulkan_read_yuv(surface); image.has_value()) {
+                trace_capture(fmt::format("{}x{} fourcc=0x{:08x} planes={} | Vulkan YCbCr plane copy | pixels=explicit",
+                    desc.width, desc.height, desc.native_format, desc.plane_count));
+                return DMABufDecoded{std::move(*image), DMABufDecoderKind::Vulkan, true};
+            }
         }
 
         if (auto image = decode_yuv_native(surface); image.has_value()) {

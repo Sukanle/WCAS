@@ -102,17 +102,80 @@ bool can_decode_yuv_native(const native_buf::NativeBufDesc &desc) {
     return true;
 }
 
+optional<cv::Mat> decode_yuv_planes(const native_buf::NativeBufDesc &desc,
+    const std::array<const uint8_t *, 4> &plane_data, const std::array<uint32_t, 4> &plane_stride) {
+    if (!can_decode_yuv_native(desc)) return std::nullopt;
+    const auto kind = *yuv_kind(desc.native_format);
+    const auto matrix = *coefficients(desc.color_space);
+
+    for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
+        if (plane_data[plane] == nullptr || plane_stride[plane] == 0) return std::nullopt;
+    }
+
+    const uint32_t chroma_width = (kind == YuvKind::Yuv444) ? desc.width : (desc.width + 1U) / 2U;
+    const uint32_t chroma_height =
+        (kind == YuvKind::Yuv444 || kind == YuvKind::Yuv422) ? desc.height : (desc.height + 1U) / 2U;
+
+    cv::Mat image(static_cast<int>(desc.height), static_cast<int>(desc.width), CV_8UC3);
+    const bool midpoint = desc.chroma_siting == NativeBufChromaSiting::Midpoint;
+    const bool limited = desc.color_range == NativeBufColorRange::Limited;
+
+    const auto chroma_x = [&](uint32_t x) {
+        if (kind == YuvKind::Yuv444) return x;
+        if (midpoint) return x > 0 ? (x - 1U) / 2U : 0U;
+        return x / 2U;
+    };
+    const auto chroma_y = [&](uint32_t y) {
+        if (kind == YuvKind::Yuv444 || kind == YuvKind::Yuv422) return y;
+        if (midpoint) return y > 0 ? (y - 1U) / 2U : 0U;
+        return y / 2U;
+    };
+
+    for (uint32_t y = 0; y < desc.height; ++y) {
+        for (uint32_t x = 0; x < desc.width; ++x) {
+            const double luma = plane_data[0][static_cast<size_t>(y) * plane_stride[0] + x];
+            const uint32_t cx = std::min(chroma_x(x), chroma_width - 1U);
+            const uint32_t cy = std::min(chroma_y(y), chroma_height - 1U);
+
+            uint8_t u = 128;
+            uint8_t v = 128;
+            if (kind == YuvKind::Nv12 || kind == YuvKind::Nv21) {
+                const size_t at = static_cast<size_t>(cy) * plane_stride[1] + static_cast<size_t>(cx) * 2U;
+                const uint8_t first = plane_data[1][at];
+                const uint8_t second = plane_data[1][at + 1U];
+                u = kind == YuvKind::Nv12 ? first : second;
+                v = kind == YuvKind::Nv12 ? second : first;
+            } else {
+                u = plane_data[1][static_cast<size_t>(cy) * plane_stride[1] + cx];
+                v = plane_data[2][static_cast<size_t>(cy) * plane_stride[2] + cx];
+            }
+
+            const double yy = limited ? (luma - 16.0) * 255.0 / 219.0 : luma;
+            const double uu =
+                limited ? (static_cast<double>(u) - 128.0) * 255.0 / 224.0 : static_cast<double>(u) - 128.0;
+            const double vv =
+                limited ? (static_cast<double>(v) - 128.0) * 255.0 / 224.0 : static_cast<double>(v) - 128.0;
+
+            const double r = yy + matrix.rv * vv;
+            const double g = yy + matrix.gu * uu + matrix.gv * vv;
+            const double b = yy + matrix.bu * uu;
+            image.at<cv::Vec3b>(static_cast<int>(y), static_cast<int>(x)) =
+                cv::Vec3b(clamp_byte(b), clamp_byte(g), clamp_byte(r));
+        }
+    }
+    return image;
+}
+
 optional<cv::Mat> decode_yuv_native(const native_buf::NativeBuf &surface) {
     if (!surface.valid()) return std::nullopt;
 
     const native_buf::NativeBufDesc &desc = surface.desc();
     if (!can_decode_yuv_native(desc)) return std::nullopt;
-    const auto kind = *yuv_kind(desc.native_format);
-    const auto matrix = *coefficients(desc.color_space);
 
-    const uint32_t chroma_width = (kind == YuvKind::Yuv444) ? desc.width : (desc.width + 1U) / 2U;
     const uint32_t chroma_height =
-        (kind == YuvKind::Yuv444 || kind == YuvKind::Yuv422) ? desc.height : (desc.height + 1U) / 2U;
+        (*yuv_kind(desc.native_format) == YuvKind::Yuv422 || *yuv_kind(desc.native_format) == YuvKind::Yuv444)
+            ? desc.height
+            : (desc.height + 1U) / 2U;
 
     std::array<MappedPlane, 4> planes{};
     auto cleanup = [&] { unmap(planes, desc.plane_count); };
@@ -142,54 +205,14 @@ optional<cv::Mat> decode_yuv_native(const native_buf::NativeBuf &surface) {
         planes[index].stride = desc.planes[index].stride;
     }
 
-    cv::Mat image(static_cast<int>(desc.height), static_cast<int>(desc.width), CV_8UC3);
-    const bool midpoint = desc.chroma_siting == NativeBufChromaSiting::Midpoint;
-    const bool limited = desc.color_range == NativeBufColorRange::Limited;
-
-    const auto chroma_x = [&](uint32_t x) {
-        if (kind == YuvKind::Yuv444) return x;
-        if (midpoint) return x > 0 ? (x - 1U) / 2U : 0U;
-        return x / 2U;
-    };
-    const auto chroma_y = [&](uint32_t y) {
-        if (kind == YuvKind::Yuv444 || kind == YuvKind::Yuv422) return y;
-        if (midpoint) return y > 0 ? (y - 1U) / 2U : 0U;
-        return y / 2U;
-    };
-
-    for (uint32_t y = 0; y < desc.height; ++y) {
-        for (uint32_t x = 0; x < desc.width; ++x) {
-            const double luma = planes[0].data[static_cast<size_t>(y) * planes[0].stride + x];
-            const uint32_t cx = std::min(chroma_x(x), chroma_width - 1U);
-            const uint32_t cy = std::min(chroma_y(y), chroma_height - 1U);
-
-            uint8_t u = 128;
-            uint8_t v = 128;
-            if (kind == YuvKind::Nv12 || kind == YuvKind::Nv21) {
-                const size_t at = static_cast<size_t>(cy) * planes[1].stride + static_cast<size_t>(cx) * 2U;
-                const uint8_t first = planes[1].data[at];
-                const uint8_t second = planes[1].data[at + 1U];
-                u = kind == YuvKind::Nv12 ? first : second;
-                v = kind == YuvKind::Nv12 ? second : first;
-            } else {
-                u = planes[1].data[static_cast<size_t>(cy) * planes[1].stride + cx];
-                v = planes[2].data[static_cast<size_t>(cy) * planes[2].stride + cx];
-            }
-
-            const double yy = limited ? (luma - 16.0) * 255.0 / 219.0 : luma;
-            const double uu =
-                limited ? (static_cast<double>(u) - 128.0) * 255.0 / 224.0 : static_cast<double>(u) - 128.0;
-            const double vv =
-                limited ? (static_cast<double>(v) - 128.0) * 255.0 / 224.0 : static_cast<double>(v) - 128.0;
-
-            const double r = yy + matrix.rv * vv;
-            const double g = yy + matrix.gu * uu + matrix.gv * vv;
-            const double b = yy + matrix.bu * uu;
-            image.at<cv::Vec3b>(static_cast<int>(y), static_cast<int>(x)) =
-                cv::Vec3b(clamp_byte(b), clamp_byte(g), clamp_byte(r));
-        }
+    std::array<const uint8_t *, 4> data{};
+    std::array<uint32_t, 4> strides{};
+    for (uint32_t index = 0; index < desc.plane_count; ++index) {
+        data[index] = planes[index].data;
+        strides[index] = planes[index].stride;
     }
 
+    auto image = decode_yuv_planes(desc, data, strides);
     cleanup();
     return image;
 }

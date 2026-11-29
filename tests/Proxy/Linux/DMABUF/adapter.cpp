@@ -191,9 +191,10 @@ void test_surface_capability_cache() {
     nv12.planes[1].stride = 64;
     nv12.planes[1].handle = NativeBufHandle{NativeBufKind::DMABuf, 0, 1};
     const SurfaceCapability multi = query_surface_capability(nv12);
-    // The Vulkan YCbCr path is not implemented yet.
-    assert(!multi.vulkan_import);
-    assert(!multi.vulkan_sample);
+    const SurfaceCapability multi_again = query_surface_capability(nv12);
+    assert(multi.egl_import == multi_again.egl_import);
+    assert(multi.vulkan_import == multi_again.vulkan_import);
+    assert(multi.conversion_supported == multi_again.conversion_supported);
 }
 
 void test_capture_native_single_plane() {
