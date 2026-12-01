@@ -1,11 +1,10 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-
 #include <memory>
 
 #include "SKL/WCAS/Capture.h"
 
+#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
 #include "SKL/WCAS/Private/Harness/Linux/SessionContext.h"
 

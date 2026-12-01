@@ -1,13 +1,12 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-
 #include <memory>
 #include <string>
 
 #include "SKL/WCAS/Capture.h"
 #include "SKL/WCAS/WCAS.h"
 
+#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Private/Compositor/Linux/XWayland.h"
 #include "SKL/WCAS/Private/Harness/POSIX/ProcessHost.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Conn.h"

@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <stdint.h>
 
 #include <string>
 #include <thread>
@@ -7,18 +8,22 @@
 #include <iterator>
 #include <string_view>
 
+#ifdef WCAS_HAVE_XTEST
+#  include <X11/Xlib.h>
+#  include <X11/extensions/XTest.h>
+#  include <X11/keysym.h>
+// XInput.h defines COUNT, which collides with cv::TermCriteria::COUNT.
+#  undef COUNT
+// Xlib.h maps Status to int, which collides with skl::abix::Status.
+#  undef Status
+#endif
+
 #include "SKL/WCAS/Error.h"
 
 #include "SKL/WCAS/Private/Proxy/Linux/Input.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Keymap.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Keysym.h"
 #include "SKL/WCAS/Private/Harness/Linux/X11Input.h"
-
-#ifdef WCAS_HAVE_XTEST
-#  include <X11/Xlib.h>
-#  include <X11/extensions/XTest.h>
-#  include <X11/keysym.h>
-#endif
 
 namespace WCAS_IMPL harness::linux {
 namespace {
@@ -84,7 +89,7 @@ bool X11InputDevice::ensure_display() const {
     if (!_state || !_state->bridge || !_state->bridge->running()) return false;
 
     const std::string &xauthority = _state->bridge->xauthority();
-    const char *previous = std::getenv("XAUTHORITY");
+    const char *previous = getenv("XAUTHORITY");
     const std::string saved = previous != nullptr ? previous : "";
     if (!xauthority.empty()) ::setenv("XAUTHORITY", xauthority.c_str(), 1);
     auto *display = XOpenDisplay(_state->bridge->display().c_str());
@@ -236,8 +241,8 @@ result<void> X11InputDevice::scroll(cv::Point2d pos, cv::Point2i dpos) const {
             XTestFakeButtonEvent(display, button, False, CurrentTime);
         }
     };
-    if (dpos.y != 0) press(dpos.y > 0 ? 5u : 4u, std::abs(dpos.y));
-    if (dpos.x != 0) press(dpos.x > 0 ? 7u : 6u, std::abs(dpos.x));
+    if (dpos.y != 0) press(dpos.y > 0 ? 5u : 4u, abs(dpos.y));
+    if (dpos.x != 0) press(dpos.x > 0 ? 7u : 6u, abs(dpos.x));
     XFlush(display);
     return boost::outcome_v2::success();
 #else

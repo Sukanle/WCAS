@@ -1,13 +1,14 @@
-#include "SKL/WCAS/Private/Harness/POSIX/ProfileConfig.h"
-
-#include <toml++/toml.hpp>
+#include <ctype.h>
+#include <stdint.h>
 
 #include <algorithm>
-#include <cctype>
-#include <cstdint>
-#include <boost/compat/move_only_function.hpp>
 #include <unordered_map>
 #include <unordered_set>
+
+#include <toml++/toml.hpp>
+#include <boost/compat/move_only_function.hpp>
+
+#include "SKL/WCAS/Private/Harness/POSIX/ProfileConfig.h"
 
 namespace WCAS_IMPL harness::posix {
 namespace {
@@ -67,7 +68,7 @@ namespace {
 
 [[nodiscard]] std::optional<std::string> normalize_dmabuf_backend(std::string value) {
     std::transform(
-        value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(tolower(c)); });
     if (value == "auto") return "auto";
     if (value == "vulkan" || value == "vk") return "vulkan";
     if (value == "egl" || value == "gl") return "egl";
@@ -84,7 +85,7 @@ namespace {
     profile.target = string_value(table, "target").value_or(profile.id);
     profile.type = string_value(table, "type").value_or("game");
     std::transform(profile.type.begin(), profile.type.end(), profile.type.begin(),
-        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        [](unsigned char c) { return static_cast<char>(tolower(c)); });
     if (profile.type != "launcher" && profile.type != "game") {
         error = "profile '" + profile.id + "' has invalid type (expected launcher or game)";
         return false;
@@ -190,7 +191,7 @@ std::optional<ProfileConfig> load_profile_config(const std::string &path, std::s
 
     ProfileConfig config;
     if (const auto *version = document.get("version"); version != nullptr) {
-        if (const auto value = version->value<std::int64_t>(); value.has_value()) {
+        if (const auto value = version->value<int64_t>(); value.has_value()) {
             config.version = static_cast<int>(*value);
         }
     }

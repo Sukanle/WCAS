@@ -1,7 +1,5 @@
 #include <signal.h>
-
-#define PCRE2_CODE_UNIT_WIDTH 8
-#include <pcre2.h>
+#include <stdint.h>
 
 #include <algorithm>
 #include <chrono>
@@ -18,6 +16,9 @@
 #  include <unistd.h>
 #  include <sys/wait.h>
 #endif
+
+#define PCRE2_CODE_UNIT_WIDTH 8
+#include <pcre2.h>
 
 #include "SKL/WCAS/Private/Debug.h"
 #include "SKL/WCAS/Private/Harness/Linux/Session.h"

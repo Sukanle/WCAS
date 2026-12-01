@@ -1,7 +1,11 @@
+#include <stdint.h>
+
 #include <memory>
 #include <mutex>
 #include <string>
 #include <utility>
+
+#include <fmt/base.h>
 
 #include "SKL/WCAS/Error.h"
 
@@ -14,8 +18,6 @@
 #include "SKL/WCAS/Private/Proxy/Linux/Input.h"
 #include "SKL/WCAS/Private/Harness/Linux/CaptureSource.h"
 #include "SKL/WCAS/Private/Harness/Linux/ControlledAppImpl.h"
-
-#include <fmt/base.h>
 
 namespace WCAS_IMPL harness::linux {
 

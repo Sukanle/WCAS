@@ -10,11 +10,13 @@
 #include <vector>
 #include <utility>
 #include <optional>
-#include <boost/compat/move_only_function.hpp>
 #include <unordered_map>
 #include <condition_variable>
 
+#include <boost/compat/move_only_function.hpp>
+
 #include "SKL/WCAS/Error.h"
+
 #include "SKL/WCAS/Private/Harness/POSIX/FrameBus.h"
 
 namespace WCAS_IMPL harness::posix {

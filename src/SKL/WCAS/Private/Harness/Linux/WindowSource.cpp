@@ -1,3 +1,5 @@
+#include <stdint.h>
+
 #include <memory>
 #include <string>
 #include <vector>
@@ -6,7 +8,6 @@
 #include "SKL/WCAS/Error.h"
 
 #include "SKL/WCAS/Private/Geometry/Lookup.h"
-
 #include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Input.h"
 #include "SKL/WCAS/Private/Compositor/Linux/X11.h"

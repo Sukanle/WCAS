@@ -1,3 +1,5 @@
+#include <stdint.h>
+
 #include <memory>
 #include <string>
 #include <iterator>
@@ -7,7 +9,6 @@
 #include "SKL/WCAS/Private/Harness/POSIX/ProcessHost.h"
 #include "SKL/WCAS/Private/Harness/Linux/HealthMonitor.h"
 #include "SKL/WCAS/Private/Harness/Linux/ControlledAppImpl.h"
-
 
 namespace WCAS_IMPL harness::linux {
 namespace {

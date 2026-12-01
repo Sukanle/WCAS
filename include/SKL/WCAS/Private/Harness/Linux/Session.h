@@ -1,11 +1,10 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
 
 namespace WCAS_IMPL harness::linux::detail {

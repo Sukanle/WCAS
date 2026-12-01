@@ -1,3 +1,5 @@
+#include <stdint.h>
+
 #include <iterator>
 #include <memory>
 #include <string>

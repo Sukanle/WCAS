@@ -1,13 +1,13 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
+#include <string>
 
 #include <sys/types.h>
 
-#include <string>
-
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Transport.h"
+
+#include "SKL/WCAS/Private/Config.h"
 
 namespace WCAS_IMPL harness::posix {
 

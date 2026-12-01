@@ -14,7 +14,6 @@
 #include "SKL/WCAS/Private/Compositor/Linux/X11.h"
 #include "SKL/WCAS/Private/Harness/Linux/TargetSelector.h"
 
-
 namespace WCAS_IMPL harness::linux {
 
 using namespace compositor::linux;

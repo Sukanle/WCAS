@@ -1,4 +1,11 @@
 #include <signal.h>
+#include <stdlib.h>
+
+#include <fstream>
+#include <string>
+#include <vector>
+#include <chrono>
+#include <thread>
 
 #ifdef _WIN32
 #else
@@ -9,14 +16,6 @@
 #    include <sys/prctl.h>
 #  endif
 #endif
-
-#include <stdlib.h>
-#include <fstream>
-#include <string>
-#include <vector>
-
-#include <chrono>
-#include <thread>
 
 #include "SKL/WCAS/Error.h"
 
