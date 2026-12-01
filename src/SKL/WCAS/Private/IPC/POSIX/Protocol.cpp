@@ -30,10 +30,10 @@ int base64_value(unsigned char c) {
 
 }   // namespace
 
-std::string base64_encode(const std::uint8_t *data, std::size_t size) {
+std::string base64_encode(const std::uint8_t *data, size_t size) {
     std::string out;
     out.reserve((size + 2) / 3 * 4);
-    for (std::size_t i = 0; i < size; i += 3) {
+    for (size_t i = 0; i < size; i += 3) {
         const std::uint32_t b0 = data[i];
         const std::uint32_t b1 = i + 1 < size ? data[i + 1] : 0;
         const std::uint32_t b2 = i + 2 < size ? data[i + 2] : 0;

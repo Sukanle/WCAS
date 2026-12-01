@@ -6,8 +6,9 @@
 #include <boost/json.hpp>
 #include <boost/system/error_code.hpp>
 
-#include <cstddef>
-#include <cstdint>
+#include <stddef.h>
+#include <stdint.h>
+
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,12 +18,12 @@ namespace WCAS_IMPL ipc::posix {
 /// Wire protocol version reported by `hello`.
 inline constexpr std::uint32_t kProtocolVersion = 1;
 /// Upper bound for one length-prefixed JSON message.
-inline constexpr std::size_t kMaxMessageSize = 32u * 1'024u * 1'024u;
+inline constexpr size_t kMaxMessageSize = 32u * 1'024u * 1'024u;
 
 using local_socket = boost::asio::local::stream_protocol::socket;
 
 std::string base64_encode(std::string_view data);
-std::string base64_encode(const std::uint8_t *data, std::size_t size);
+std::string base64_encode(const std::uint8_t *data, size_t size);
 std::vector<std::uint8_t> base64_decode(std::string_view text);
 
 /// Sends one `uint32_be length + JSON` message.

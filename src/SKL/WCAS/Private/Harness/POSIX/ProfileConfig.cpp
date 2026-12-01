@@ -134,8 +134,8 @@ namespace {
 }
 
 [[nodiscard]] bool validate_dependencies(const ProfileConfig &config, std::string &error) {
-    std::unordered_map<std::string, std::size_t> indices;
-    for (std::size_t i = 0; i < config.profiles.size(); ++i) {
+    std::unordered_map<std::string, size_t> indices;
+    for (size_t i = 0; i < config.profiles.size(); ++i) {
         if (!indices.emplace(config.profiles[i].id, i).second) {
             error = "duplicate profile id: " + config.profiles[i].id;
             return false;
@@ -151,7 +151,7 @@ namespace {
     }
 
     std::vector<int> state(config.profiles.size(), 0);
-    boost::compat::move_only_function<bool(std::size_t)> visit = [&](std::size_t index) {
+    boost::compat::move_only_function<bool(size_t)> visit = [&](size_t index) {
         if (state[index] == 1) {
             error = "dependency cycle at profile '" + config.profiles[index].id + "'";
             return false;
@@ -164,7 +164,7 @@ namespace {
         state[index] = 2;
         return true;
     };
-    for (std::size_t i = 0; i < config.profiles.size(); ++i) {
+    for (size_t i = 0; i < config.profiles.size(); ++i) {
         if (!visit(i)) return false;
     }
     if (!config.default_profile.empty() && indices.find(config.default_profile) == indices.end()) {

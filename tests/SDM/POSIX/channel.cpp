@@ -22,7 +22,7 @@ namespace {
 constexpr std::uint32_t kWidth = 64;
 constexpr std::uint32_t kHeight = 64;
 constexpr std::uint32_t kStride = kWidth * 3;
-constexpr std::size_t kBytes = static_cast<std::size_t>(kStride) * kHeight;
+constexpr size_t kBytes = static_cast<size_t>(kStride) * kHeight;
 
 sdm::FrameInfo info() {
     sdm::FrameInfo result;

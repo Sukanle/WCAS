@@ -31,7 +31,7 @@ struct FrameInfo {
 /// `release()` is called and must not outlive the Channel.
 struct FrameView {
     const std::uint8_t *data = nullptr;
-    std::size_t size = 0;
+    size_t size = 0;
     FrameInfo info{};
     std::uint32_t seq = 0;
     std::uint32_t slot = 0;
@@ -65,7 +65,7 @@ public:
     /// Removes segments created with `unique_name(prefix)` whose creator PID is
     /// no longer alive. Only segments owned by the current user are touched.
     /// Returns the number of removed segments.
-    static std::size_t cleanup_stale(std::string_view prefix = "wcas-sdm");
+    static size_t cleanup_stale(std::string_view prefix = "wcas-sdm");
 
     /// Returns a process-unique name suitable for `create`.
     static std::string unique_name(std::string_view prefix = "wcas-sdm");
@@ -82,7 +82,7 @@ public:
     /// Copies one frame into the ring. If every slot is free/ready, the oldest
     /// ready slot is overwritten; slots currently held by a reader (READING) are
     /// never overwritten.
-    bool write(const void *data, std::size_t size, const FrameInfo &info, std::string &error);
+    bool write(const void *data, size_t size, const FrameInfo &info, std::string &error);
 
     /// Acquires the newest READY frame. The caller must call `release()`.
     bool read_latest(FrameView &view, std::string &error);

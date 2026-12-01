@@ -32,7 +32,7 @@ namespace {
 constexpr std::uint64_t kMagic = 0x5743415353444D31ULL;   // "WCASSDM1"
 constexpr std::uint32_t kVersion = 1;
 constexpr std::uint32_t kMaxSlots = 64;
-constexpr std::size_t kAlignment = 64;
+constexpr size_t kAlignment = 64;
 
 enum class SlotState : std::uint32_t {
     Free = 0,
@@ -66,7 +66,7 @@ static_assert(
     std::atomic<std::uint32_t>::is_always_lock_free, "shared-memory sequence/state atomics must be lock-free");
 static_assert(std::is_trivially_copyable_v<FrameInfo>);
 
-std::size_t align_up(std::size_t value, std::size_t alignment) { return (value + alignment - 1) & ~(alignment - 1); }
+size_t align_up(size_t value, size_t alignment) { return (value + alignment - 1) & ~(alignment - 1); }
 
 std::uint32_t process_id() {
 #ifdef _WIN32
@@ -118,7 +118,7 @@ bool Channel::remove(std::string_view name) {
     }
 }
 
-std::size_t Channel::cleanup_stale(std::string_view prefix) {
+size_t Channel::cleanup_stale(std::string_view prefix) {
 #ifndef _WIN32
     if (prefix.empty()) return 0;
 
@@ -127,7 +127,7 @@ std::size_t Channel::cleanup_stale(std::string_view prefix) {
     std::filesystem::directory_iterator iterator("/dev/shm", ec);
     if (ec) return 0;
 
-    std::size_t removed = 0;
+    size_t removed = 0;
     for (const auto &entry : iterator) {
         const std::string name = entry.path().filename().string();
         if (!name.starts_with(prefix_with_dash)) continue;
@@ -174,10 +174,10 @@ std::unique_ptr<Channel> Channel::create(std::string name, const Config &config,
     }
 
     const std::uint32_t slot_bytes = static_cast<std::uint32_t>(align_up(config.slot_bytes, kAlignment));
-    const std::size_t header_bytes =
-        align_up(sizeof(SharedHeader) + static_cast<std::size_t>(config.slot_count) * sizeof(SharedSlot), kAlignment);
-    const std::size_t segment_bytes = header_bytes + static_cast<std::size_t>(config.slot_count) * slot_bytes;
-    if (segment_bytes > static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max())) {
+    const size_t header_bytes =
+        align_up(sizeof(SharedHeader) + static_cast<size_t>(config.slot_count) * sizeof(SharedSlot), kAlignment);
+    const size_t segment_bytes = header_bytes + static_cast<size_t>(config.slot_count) * slot_bytes;
+    if (segment_bytes > static_cast<size_t>(std::numeric_limits<std::uint32_t>::max())) {
         error = "shared-memory segment too large";
         return nullptr;
     }
@@ -207,8 +207,7 @@ std::unique_ptr<Channel> Channel::create(std::string name, const Config &config,
             auto *slot = new (&impl->slots[i]) SharedSlot{};
             slot->state.store(static_cast<std::uint32_t>(SlotState::Free), std::memory_order_relaxed);
             slot->seq.store(0, std::memory_order_relaxed);
-            slot->data_offset =
-                static_cast<std::uint32_t>(header_bytes + static_cast<std::size_t>(i) * impl->slot_bytes);
+            slot->data_offset = static_cast<std::uint32_t>(header_bytes + static_cast<size_t>(i) * impl->slot_bytes);
         }
 
         impl->owner = true;
@@ -248,8 +247,7 @@ std::unique_ptr<Channel> Channel::open(std::string name, std::string &error) {
             error = "shared-memory layout invalid";
             return nullptr;
         }
-        const std::size_t required =
-            impl->header->header_bytes + static_cast<std::size_t>(impl->slot_count) * impl->slot_bytes;
+        const size_t required = impl->header->header_bytes + static_cast<size_t>(impl->slot_count) * impl->slot_bytes;
         if (required > impl->region->get_size()) {
             error = "shared-memory size mismatch";
             return nullptr;
@@ -270,7 +268,7 @@ std::uint32_t Channel::latest_seq() const noexcept {
     return _impl->header ? _impl->header->latest_seq.load(std::memory_order_acquire) : 0;
 }
 
-bool Channel::write(const void *data, std::size_t size, const FrameInfo &info, std::string &error) {
+bool Channel::write(const void *data, size_t size, const FrameInfo &info, std::string &error) {
     error.clear();
     if (data == nullptr || size == 0) {
         error = "empty frame";

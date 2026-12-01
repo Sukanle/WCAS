@@ -9,7 +9,7 @@
 namespace skl::wcas {
 namespace {
 
-constexpr std::size_t epcd_registry_capacity = 8;
+constexpr size_t epcd_registry_capacity = 8;
 using epcd_registry_type = ::skl::epcd::iface::CategoryRegistry<epcd_registry_capacity>;
 
 epcd_registry_type &registry() noexcept {
