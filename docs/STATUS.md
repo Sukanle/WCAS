@@ -4,30 +4,31 @@
 
 ## 1. 当前状态
 
-| 状态 | 项目                        | 说明                                                                                                             |
-| :--: | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-|  ✔   | 协议感知代理基础            | 已脱离生产路径中的原始字节透明 relay。                                                                           |
-|  ✔   | typed protocol/object model | 覆盖 core Wayland、`wl_shm`、seat/input 对象创建和常用 xdg-shell 请求。                                          |
-|  ✔   | 消息 framing                | 支持部分读取、合并消息和基础格式校验；空字符串参数不再被误判为畸形。                                             |
-|  ✔   | 双对象空间                  | app-facing 与 upstream-facing ID 独立分配并维护双向映射。                                                        |
-|  ✔   | 参数与 FD 翻译              | 支持标量、对象、`new_id`、字符串、数组和 `SCM_RIGHTS` FD 转发。                                                  |
-|  ✔   | registry 过滤               | 支持 global allowlist/denylist。                                                                                 |
-|  ✔   | 核心对象观察                | 跟踪 `wl_surface`、`wl_buffer`、`wl_shm_pool`、`xdg_surface`、`xdg_toplevel`、`wl_callback`。                    |
-|  ✔   | `wl_shm` 元数据与捕获       | pool/buffer 生命周期、FD 保留、mmap 以及 ARGB/XRGB 解码。                                                        |
-|  ✔   | surface commit 语义         | attach、commit、空 attach 清帧和 commit 计数。                                                                   |
-|  ✔   | retained frame 生命周期     | buffer/pool 销毁后，已提交帧仍可通过独立 FD 快照捕获。                                                           |
-|  ✔   | xdg 目标跟踪                | title、app_id、surface/toplevel 关系及 `CaptureTarget` 选择。                                                    |
-|  ✔   | native readiness            | 由连接、registry 握手、可捕获 surface 和稳定性检查驱动。                                                         |
-|  ✔   | 进程组清理                  | `SIGINT`→`SIGTERM`→`SIGKILL` 顺序清理与 launcher 回收；`PR_SET_PDEATHSIG`。                                      |
-|  ✔   | 诊断输出门控                | 代理不再无条件打印；`WCAS_DEBUG` 显式开启，按类别门控。                                                          |
-|  ✔   | 第三阶段输入                | keymap FD、xkbcommon 布局解析、modifier、Unicode、text-input-v3、pointer/scroll/drag。                           |
-|  ✔   | DMA-BUF 与 GPU 捕获         | Vulkan / EGL+GBM 导入、线性 mmap 回退、合成器回退、三槽调度、窗口几何。                                          |
-|  ✔   | XWayland 回退               | 独立 Xwayland bridge、native 失败回退、XComposite 捕获、XTest 输入（依赖 libXtst）。                             |
-|  ✔   | 能力 Interface 化           | Controller、Capture、DMABufDecoder、FrameSink、Window、Transport 等按能力拆分，见 [INTERFACE.md](INTERFACE.md)。 |
-|  ✔   | CMake 包化与库拆分          | `wcas-core` 独立于 `wcas-ipc` / `wcas-sdm`；三个库均可选静态或动态构建；安装导出 `wcas-config.cmake`。           |
-|  /   | KMS 直接 ioctl              | 当前走 libdrmtap，真实捕获依赖外部 helper/权限，暂缓。                                                           |
-|  ✘   | WinAPI / Cocoa 后端         | 未开始。                                                                                                         |
-|  /   | 多平面 / YUV DMA-BUF        | EGL 覆盖 NV12/NV21/I420；CPU/Vulkan plane copy 已接入；真实多平面 producer 测试源缺失，相关路径为实验性。        |
+| 状态 | 项目                        | 说明                                                                                                                                                  |
+| :--: | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  ✔   | 协议感知代理基础            | 已脱离生产路径中的原始字节透明 relay。                                                                                                                |
+|  ✔   | typed protocol/object model | 覆盖 core Wayland、`wl_shm`、seat/input 对象创建和常用 xdg-shell 请求。                                                                               |
+|  ✔   | 消息 framing                | 支持部分读取、合并消息和基础格式校验；空字符串参数不再被误判为畸形。                                                                                  |
+|  ✔   | 双对象空间                  | app-facing 与 upstream-facing ID 独立分配并维护双向映射。                                                                                             |
+|  ✔   | 参数与 FD 翻译              | 支持标量、对象、`new_id`、字符串、数组和 `SCM_RIGHTS` FD 转发。                                                                                       |
+|  ✔   | registry 过滤               | 支持 global allowlist/denylist。                                                                                                                      |
+|  ✔   | 核心对象观察                | 跟踪 `wl_surface`、`wl_buffer`、`wl_shm_pool`、`xdg_surface`、`xdg_toplevel`、`wl_callback`。                                                         |
+|  ✔   | `wl_shm` 元数据与捕获       | pool/buffer 生命周期、FD 保留、mmap 以及 ARGB/XRGB 解码。                                                                                             |
+|  ✔   | surface commit 语义         | attach、commit、空 attach 清帧和 commit 计数。                                                                                                        |
+|  ✔   | retained frame 生命周期     | buffer/pool 销毁后，已提交帧仍可通过独立 FD 快照捕获。                                                                                                |
+|  ✔   | xdg 目标跟踪                | title、app_id、surface/toplevel 关系及 `CaptureTarget` 选择。                                                                                         |
+|  ✔   | native readiness            | 由连接、registry 握手、可捕获 surface 和稳定性检查驱动。                                                                                              |
+|  ✔   | 进程组清理                  | `SIGINT`→`SIGTERM`→`SIGKILL` 顺序清理与 launcher 回收；`PR_SET_PDEATHSIG`。                                                                           |
+|  ✔   | 诊断输出门控                | 代理不再无条件打印；`WCAS_DEBUG` 显式开启，按类别门控。                                                                                               |
+|  ✔   | 第三阶段输入                | keymap FD、xkbcommon 布局解析、modifier、Unicode、text-input-v3、pointer/scroll/drag。                                                                |
+|  ✔   | DMA-BUF 与 GPU 捕获         | Vulkan / EGL+GBM 导入、线性 mmap 回退、合成器回退、三槽调度、窗口几何。                                                                               |
+|  ✔   | XWayland 回退               | 独立 Xwayland bridge、native 失败回退、XComposite 捕获、XTest 输入（依赖 libXtst）。                                                                  |
+|  ✔   | 能力 Interface 化           | Controller、Capture、DMABufDecoder、FrameSink、Window、Transport 等按能力拆分，见 [INTERFACE.md](INTERFACE.md)。                                      |
+|  ✔   | CMake 包化与库拆分          | `wcas-core` 独立于 `wcas-ipc` / `wcas-sdm`；三个库均可选静态或动态构建；安装导出 `wcas-config.cmake`。                                                |
+|  /   | KMS 直接 ioctl              | 当前走 libdrmtap，真实捕获依赖外部 helper/权限，暂缓。                                                                                                |
+|  ✘   | WinAPI / Cocoa 后端         | 未开始。                                                                                                                                              |
+|  /   | 多平面 / YUV DMA-BUF        | EGL 显式 shader 矩阵覆盖 NV12/NV21/I420/YUV422/YUV444（P010 待验证）；CPU/Vulkan plane copy 已接入；真实多平面 producer 测试源缺失。                  |
+|  /   | 色彩元数据                  | `wp_color_representation_v1` 为 staging 协议，需合成器与客户端同时支持；DRM/KMS 无逐 buffer 元数据；BT.2020-CL/ICtCp 保持 Unknown；仅协议级集成测试。 |
 
 ## 2. 阶段计划
 

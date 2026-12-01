@@ -183,15 +183,30 @@ NativeBuf (NV12/NV21/I420/P010/...)
 ```
 
 - 支持 2–4 plane 的 YUV 格式：NV12/NV21、I420、YUV422、YUV444、P010；
-- 具体格式是否可用由驱动广播决定。本机实测：
-  - NVIDIA EGL：NV12/NV21/I420/P010 可用，YUV422/YUV444 **未广播**；
-  - Intel Mesa EGL：NV12/NV21/I420/YUV422/YUV444/P010 均被广播；
+- EGL 转换路径按优先级：
+  - **显式 shader 矩阵**：色彩元数据已知且驱动支持单平面导入时，每个 plane 作为独立 `GL_TEXTURE_EXTERNAL_OES` 纹理（R8/RG88/R16/RG32），在 fragment shader 中完成 range、matrix 与 chroma siting；
+  - 否则回退到驱动 `samplerExternalOES`，由驱动完成 YUV→RGB；
+  - 再回退到 CPU 显式转换（linear/mappable）；
+- 本机 NVIDIA 实测：
+  - 显式路径 NV12/NV21/I420/YUV422/YUV444 与 CPU 转换逐像素误差 ≤ 1；
+  - NV12 的 cosited 与 midpoint 两种 chroma siting 均已覆盖；
+  - YUV422 即使驱动未广播组合格式，也能通过单平面 R8 导入解码；
+  - P010 显式路径（R16/RG32）已实现，但 GBM 无法分配 P010 源，尚未做像素级验证；
+- 显式路径要求 `R8`/`RG88`/`R16`/`RG32` 与 `GL_OES_EGL_image_external` 可用，任一不满足时自动回退；
+- 具体格式是否可用由驱动广播与单平面导入能力共同决定。Intel Mesa EGL 广播 NV12/NV21/I420/YUV422/YUV444/P010，但本机 Intel EGL 无可用 ES2 config，未做真机验证；
 - WCAS 的 EGL 后端按 render node 注册独立 display/context；`NativeBufDesc::device` 作为提示优先，其他节点按实际 import/sample/convert 能力回退；
-- 能力按 `(fourcc, plane_count, plane0..3.modifier)` 缓存，失败结果也缓存，避免每帧重复查询；
-- EGL 路径仍依赖驱动完成 YUV→RGB 与范围转换；若 EGL 不可用或 import 失败，linear/mappable 的 NV12/NV21/I420/YUV422/YUV444 可回退到 CPU 显式转换；
+- 能力按 `(device.id, fourcc, plane_count, plane0..3.modifier, color_space, color_range, chroma_siting)` 缓存，失败结果也缓存，避免每帧重复查询；显式矩阵能力依赖色彩元数据，因此元数据也是缓存键的一部分；
 - Vulkan 多平面路径：使用 `VK_KHR_sampler_ycbcr_conversion` 特性导入 `VkImage`，按 plane copy 到 staging，再走 CPU 显式转换；需要单一共享 fd、色彩元数据和 `samplerYcbcrConversion` 特性；
 - CPU 显式转换使用 `NativeBufDesc` 的 `color_space` / `color_range` / `chroma_siting`，支持 BT.601/709/2020、Limited/Full、cosited/midpoint；
-- Wayland/DRM 协议当前不携带这些色彩元数据，可用环境变量显式指定：
+- 真实色彩元数据来源是 Wayland `wp_color_representation_v1`（staging）：
+  - 客户端通过 `wp_color_representation_surface_v1.set_coefficients_and_range` 声明 matrix coefficients 与 range；
+  - `set_chroma_location` 声明 4:2:0 色度位置；
+  - 代理在 `wl_surface.commit` 时把这些值快照进 `NativeBufDesc`，与协议的双缓冲语义一致；
+  - 只映射显式转换器实际支持的组合：BT.709 / BT.601 / BT.2020、Limited / Full、type_1（midpoint）/ type_2（cosited）；
+  - identity、FCC、SMPTE 240、BT.2020-CL、ICtCp 以及混合/垂直偏移 1 的 chroma 布局保持 `Unknown`，不会近似猜测；
+  - 该协议为 staging，且需要合成器与客户端同时支持；未声明时字段保持 `Unknown`；
+  - DRM/KMS 帧缓冲不携带逐 buffer 的 matrix/range，KMS 回退按 RGB 处理，不能从 FD 反推；
+- 环境变量只填充协议未声明的字段，不会覆盖客户端通过协议声明的值：
 
 ```text
 WCAS_YUV_COLOR_SPACE=bt601|bt709|bt2020
@@ -200,6 +215,15 @@ WCAS_YUV_CHROMA_SITING=cosited|midpoint
 ```
 
 - 未被驱动广播且无法 CPU 映射的格式明确失败，不会回退到错误的单平面读取。
+
+### 色彩元数据的限制
+
+以下几点是当前实现明确暴露的限制，不应被理解为已完整解决：
+
+- **`wp_color_representation_v1` 仍是 Wayland staging 协议。** 只有合成器广播该 global、且客户端主动声明时，WCAS 才能拿到真实元数据；任一方不支持时字段保持 `Unknown`，只能依赖 `WCAS_YUV_COLOR_SPACE` / `WCAS_YUV_COLOR_RANGE` / `WCAS_YUV_CHROMA_SITING` 环境变量手工指定。
+- **DRM/KMS 帧缓冲没有逐 buffer 的 matrix/range。** KMS 回退（libdrmtap）只能按 RGB 处理，无法从 DMA-BUF FD 反推色彩空间；KMS 路径不会自动获得正确的 YUV 矩阵。
+- **只映射 CPU 显式转换器真正实现的矩阵。** 当前支持 BT.601 / BT.709 / BT.2020。BT.2020-CL、ICtCp、identity、FCC、SMPTE 240 等保持 `Unknown`，不会近似映射；这些 surface 会回退到驱动/CPU 的可用路径或明确失败。
+- **没有真实 compositor 的端到端验证。** 本环境没有真实广播 `wp_color_representation_v1` 的合成器，因此该协议目前只做了**协议级集成测试**（fake compositor over socketpair），不是真实桌面环境的端到端验证。真实 compositor + 客户端组合仍需实测。
 
 ## 合成器回退（窗口对齐）
 
@@ -231,22 +255,23 @@ WCAS_YUV_CHROMA_SITING=cosited|midpoint
 | `WCAS_DMABUF_BACKEND`          | `auto` | `auto` / `vulkan` / `egl`                                       |
 | `WCAS_CAPTURE_TIMING`          |   关   | 设 `1` 打开每次采集的计时日志                                   |
 | `WCAS_DMABUF_ALLOW_UNVERIFIED` |   关   | 允许强制 Vulkan 返回未声明 modifier 的 `pixels=unverified` 像素 |
-| `WCAS_YUV_COLOR_SPACE`         |   空   | CPU YUV 回退：`bt601` / `bt709` / `bt2020`                      |
-| `WCAS_YUV_COLOR_RANGE`         |   空   | CPU YUV 回退：`limited` / `full`                                |
-| `WCAS_YUV_CHROMA_SITING`       |   空   | CPU YUV 回退：`cosited` / `midpoint`                            |
+| `WCAS_YUV_COLOR_SPACE`         |   空   | 协议未声明时填充：`bt601` / `bt709` / `bt2020`                  |
+| `WCAS_YUV_COLOR_RANGE`         |   空   | 协议未声明时填充：`limited` / `full`                            |
+| `WCAS_YUV_CHROMA_SITING`       |   空   | 协议未声明时填充：`cosited` / `midpoint`                        |
 
 ## 验证状态
 
 - 普通线性 RGB DMA-BUF：EGL/Vulkan/CPU 路径，测试覆盖。
-- NV12/NV21/I420/P010 多平面：EGL external texture + shader 路径已接入；具体格式取决于驱动广播，真实 surface 像素校验待补。
-- YUV422/YUV444：驱动广播时走同一 external texture 路径；本机 NVIDIA EGL 未广播，Intel Mesa EGL 广播；跨 GPU 设备选择已接入，但 Intel EGL 在当前环境没有可用 ES2 config，真实路径仍待验证。
+- NV12/NV21/I420/YUV422/YUV444 多平面：EGL 显式 shader 矩阵路径；NVIDIA 上以 GBM 线性测试源与 CPU 转换逐像素校验（误差 ≤1），`wcas-dmabuf-egl-yuv` 覆盖 NV12 cosited/midpoint 与 YUV422。
+- P010：EGL external texture 路径可用；显式矩阵路径已实现（R16/RG32），但本机 GBM 无法分配 P010 源，像素校验待补。
+- YUV422/YUV444：NVIDIA EGL 未广播组合格式，但单平面 R8 导入可用，显式路径仍能解码；Intel Mesa EGL 广播组合格式，当前环境无可用 ES2 config，未做真机验证。
 - NVIDIA 压缩 DMA-BUF：`auto` 路由到 EGL；实测 3D 游戏截图与合成器（`grim`）一致。
 - 未被任何后端声明支持的布局：明确拒绝，不输出花屏。
 - 窗口缓冲不可解码：窗口对齐回退到合成器截图。
 
 ### 实验性：真实 producer 与测试源
 
-多平面 YUV 的“真实像素正确性”目前无法做可移植的端到端验证：
+真实 producer（尤其是压缩/厂商私有 modifier）的端到端像素校验仍不可移植：
 
 - 需要一个真实产生 NV12/I420/YUV422/YUV444 DMA-BUF 的 producer，或
 - 一个可导出 Vulkan/GBM YUV Surface 的测试源，并且该 Surface 的 modifier/plane layout 可被 WCAS 重新导入。
@@ -260,12 +285,21 @@ WCAS_YUV_CHROMA_SITING=cosited|midpoint
 因此以下能力标记为 **实验性**：
 
 - Vulkan YCbCr import + plane copy；
-- EGL YUV422/YUV444 multi-plane import；
-- 真实多平面 Surface 的像素级正确性。
+- EGL P010 显式矩阵与压缩/厂商私有 modifier；
+- 真实多平面 producer 的像素级正确性；
+- 真实 compositor 的 `wp_color_representation_v1` 端到端验证。
 
 已完成的验证只覆盖：
 
 - 合成 linear memfd 的 CPU YUV 转换（NV12/I420、颜色矩阵、EGL 失败回退）；
+- GBM 线性 NV12/YUV422 的 EGL 显式矩阵与 CPU 转换逐像素对比（NV12 覆盖 cosited/midpoint）；
+- `wp_color_representation_v1` 的协议级集成测试（fake compositor over socketpair）；
 - 驱动能力查询与安全拒绝/回退路径。
+
+未完成：
+
+- 真实广播 `wp_color_representation_v1` 的合成器 + 客户端端到端验证；
+- P010 显式矩阵的真实像素校验；
+- 真实 producer / 压缩 Surface 的端到端校验。
 
 生产环境仍应以 `auto`（EGL 优先）+ compositor screencopy 回退为准；不要仅凭“import 成功”认定像素正确。

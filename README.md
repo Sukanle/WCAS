@@ -233,16 +233,17 @@ WCAS 的输入、截图、DMA-BUF 解码、窗口、推帧、进程/会话和启
 
 ### 尚未完成
 
-| 能力                  | 说明                                                                                    |
-| --------------------- | --------------------------------------------------------------------------------------- |
-| WinAPI 后端           | 计划中，未开始                                                                          |
-| Cocoa 后端            | 计划中，未开始                                                                          |
-| 多平面 / YUV DMA-BUF  | EGL/CPU/Vulkan plane copy 已接入；缺少真实 producer 测试源，相关路径为实验性            |
-| KMS 抓取              | 已作为合成器回退接入（需 libdrmtap 与 `CAP_SYS_ADMIN`）；改为直接 DRM/KMS ioctl 暂缓    |
-| X11 TargetId capture  | XWayland 输入已接入；按 `TargetId` 选择 X11 窗口捕获尚未完成                            |
-| X11 焦点/激活         | XWayland 当前 `FocusBackend::available() == false`                                      |
-| Interface 工厂/跨平台 | `TransportBackend::create(LaunchSpec)`、module lease、Windows/macOS provider 为未来计划 |
-| 负向协议测试          | 未知 opcode / 版本越界 / 畸形签名                                                       |
+| 能力                  | 说明                                                                                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WinAPI 后端           | 计划中，未开始                                                                                                                                      |
+| Cocoa 后端            | 计划中，未开始                                                                                                                                      |
+| 多平面 / YUV DMA-BUF  | EGL 显式 shader 矩阵覆盖 NV12/NV21/I420/YUV422/YUV444（P010 待验证）；CPU/Vulkan plane copy 已接入                                                  |
+| 色彩元数据            | `wp_color_representation_v1` 为 staging 协议，需合成器与客户端同时支持；DRM/KMS 无逐 buffer 元数据；BT.2020-CL/ICtCp 保持 Unknown；仅协议级集成测试 |
+| KMS 抓取              | 已作为合成器回退接入（需 libdrmtap 与 `CAP_SYS_ADMIN`）；改为直接 DRM/KMS ioctl 暂缓                                                                |
+| X11 TargetId capture  | XWayland 输入已接入；按 `TargetId` 选择 X11 窗口捕获尚未完成                                                                                        |
+| X11 焦点/激活         | XWayland 当前 `FocusBackend::available() == false`                                                                                                  |
+| Interface 工厂/跨平台 | `TransportBackend::create(LaunchSpec)`、module lease、Windows/macOS provider 为未来计划                                                             |
+| 负向协议测试          | 未知 opcode / 版本越界 / 畸形签名                                                                                                                   |
 
 ## 六、架构
 
