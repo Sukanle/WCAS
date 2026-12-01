@@ -18,7 +18,7 @@ repos:
       #    prettier so the two steps never disagree about line breaks.
       - id: reflow-markdown
         name: reflow markdown prose
-        entry: python3 scripts/reflow_markdown.py --write
+        entry: python3 scripts/repo/reflow_markdown.py --write
         language: system
         files: \.md$
         require_serial: true

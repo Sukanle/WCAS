@@ -149,13 +149,13 @@ ctest --test-dir build/Debug --output-on-failure
 
 ```sh
 # 直接启动游戏（DXVK / Vulkan 转译）
-./scripts/wcasrun.sh /path/to/game.exe --graphics-api dxvk --cli
+./scripts/wcas/wcasrun.sh /path/to/game.exe --graphics-api dxvk --cli
 
 # 使用 TOML profile 直接启动 Endfield（原生 Vulkan）
-./scripts/wcasrun.sh --config config/games/hypergryph.toml --profile endfield --serve
+./scripts/wcas/wcasrun.sh --config config/games/hypergryph.toml --profile endfield --serve
 
 # QtWebEngine 启动器：启动器用 native Wayland + WineD3D
-./scripts/wcasrun.sh /path/to/Launcher.exe --transport wayland --graphics-api opengl
+./scripts/wcas/wcasrun.sh /path/to/Launcher.exe --transport wayland --graphics-api opengl
 ```
 
 启动器只负责登录/更新时，建议退出启动器后再让 WCAS 按游戏 profile 启动，这样图形后端完全由游戏 profile 控制。Endfield profile 默认使用原生 Vulkan：

@@ -9,8 +9,8 @@
 # global PROTON_USE_WINED3D=1); otherwise the whole prefix is already WineD3D.
 #
 # Usage:
-#   WINEPREFIX=~/Games/hypergryph ./scripts/wcas-launcher-dll-overrides.sh apply
-#   WINEPREFIX=~/Games/hypergryph ./scripts/wcas-launcher-dll-overrides.sh remove
+#   WINEPREFIX=~/Games/hypergryph ./scripts/wcas/wcas-launcher-dll-overrides.sh apply
+#   WINEPREFIX=~/Games/hypergryph ./scripts/wcas/wcas-launcher-dll-overrides.sh remove
 #
 # Optional:
 #   PROTONPATH=/path/to/DW-Proton ./scripts/...
@@ -111,17 +111,17 @@ case "${mode}" in
         cat <<EOF
 Applied WineD3D (builtin) overrides for: ${exes[*]}
 Use the per-exe Proton wrapper:
-  ./scripts/wcas-proton-per-exe-wrapper.sh
+  ./scripts/wcas/wcas-proton-per-exe-wrapper.sh
   PROTONPATH="$HOME/.cache/wcas/proton-per-exe" WCAS_PROTON_PER_EXE=1 ...
 and a launcher profile with transport="wayland", graphics="dxvk".
 Also mark the game exe native so it keeps DXVK:
-  ./scripts/wcas-launcher-dll-overrides.sh apply-native Endfield.exe
+  ./scripts/wcas/wcas-launcher-dll-overrides.sh apply-native Endfield.exe
 EOF
         ;;
     apply-native)
         cat <<EOF
 Applied native DXVK overrides for: ${exes[*]}
-Run the launcher through scripts/wcas-proton-per-exe-wrapper.sh so Proton's
+Run the launcher through scripts/wcas/wcas-proton-per-exe-wrapper.sh so Proton's
 global d3d11/dxgi=n entries do not override these per-exe settings.
 EOF
         ;;

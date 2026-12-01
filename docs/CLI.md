@@ -11,13 +11,13 @@
 
 ```sh
 # 交互式 CLI
-./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --cli
+./scripts/wcas/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --cli
 
 # IPC 服务（不读 stdin）
-./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve
+./scripts/wcas/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve
 
 # 指定 socket
-./scripts/wcasrun.sh ... --serve --socket /tmp/wcas.sock
+./scripts/wcas/wcasrun.sh ... --serve --socket /tmp/wcas.sock
 ```
 
 `--serve` 启动后会打印：
@@ -178,10 +178,10 @@ wcasctl stop
 
 ```sh
 # 启动游戏并进入 CLI
-./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --cli
+./scripts/wcas/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --cli
 
 # 后台启动，脚本控制
-./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve &
+./scripts/wcas/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve &
 wcasctl status
 wcasctl key w+a
 wcasctl release w+a

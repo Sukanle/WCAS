@@ -9,19 +9,19 @@
 #
 # 使用方法：
 #   # 最简用法（.exe 自动启用 umu 模式，自动检测 WINEPREFIX 和 PROTONPATH）
-#   ./scripts/wcasrun.sh /path/to/game.exe
+#   ./scripts/wcas/wcasrun.sh /path/to/game.exe
 #
 #   # 指定 Wine 前缀和 Proton 路径
-#   ./scripts/wcasrun.sh game.exe --wine-prefix ~/Games/prefix --proton-path ~/Proton
+#   ./scripts/wcas/wcasrun.sh game.exe --wine-prefix ~/Games/prefix --proton-path ~/Proton
 #
 #   # 快速选择 Proton 变体（默认 DW-Proton）
-#   ./scripts/wcasrun.sh game.exe --proton ge
+#   ./scripts/wcas/wcasrun.sh game.exe --proton ge
 #
 #   # 非 .exe 程序（原生 Linux）
-#   ./scripts/wcasrun.sh /usr/bin/gnome-calculator
+#   ./scripts/wcas/wcasrun.sh /usr/bin/gnome-calculator
 #
 #   # 显式禁用 umu 模式
-#   ./scripts/wcasrun.sh game.exe --no-umu
+#   ./scripts/wcas/wcasrun.sh game.exe --no-umu
 #
 # 选项：
 #   --umu                  使用 umu-run 启动（.exe 自动启用）
@@ -82,7 +82,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="${SCRIPT_DIR}/.."
+PROJECT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 # --------------- 日志设置 ---------------
 LOG_DIR="${LOG_DIR:-/tmp/WCAS-logs}"

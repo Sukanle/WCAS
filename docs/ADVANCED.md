@@ -58,7 +58,7 @@ dmabuf_backend = "egl"
 命令行：
 
 ```sh
-./scripts/wcasrun.sh /path/to/game.exe --graphics-api dxvk --cli
+./scripts/wcas/wcasrun.sh /path/to/game.exe --graphics-api dxvk --cli
 ```
 
 TOML profile：
@@ -72,7 +72,7 @@ graphics = "dxvk"
 DX12 补充：
 
 - VKD3D-Proton 通过 prefix 的 `d3d12.dll` / `d3d12core.dll` 工作；per-exe 场景下这两个 DLL 也要设为 native。
-- `scripts/wcas-launcher-dll-overrides.sh` 的 DLL 列表包含 `d3d9 d3d10 d3d10core d3d11 d3d12 d3d12core dxgi`，`apply-native <游戏 exe>` 会一并处理 DX12。
+- `scripts/wcas/wcas-launcher-dll-overrides.sh` 的 DLL 列表包含 `d3d9 d3d10 d3d10core d3d11 d3d12 d3d12core dxgi`，`apply-native <游戏 exe>` 会一并处理 DX12。
 - `graphics = "opengl"` 会设置 `PROTON_USE_WINED3D=1`，此时 DXVK/VKD3D 都不会启用，只适合 WineD3D 能处理的 D3D9/10/11 游戏。
 
 验证当前进程实际加载的转译层：
@@ -88,21 +88,21 @@ grep -aiE 'd3d11|dxgi|d3d12|vkd3d|vulkan|wined3d' /proc/$pid/maps
 
 ### 通过 Proton 包装脚本（推荐）
 
-`scripts/wcasrun.sh` 会自动设置 `WINEPREFIX`、`WAYLAND_DISPLAY` 指向私有代理，并按目标程序推断匹配规则。常用示例：
+`scripts/wcas/wcasrun.sh` 会自动设置 `WINEPREFIX`、`WAYLAND_DISPLAY` 指向私有代理，并按目标程序推断匹配规则。常用示例：
 
 明日方舟（手游移植，OpenGL / WineD3D）：
 
 ```sh
-./scripts/wcasrun.sh /<Proton游戏容器根路径>/drive_c/Program\ Files/Hypergryph\ Launcher/games/Arknights/Arknights.exe --graphics-api opengl --cli
+./scripts/wcas/wcasrun.sh /<Proton游戏容器根路径>/drive_c/Program\ Files/Hypergryph\ Launcher/games/Arknights/Arknights.exe --graphics-api opengl --cli
 ```
 
 明日方舟：终末地（原生 PC 端，原生 Vulkan；推荐用 profile 直接启动）：
 
 ```sh
-./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve
+./scripts/wcas/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve
 ```
 
-Lutris 用 `scripts/wcasrun-lutris.sh`。
+Lutris 用 `scripts/wcas/wcasrun-lutris.sh`。
 
 ### 原生 Vulkan（Endfield）
 
@@ -123,7 +123,7 @@ dependencies = ["hypergryph-launcher"]
 启动：
 
 ```sh
-./scripts/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve
+./scripts/wcas/wcasrun.sh --config profiles/game-hypergryph.toml --profile endfield --serve
 ```
 
 如果由官方启动器自动拉起游戏，必须在启动器设置中关闭“强制 DX11”。启动器开启该选项时会给游戏附加：
@@ -161,14 +161,14 @@ QtWebEngine 启动器可以走 native Wayland，但需要使用 **WineD3D/OpenGL
 
 ```sh
 # 推荐：启动器 native Wayland + WineD3D
-./scripts/wcasrun.sh "/path/to/Launcher.exe" --transport wayland --graphics-api opengl
+./scripts/wcas/wcasrun.sh "/path/to/Launcher.exe" --transport wayland --graphics-api opengl
 
 # 回退：启动器及子进程走 XWayland
-./scripts/wcasrun.sh "/path/to/Launcher.exe" --transport xwayland
+./scripts/wcas/wcasrun.sh "/path/to/Launcher.exe" --transport xwayland
 
 # 如果仍希望由启动器自己启动游戏，可尝试其他图形后端
-./scripts/wcasrun.sh "/path/to/Launcher.exe" --transport wayland --graphics-api vk
-./scripts/wcasrun.sh "/path/to/Launcher.exe" --transport wayland --graphics-api gl
+./scripts/wcas/wcasrun.sh "/path/to/Launcher.exe" --transport wayland --graphics-api vk
+./scripts/wcas/wcasrun.sh "/path/to/Launcher.exe" --transport wayland --graphics-api gl
 ```
 
 如果想让启动器继续负责启动游戏，可以自行尝试 `vk`（游戏原生 Vulkan）或 `gl`（WineD3D）作为启动后端；**推荐优先尝试 `gl`**，因为大部分游戏厂商的启动器基于 QtWebEngine，而 DXVK/D3D11 内容经过 WCAS 私有代理时容易白屏。某一种后端出现白屏或黑屏时，切换到另一种再试；两者都不行再回退 `--transport xwayland`。
@@ -186,7 +186,7 @@ WINEDLLOVERRIDES=...;d3d11=n;d3d10core=n;d3d9=n;dxgi=n;...
 环境变量优先于 per-exe 的 `AppDefaults`，所以需要自定义 Proton wrapper 把这些全局 D3D 项去掉，同时保留前缀里的 DXVK DLL：
 
 ```sh
-./scripts/wcas-proton-per-exe-wrapper.sh
+./scripts/wcas/wcas-proton-per-exe-wrapper.sh
 ```
 
 然后 launcher profile 使用：
@@ -201,10 +201,10 @@ env = { PROTONPATH = '~/.cache/wcas/proton-per-exe', WCAS_PROTON_PER_EXE = '1' }
 
 ```sh
 WINEPREFIX="$HOME/Games/hypergryph" \
-  ./scripts/wcas-launcher-dll-overrides.sh apply
+  ./scripts/wcas/wcas-launcher-dll-overrides.sh apply
 
 WINEPREFIX="$HOME/Games/hypergryph" \
-  ./scripts/wcas-launcher-dll-overrides.sh apply-native Endfield.exe
+  ./scripts/wcas/wcas-launcher-dll-overrides.sh apply-native Endfield.exe
 ```
 
 效果：
@@ -223,10 +223,10 @@ Endfield.exe
 
 ```sh
 WINEPREFIX="$HOME/Games/hypergryph" \
-  ./scripts/wcas-launcher-dll-overrides.sh remove
+  ./scripts/wcas/wcas-launcher-dll-overrides.sh remove
 
 WINEPREFIX="$HOME/Games/hypergryph" \
-  ./scripts/wcas-launcher-dll-overrides.sh remove-native Endfield.exe
+  ./scripts/wcas/wcas-launcher-dll-overrides.sh remove-native Endfield.exe
 ```
 
 启动后用以下命令确认：
@@ -254,7 +254,7 @@ DX12 游戏还应加载 `d3d12.dll` / `d3d12core.dll`（VKD3D-Proton）。
 `profiles/game-hypergryph.toml` 定义了启动器、Arknights、Endfield 的 profile。示例：
 
 ```sh
-./scripts/wcasrun.sh \
+./scripts/wcas/wcasrun.sh \
   --config profiles/game-hypergryph.toml \
   --profile endfield --serve
 ```
@@ -360,18 +360,18 @@ key Alt-C            # 发送 Alt+C
 
 ### IPC 会话（MAA 接管）
 
-`scripts/wcasrun.sh` 默认以 `--serve` 启动一个常驻会话，并通过 Unix domain socket 暴露控制接口；这样用户从快捷方式启动游戏后，MAA 等外部程序可以 attach，而不需要自己重新启动游戏。完整命令与 `wcasctl` 用法见 [CLI.md](CLI.md)，消息格式与方法表见 [IPC.md](IPC.md)。
+`scripts/wcas/wcasrun.sh` 默认以 `--serve` 启动一个常驻会话，并通过 Unix domain socket 暴露控制接口；这样用户从快捷方式启动游戏后，MAA 等外部程序可以 attach，而不需要自己重新启动游戏。完整命令与 `wcasctl` 用法见 [CLI.md](CLI.md)，消息格式与方法表见 [IPC.md](IPC.md)。
 
 ```sh
 # 默认：serve 模式（不读 stdin，适合快捷方式）
-./scripts/wcasrun.sh game.exe
+./scripts/wcas/wcasrun.sh game.exe
 
 # 交互调试；或显式禁用 serve
-./scripts/wcasrun.sh game.exe --cli
-./scripts/wcasrun.sh game.exe --no-serve
+./scripts/wcas/wcasrun.sh game.exe --cli
+./scripts/wcas/wcasrun.sh game.exe --no-serve
 
 # 自定义 socket / 脱离终端
-./scripts/wcasrun.sh game.exe --socket /run/user/1000/wcas/my.sock --detach
+./scripts/wcas/wcasrun.sh game.exe --socket /run/user/1000/wcas/my.sock --detach
 ```
 
 客户端：
@@ -460,7 +460,7 @@ windowrulev2 = center, class:^(wcas-launcher)$
 仅使用“启动器 + 游戏原生 Vulkan”时，移除 per-exe 覆盖即可：
 
 ```sh
-WINEPREFIX=~/Games/hypergryph ./scripts/wcas-launcher-dll-overrides.sh remove-native Endfield.exe
+WINEPREFIX=~/Games/hypergryph ./scripts/wcas/wcas-launcher-dll-overrides.sh remove-native Endfield.exe
 ```
 
 确实需要“启动器 WineD3D + 游戏 DXVK”时，必须使用 per-exe wrapper，并让 launcher profile 使用 `graphics = "dxvk"`：
@@ -472,9 +472,9 @@ env = { PROTONPATH = '~/.cache/wcas/proton-per-exe', WCAS_PROTON_PER_EXE = '1' }
 ```
 
 ```sh
-./scripts/wcas-proton-per-exe-wrapper.sh
-WINEPREFIX=~/Games/hypergryph ./scripts/wcas-launcher-dll-overrides.sh apply
-WINEPREFIX=~/Games/hypergryph ./scripts/wcas-launcher-dll-overrides.sh apply-native Endfield.exe
+./scripts/wcas/wcas-proton-per-exe-wrapper.sh
+WINEPREFIX=~/Games/hypergryph ./scripts/wcas/wcas-launcher-dll-overrides.sh apply
+WINEPREFIX=~/Games/hypergryph ./scripts/wcas/wcas-launcher-dll-overrides.sh apply-native Endfield.exe
 ```
 
 两套配置不要混用：`PROTON_USE_WINED3D=1` 与 per-exe 的 `native` 覆盖同时存在时，`dxgi`/`d3d11` 会被解析到 WineD3D builtin，Unity 游戏就会在加载 `UnityPlayer.dll` 时失败。
@@ -574,11 +574,15 @@ demos/
   game/                    SDL3 3D 输入与截图测试 demo（GL / VK / D3D11 / D3D12）
 dependencies/              CMake 自动克隆的依赖源码（按仓库名分目录，除 README.md 外 git 忽略）
 scripts/
-  wcasrun.sh               Proton / Wine 启动包装
-  wcasrun-lutris.sh        Lutris / Steam 预启动包装
-  build-wcas-launch-helper.sh、wcas-launcher-dll-overrides.sh、
-  wcas-proton-per-exe-wrapper.sh 辅助构建与 per-exe 配置脚本
-  install-hooks.py、reflow_markdown.py 仓库维护脚本
+  repo/                    仓库维护脚本
+    install-hooks.py       安装本地 Git hooks
+    reflow_markdown.py     Markdown 段落重排
+    normalize_includes.py  C/C++ 包含块整理
+  wcas/                    WCAS 启动与运行脚本
+    wcasrun.sh             Proton / Wine 启动包装
+    wcasrun-lutris.sh      Lutris / Steam 预启动包装
+    build-wcas-launch-helper.sh、wcas-launcher-dll-overrides.sh、
+    wcas-proton-per-exe-wrapper.sh 辅助构建与 per-exe 配置脚本
 tests/
   CMakeLists.txt           测试注册、CTest 与产物目录配置
   Core/ Interface/         核心与公共契约测试

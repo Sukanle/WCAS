@@ -136,7 +136,7 @@ umu-run build/Release/demos/game/windows/wcas-demo-d3d11.exe --windows 1
 
 D3D12 同理，只替换 exe。
 
-也可以用仓库的 `scripts/wcasrun.sh`，它会额外设置 WCAS 私有 Wayland 代理和环境变量。
+也可以用仓库的 `scripts/wcas/wcasrun.sh`，它会额外设置 WCAS 私有 Wayland 代理和环境变量。
 
 注意事项：
 

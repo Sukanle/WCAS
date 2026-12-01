@@ -8,13 +8,13 @@
 #
 # 使用方法：
 #   # 1) Lutris 配置 → 系统选项 → 预启动脚本:
-#   #    /path/to/wcas/scripts/wcasrun-lutris.sh
+#   #    /path/to/wcas/scripts/wcas/wcasrun-lutris.sh
 #   #
 #   # 2) 命令行直接使用:
-#   #    ./scripts/wcasrun-lutris.sh /path/to/game.exe --dx11
+#   #    ./scripts/wcas/wcasrun-lutris.sh /path/to/game.exe --dx11
 #   #
 #   # 3) 环境变量覆盖:
-#   #    NATIVE_TIMEOUT=30 FALLBACK_TIMEOUT=120 ./scripts/wcasrun-lutris.sh game.exe
+#   #    NATIVE_TIMEOUT=30 FALLBACK_TIMEOUT=120 ./scripts/wcas/wcasrun-lutris.sh game.exe
 #
 # 环境变量（全部可选）：
 #   NATIVE_TIMEOUT    — Wayland 模式等待超时秒数（默认 30）
@@ -32,7 +32,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="${SCRIPT_DIR}"
+PROJECT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 # --------------- 日志设置 ---------------
 LOG_DIR="${LOG_DIR:-/tmp/WCAS-logs}"

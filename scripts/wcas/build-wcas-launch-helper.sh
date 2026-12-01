@@ -10,7 +10,7 @@
 #                  (default: <repo>/tmp/age/wcas-age.key)
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 output="${1:-${root}/build/wcas-launch-helper.exe}"
 archive="${root}/tools/wcas-launch-helper.cpp.age"
 key="${WCAS_AGE_KEY:-${root}/tmp/age/wcas-age.key}"
