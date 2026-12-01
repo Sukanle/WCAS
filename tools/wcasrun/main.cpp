@@ -8,6 +8,8 @@
 
 #include "cmdly/terminal.h"
 
+#include "keypoll.h"
+
 #include <opencv2/imgcodecs.hpp>
 #include <boost/json.hpp>
 #include <boost/program_options.hpp>
@@ -677,6 +679,34 @@ double clamp_axis(double value, int extent) {
 
 bool is_quit_command(const std::string &command) { return command == "quit" || command == "exit" || command == "q"; }
 
+/// cmdly's `readLine()` blocks inside `getKey()` until the user presses a key.
+/// That keeps the shell alive at the prompt after the supervised app exits,
+/// because `Shell::run()` only re-checks `is_alive()` after a line is entered.
+/// Poll stdin with a short timeout so the loop can notice the exit and inject
+/// Ctrl-D, which cmdly turns into the same "exit" path as an explicit quit.
+class SessionAwareIO final : public cmdly::StandardIO {
+public:
+    explicit SessionAwareIO(boost::compat::move_only_function<bool()> alive, int poll_ms = 100)
+        : _alive(std::move(alive))
+        , _poll_ms(poll_ms) {}
+
+    cmdly::Key getKey() override {
+        enterRawMode();
+        cmdly::Key key = cmdly::Key::Ctrl('d');
+        const auto polled = wcas::cli::poll_key(STDIN_FILENO, _alive, _poll_ms);
+        if (polled.result == wcas::cli::PolledKey::Result::Key) {
+            key = polled.length == 1 ? cmdly::Key(polled.bytes[0])
+                                     : cmdly::Key(std::string(polled.bytes, static_cast<size_t>(polled.length)));
+        }
+        exitRawMode();
+        return key;
+    }
+
+private:
+    boost::compat::move_only_function<bool()> _alive;
+    int _poll_ms;
+};
+
 /// Reads one command line at a time and runs it against a launched app.
 class Shell {
 public:
@@ -699,7 +729,7 @@ private:
     void create_terminal();
     void print_startup() const;
     boost::json::object handle_ipc(const boost::json::object &request);
-    bool ensure_sdm_channel(std::size_t bytes, std::string &error);
+    bool ensure_sdm_channel(size_t bytes, std::string &error);
     bool write_sdm_frame(const cv::Mat &image, std::string &error);
     boost::json::object sdm_metadata();
     void stop_sdm_pump();
@@ -847,7 +877,7 @@ bool Shell::write_sdm_frame(const cv::Mat &image, std::string &error) {
         error = "unsupported capture format for SDM";
         return false;
     }
-    const std::size_t bytes = image.step[0] * image.rows;
+    const size_t bytes = image.step[0] * image.rows;
     if (bytes > std::numeric_limits<std::uint32_t>::max()) {
         error = "frame too large for SDM channel";
         return false;
@@ -1214,7 +1244,7 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
     if (method == "window.list") {
         const auto windows = _session.app.windows();
         array result;
-        for (std::size_t index = 0; index < windows.size(); ++index) {
+        for (size_t index = 0; index < windows.size(); ++index) {
             const auto &window = windows[index];
             object item;
             item["index"] = static_cast<std::uint64_t>(index);
@@ -1248,7 +1278,7 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
     return fail(-32'601, "method not found: " + method);
 }
 
-bool Shell::ensure_sdm_channel(std::size_t bytes, std::string &error) {
+bool Shell::ensure_sdm_channel(size_t bytes, std::string &error) {
     if (_sdm_channel && _sdm_channel->slot_bytes() >= bytes) return true;
     _sdm_channel.reset();
     if (bytes == 0 || bytes > std::numeric_limits<std::uint32_t>::max()) {
@@ -1276,7 +1306,7 @@ bool Shell::dispatch(const std::string &command, std::istringstream &input) {
 void Shell::create_terminal() {
     if (::isatty(STDIN_FILENO) == 0) return;
 
-    auto io = std::make_shared<cmdly::StandardIO>();
+    auto io = std::make_shared<SessionAwareIO>([this] { return _session.app.is_alive(); });
     auto history = std::make_shared<cmdly::MemoryHistory>();
     auto completion = std::make_shared<cmdly::Completion>();
     for (const auto &spec : _commands)
@@ -1946,7 +1976,7 @@ int main(int argc, char **argv) {
                 fmt::print("{}\t{}\t{}", profile.id, profile.type, profile.target);
                 if (!profile.dependencies.empty()) {
                     fmt::print("\tdepends=");
-                    for (std::size_t i = 0; i < profile.dependencies.size(); ++i) {
+                    for (size_t i = 0; i < profile.dependencies.size(); ++i) {
                         if (i != 0) fmt::print(",");
                         fmt::print("{}", profile.dependencies[i]);
                     }

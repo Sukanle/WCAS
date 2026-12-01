@@ -37,7 +37,7 @@ namespace {
 std::string strip_command_prefix(std::string text) {
     std::string result;
     result.reserve(text.size());
-    std::size_t start = 0;
+    size_t start = 0;
     while (start < text.size()) {
         const auto end = text.find('\n', start);
         const auto line_end = end == std::string::npos ? text.size() : end;
@@ -183,9 +183,9 @@ bool save_png(const boost::json::value &result, const std::string &output) {
     return true;
 }
 
-std::string join_arguments(const std::vector<std::string> &arguments, std::size_t start) {
+std::string join_arguments(const std::vector<std::string> &arguments, size_t start) {
     std::string joined;
-    for (std::size_t i = start; i < arguments.size(); ++i) {
+    for (size_t i = start; i < arguments.size(); ++i) {
         if (!joined.empty()) joined.push_back(' ');
         joined += arguments[i];
     }
@@ -450,7 +450,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         const std::string path = output.empty() ? "capture.bgr" : output;
-        const std::size_t frame_size = view.size;
+        const size_t frame_size = view.size;
         const auto frame_width = view.info.width;
         const auto frame_height = view.info.height;
         const auto frame_stride = view.info.stride;

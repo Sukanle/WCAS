@@ -75,6 +75,10 @@ if(TARGET wcasrun)
     add_test(NAME wcas-cli-smoke COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/CLI/smoke.sh $<TARGET_FILE:wcasrun>)
 endif()
 
+# ---- CLI 输入轮询（应用退出后必须能离开提示符）----
+wcas_add_test(cli-key-poll CLI/keypoll.cpp)
+# target_include_directories(wcas-cli-key-poll PRIVATE ${PROJECT_SOURCE_DIR}/tools)
+
 # ---- 条件编译/链接（针对已存在的 target 二次追加）----
 if(GBM_FOUND)
     target_compile_definitions(wcas-dmabuf-capture PRIVATE WCAS_HAVE_GBM=1)
