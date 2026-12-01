@@ -86,3 +86,19 @@ WCAS 私有头
 - [ ] C 头与 C++ 头之间有空行隔离。
 - [ ] 分组顺序为：C 头 → C++ 头 → 平台头 → 第三方依赖 → WCAS 公开头 → WCAS 私有头。
 - [ ] 分组之间各有一个空行，组内无混排。
+
+## 自动整理
+
+`scripts/repo/normalize_includes.py` 按上述规则批量整理包含块，并自动完成 C++ C 头到 C 头的替换、`std::` 限定符清理和 `<stdint.h>` 补全：
+
+```bash
+python3 scripts/repo/normalize_includes.py --check        # 检查
+python3 scripts/repo/normalize_includes.py --diff         # 查看差异
+python3 scripts/repo/normalize_includes.py --write        # 写入
+python3 scripts/repo/normalize_includes.py --write include src tests
+python3 scripts/repo/normalize_includes.py --headers-only --write
+```
+
+脚本默认跳过 `dependencies/`、`demos/game/third_party/`、`memory/archive/` 和构建目录，不修改第三方源码。
+
+平台头可能定义与项目代码冲突的宏（例如 Xlib 的 `Status`、XInput 的 `COUNT`），此时应在对应平台头分组内用 `#undef` 解除，而不是把平台头移出规定顺序。
