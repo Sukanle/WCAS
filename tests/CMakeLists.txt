@@ -58,6 +58,7 @@ wcas_add_test(dmabuf-capture Proxy/Linux/DMABUF/capture.cpp)
 wcas_add_test(dmabuf-decoder Proxy/Linux/DMABUF/decoder.cpp)
 wcas_add_test(dmabuf-adapter Proxy/Linux/DMABUF/adapter.cpp)
 wcas_add_test(dmabuf-yuv Proxy/Linux/DMABUF/yuv.cpp)
+wcas_add_test(dmabuf-egl-yuv Proxy/Linux/DMABUF/egl_yuv.cpp)
 
 # Real-window integration tests launch the demo executables. The demo paths
 # are compile-time definitions so CTest works from any build directory.
@@ -83,4 +84,6 @@ wcas_add_test(cli-key-poll CLI/keypoll.cpp)
 if(GBM_FOUND)
     target_compile_definitions(wcas-dmabuf-capture PRIVATE WCAS_HAVE_GBM=1)
     target_link_libraries(wcas-dmabuf-capture PRIVATE PkgConfig::GBM)
+    target_compile_definitions(wcas-dmabuf-egl-yuv PRIVATE WCAS_HAVE_GBM=1)
+    target_link_libraries(wcas-dmabuf-egl-yuv PRIVATE PkgConfig::GBM)
 endif()

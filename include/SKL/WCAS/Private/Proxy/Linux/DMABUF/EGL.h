@@ -22,6 +22,12 @@ struct EglSurfaceCapability {
 /// True when the full import + sample + convert path is available.
 [[nodiscard]] bool egl_dmabuf_supported(const native_buf::NativeBufDesc &desc);
 
+/// True when the explicit per-plane shader path can run: known colour
+/// metadata, supported single-plane imports, and the colour program. The
+/// regular `egl_dmabuf_supported` path may still be available through the
+/// driver's external texture even when this is false.
+[[nodiscard]] bool egl_dmabuf_explicit_supported(const native_buf::NativeBufDesc &desc);
+
 /// True when an EGL/GBM stack able to import DMA-BUFs is available.
 ///
 /// This is the same decoding route the compositor uses (EGL + GL), which is the

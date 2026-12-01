@@ -11,13 +11,15 @@
 namespace WCAS_IMPL proxy::linux {
 namespace {
 
-using CapabilityKey = std::tuple<uint64_t, uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t>;
+using CapabilityKey =
+    std::tuple<uint64_t, uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t, uint32_t, uint32_t, uint32_t>;
 
 CapabilityKey capability_key(const native_buf::NativeBufDesc &desc) {
     const auto modifier = [&desc](
                               uint32_t plane) { return plane < desc.plane_count ? desc.planes[plane].modifier : 0; };
-    return std::make_tuple(
-        desc.device.id, desc.native_format, desc.plane_count, modifier(0), modifier(1), modifier(2), modifier(3));
+    return std::make_tuple(desc.device.id, desc.native_format, desc.plane_count, modifier(0), modifier(1), modifier(2),
+        modifier(3), static_cast<uint32_t>(desc.color_space), static_cast<uint32_t>(desc.color_range),
+        static_cast<uint32_t>(desc.chroma_siting));
 }
 
 std::mutex g_capability_mutex;
