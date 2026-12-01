@@ -1,22 +1,23 @@
-#include "SKL/WCAS/Private/IPC/POSIX/Server.h"
+#include <errno.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
 
-#include <boost/asio/socket_base.hpp>
-#include <boost/asio/error.hpp>
-
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
-#include <cerrno>
 #include <chrono>
-#include <csignal>
-#include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
+
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <boost/asio/socket_base.hpp>
+#include <boost/asio/error.hpp>
+
+#include "SKL/WCAS/Private/IPC/POSIX/Server.h"
 
 namespace WCAS_IMPL ipc::posix {
 
@@ -55,7 +56,7 @@ bool Server::start(std::string &error) {
             if (entry.path().extension() != ".sock") continue;
             const std::string stem = entry.path().stem().string();
             char *end = nullptr;
-            const long pid = std::strtol(stem.c_str(), &end, 10);
+            const long pid = strtol(stem.c_str(), &end, 10);
             if (end == nullptr || *end != '\0' || pid <= 0) continue;
             if (::kill(static_cast<pid_t>(pid), 0) != 0 && errno == ESRCH) {
                 std::error_code ignored;
@@ -102,7 +103,7 @@ bool Server::start(std::string &error) {
 
     _running.store(true, std::memory_order_release);
     _thread = std::thread([this] { run(); });
-    std::fprintf(stderr, "[wcas-ipc] listening on %s\n", _path.c_str());
+    fprintf(stderr, "[wcas-ipc] listening on %s\n", _path.c_str());
     return true;
 }
 
@@ -158,7 +159,7 @@ void Server::serve_client(local_socket &socket) {
     socklen_t length = sizeof(credentials);
     if (::getsockopt(socket.native_handle(), SOL_SOCKET, SO_PEERCRED, &credentials, &length) != 0
         || credentials.uid != ::getuid()) {
-        std::fprintf(stderr, "[wcas-ipc] rejected client (peer credentials)\n");
+        fprintf(stderr, "[wcas-ipc] rejected client (peer credentials)\n");
         return;
     }
 

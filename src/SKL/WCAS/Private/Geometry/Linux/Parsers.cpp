@@ -1,6 +1,6 @@
-#include "SKL/WCAS/Private/Geometry/Linux/Parsers.h"
-
 #include <string>
+
+#include "SKL/WCAS/Private/Geometry/Linux/Parsers.h"
 
 namespace WCAS_IMPL geometry::linux {
 

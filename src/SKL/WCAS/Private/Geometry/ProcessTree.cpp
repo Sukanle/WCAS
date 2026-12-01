@@ -1,6 +1,8 @@
-#include "SKL/WCAS/Private/Geometry/ProcessTree.h"
+#include <stdint.h>
 
 #include <algorithm>
+
+#include "SKL/WCAS/Private/Geometry/ProcessTree.h"
 
 namespace WCAS_IMPL geometry {
 

@@ -1,5 +1,6 @@
-#include "SKL/WCAS/Private/Geometry/Lookup.h"
+#include <stdint.h>
 
+#include "SKL/WCAS/Private/Geometry/Lookup.h"
 #include "SKL/WCAS/Private/Geometry/ProcessTree.h"
 #include "SKL/WCAS/Private/Geometry/Resolver.h"
 

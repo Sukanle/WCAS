@@ -1,19 +1,18 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-
-#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
-
-#include <boost/asio/io_context.hpp>
-#include <boost/asio/local/stream_protocol.hpp>
-
 #include <atomic>
-#include <boost/compat/move_only_function.hpp>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
+
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/local/stream_protocol.hpp>
+#include <boost/compat/move_only_function.hpp>
+
+#include "SKL/WCAS/Private/Config.h"
+#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
 
 namespace WCAS_IMPL ipc::posix {
 

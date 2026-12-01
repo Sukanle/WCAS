@@ -5,8 +5,9 @@
 #include <array>
 #include <memory>
 
-#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Types.h"
+
+#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Private/NativeBuf/NativeDevice.h"
 
 namespace WCAS_IMPL native_buf {

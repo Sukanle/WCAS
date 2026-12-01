@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdint.h>
+
 #include <array>
 
 #include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"

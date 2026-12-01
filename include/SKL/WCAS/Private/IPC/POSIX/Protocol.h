@@ -1,11 +1,5 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-
-#include <boost/asio/local/stream_protocol.hpp>
-#include <boost/json.hpp>
-#include <boost/system/error_code.hpp>
-
 #include <stddef.h>
 #include <stdint.h>
 
@@ -13,18 +7,24 @@
 #include <string_view>
 #include <vector>
 
+#include <boost/asio/local/stream_protocol.hpp>
+#include <boost/json.hpp>
+#include <boost/system/error_code.hpp>
+
+#include "SKL/WCAS/Private/Config.h"
+
 namespace WCAS_IMPL ipc::posix {
 
 /// Wire protocol version reported by `hello`.
-inline constexpr std::uint32_t kProtocolVersion = 1;
+inline constexpr uint32_t kProtocolVersion = 1;
 /// Upper bound for one length-prefixed JSON message.
 inline constexpr size_t kMaxMessageSize = 32u * 1'024u * 1'024u;
 
 using local_socket = boost::asio::local::stream_protocol::socket;
 
 std::string base64_encode(std::string_view data);
-std::string base64_encode(const std::uint8_t *data, size_t size);
-std::vector<std::uint8_t> base64_decode(std::string_view text);
+std::string base64_encode(const uint8_t *data, size_t size);
+std::vector<uint8_t> base64_decode(std::string_view text);
 
 /// Sends one `uint32_be length + JSON` message.
 bool write_message(local_socket &socket, const boost::json::value &value, boost::system::error_code &error);

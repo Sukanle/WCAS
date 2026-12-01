@@ -1,4 +1,4 @@
-#include "SKL/WCAS/Private/Geometry/ProcessTree.h"
+#include <stdint.h>
 
 #include <fstream>
 #include <string>
@@ -8,6 +8,8 @@
 #include <boost/filesystem.hpp>
 #include <boost/lexical_cast.hpp>
 #include <fmt/format.h>
+
+#include "SKL/WCAS/Private/Geometry/ProcessTree.h"
 
 namespace WCAS_IMPL geometry::linux {
 

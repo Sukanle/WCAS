@@ -1,18 +1,20 @@
-#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+
+#include <filesystem>
+#include <fstream>
+
+#include <arpa/inet.h>
+#include <unistd.h>
 
 #include <boost/asio/buffer.hpp>
 #include <boost/asio/error.hpp>
 #include <boost/asio/read.hpp>
 #include <boost/asio/write.hpp>
 
-#include <arpa/inet.h>
-
-#include <cerrno>
-#include <cstdlib>
-#include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <unistd.h>
+#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
 
 namespace WCAS_IMPL ipc::posix {
 namespace {
@@ -30,14 +32,14 @@ int base64_value(unsigned char c) {
 
 }   // namespace
 
-std::string base64_encode(const std::uint8_t *data, size_t size) {
+std::string base64_encode(const uint8_t *data, size_t size) {
     std::string out;
     out.reserve((size + 2) / 3 * 4);
     for (size_t i = 0; i < size; i += 3) {
-        const std::uint32_t b0 = data[i];
-        const std::uint32_t b1 = i + 1 < size ? data[i + 1] : 0;
-        const std::uint32_t b2 = i + 2 < size ? data[i + 2] : 0;
-        const std::uint32_t triple = (b0 << 16) | (b1 << 8) | b2;
+        const uint32_t b0 = data[i];
+        const uint32_t b1 = i + 1 < size ? data[i + 1] : 0;
+        const uint32_t b2 = i + 2 < size ? data[i + 2] : 0;
+        const uint32_t triple = (b0 << 16) | (b1 << 8) | b2;
         out.push_back(kBase64Alphabet[(triple >> 18) & 0x3F]);
         out.push_back(kBase64Alphabet[(triple >> 12) & 0x3F]);
         out.push_back(i + 1 < size ? kBase64Alphabet[(triple >> 6) & 0x3F] : '=');
@@ -47,13 +49,13 @@ std::string base64_encode(const std::uint8_t *data, size_t size) {
 }
 
 std::string base64_encode(std::string_view data) {
-    return base64_encode(reinterpret_cast<const std::uint8_t *>(data.data()), data.size());
+    return base64_encode(reinterpret_cast<const uint8_t *>(data.data()), data.size());
 }
 
-std::vector<std::uint8_t> base64_decode(std::string_view text) {
-    std::vector<std::uint8_t> out;
+std::vector<uint8_t> base64_decode(std::string_view text) {
+    std::vector<uint8_t> out;
     out.reserve(text.size() / 4 * 3);
-    std::uint32_t accumulator = 0;
+    uint32_t accumulator = 0;
     int bits = 0;
     for (const unsigned char c : text) {
         if (c == '=') break;
@@ -62,11 +64,11 @@ std::vector<std::uint8_t> base64_decode(std::string_view text) {
             if (c == '\n' || c == '\r' || c == ' ' || c == '\t') continue;
             return {};
         }
-        accumulator = (accumulator << 6) | static_cast<std::uint32_t>(value);
+        accumulator = (accumulator << 6) | static_cast<uint32_t>(value);
         bits += 6;
         if (bits >= 8) {
             bits -= 8;
-            out.push_back(static_cast<std::uint8_t>((accumulator >> bits) & 0xFF));
+            out.push_back(static_cast<uint8_t>((accumulator >> bits) & 0xFF));
         }
     }
     return out;
@@ -78,7 +80,7 @@ bool write_message(local_socket &socket, const boost::json::value &value, boost:
         error = boost::asio::error::make_error_code(boost::asio::error::message_size);
         return false;
     }
-    const std::uint32_t length = htonl(static_cast<std::uint32_t>(payload.size()));
+    const uint32_t length = htonl(static_cast<uint32_t>(payload.size()));
     boost::asio::write(socket, boost::asio::buffer(&length, sizeof(length)), error);
     if (error) return false;
     boost::asio::write(socket, boost::asio::buffer(payload), error);
@@ -86,7 +88,7 @@ bool write_message(local_socket &socket, const boost::json::value &value, boost:
 }
 
 bool read_message(local_socket &socket, boost::json::value &value, boost::system::error_code &error) {
-    std::uint32_t length = 0;
+    uint32_t length = 0;
     boost::asio::read(socket, boost::asio::buffer(&length, sizeof(length)), error);
     if (error) return false;
     length = ntohl(length);
@@ -117,7 +119,7 @@ boost::json::object error(int code, std::string message) {
 }
 
 std::string runtime_dir() {
-    const char *xdg = std::getenv("XDG_RUNTIME_DIR");
+    const char *xdg = getenv("XDG_RUNTIME_DIR");
     if (xdg == nullptr || *xdg == '\0') return {};
     return (std::filesystem::path(xdg) / "wcas").string();
 }

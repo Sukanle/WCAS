@@ -1,12 +1,14 @@
-#include "SKL/WCAS/Private/Geometry/Linux/Parsers.h"
-#include "SKL/WCAS/Private/Geometry/Resolver.h"
+#include <stdio.h>
+#include <stdint.h>
 
 #include <array>
-#include <cstdio>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "SKL/WCAS/Private/Geometry/Linux/Parsers.h"
+#include "SKL/WCAS/Private/Geometry/Resolver.h"
 
 namespace WCAS_IMPL geometry::linux {
 namespace {
@@ -18,7 +20,7 @@ optional<std::string> run(const std::string &command) {
     std::string output;
     FILE *pipe = ::popen(command.c_str(), "r");
     if (pipe == nullptr) return std::nullopt;
-    while (std::fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
+    while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
         output += buffer.data();
     }
     const int status = ::pclose(pipe);

@@ -1,4 +1,7 @@
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
+#include <stdint.h>
+
+#include <algorithm>
+#include <vector>
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -7,9 +10,7 @@
 #include <drm.h>
 #include <xf86drm.h>
 
-#include <algorithm>
-#include <vector>
-
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
 #include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
 
 namespace WCAS_IMPL native_buf::linux {

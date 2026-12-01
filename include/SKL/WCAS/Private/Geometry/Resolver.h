@@ -1,11 +1,14 @@
 #pragma once
 
-#include "SKL/WCAS/Types.h"
-#include "SKL/WCAS/Private/Config.h"
+#include <stdint.h>
 
 #include <memory>
 #include <string_view>
 #include <vector>
+
+#include "SKL/WCAS/Types.h"
+
+#include "SKL/WCAS/Private/Config.h"
 
 namespace WCAS_IMPL geometry {
 

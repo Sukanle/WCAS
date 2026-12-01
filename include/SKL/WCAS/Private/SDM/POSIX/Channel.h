@@ -1,47 +1,48 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
+#include <stddef.h>
+#include <stdint.h>
 
 #include <atomic>
 #include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
 
+#include "SKL/WCAS/Private/Config.h"
+
 namespace WCAS_IMPL sdm::posix {
 
 /// Pixel layout stored in a shared frame slot.
-enum class PixelFormat : std::uint32_t {
+enum class PixelFormat : uint32_t {
     Unknown = 0,
     Bgr8 = 1,
     Bgra8 = 2,
 };
 
 struct FrameInfo {
-    std::uint32_t width = 0;
-    std::uint32_t height = 0;
-    std::uint32_t stride = 0;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    uint32_t stride = 0;
     PixelFormat format = PixelFormat::Unknown;
-    std::uint64_t timestamp_ns = 0;
+    uint64_t timestamp_ns = 0;
 };
 
 /// A borrowed view into one shared-memory slot. The view is valid until
 /// `release()` is called and must not outlive the Channel.
 struct FrameView {
-    const std::uint8_t *data = nullptr;
+    const uint8_t *data = nullptr;
     size_t size = 0;
     FrameInfo info{};
-    std::uint32_t seq = 0;
-    std::uint32_t slot = 0;
+    uint32_t seq = 0;
+    uint32_t slot = 0;
 };
 
 struct Config {
     /// Number of frame slots. Three or four is a good latest-wins ring.
-    std::uint32_t slot_count = 4;
+    uint32_t slot_count = 4;
     /// Bytes reserved per slot; must cover stride * height.
-    std::uint32_t slot_bytes = 8u * 1'024u * 1'024u;
+    uint32_t slot_bytes = 8u * 1'024u * 1'024u;
 };
 
 /// A cross-platform, named shared-memory frame channel.
@@ -75,8 +76,8 @@ public:
     Channel &operator=(const Channel &) = delete;
 
     [[nodiscard]] const std::string &name() const noexcept;
-    [[nodiscard]] std::uint32_t slot_count() const noexcept;
-    [[nodiscard]] std::uint32_t slot_bytes() const noexcept;
+    [[nodiscard]] uint32_t slot_count() const noexcept;
+    [[nodiscard]] uint32_t slot_bytes() const noexcept;
     [[nodiscard]] bool is_owner() const noexcept;
 
     /// Copies one frame into the ring. If every slot is free/ready, the oldest
@@ -93,10 +94,10 @@ public:
     /// Polls until a frame newer than `previous_seq` exists. This avoids
     /// platform-specific eventfd/kqueue code and is sufficient for the IPC
     /// data-plane first version.
-    bool wait_for_frame(std::uint32_t previous_seq, std::chrono::milliseconds timeout);
+    bool wait_for_frame(uint32_t previous_seq, std::chrono::milliseconds timeout);
 
     /// Last published sequence, 0 when no frame has been written.
-    [[nodiscard]] std::uint32_t latest_seq() const noexcept;
+    [[nodiscard]] uint32_t latest_seq() const noexcept;
 
 private:
     struct Impl;

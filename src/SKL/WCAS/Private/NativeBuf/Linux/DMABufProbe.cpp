@@ -9,7 +9,6 @@
 #include <vector>
 #include <fstream>
 
-
 #ifdef _WIN32
 #else
 // POSXI
@@ -24,9 +23,9 @@
 #  endif
 #endif
 
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.h"
-
 #include <fmt/format.h>
+
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.h"
 
 namespace WCAS_IMPL native_buf::linux {
 namespace {

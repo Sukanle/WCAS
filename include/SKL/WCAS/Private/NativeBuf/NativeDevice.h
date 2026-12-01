@@ -5,8 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Types.h"
+
+#include "SKL/WCAS/Private/Config.h"
 
 namespace WCAS_IMPL native_buf {
 
