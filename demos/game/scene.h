@@ -1,13 +1,14 @@
 #pragma once
 
-#include "common.h"
+#include <stdint.h>
+#include <string.h>
+
+#include <array>
+#include <vector>
 
 #include <glm/gtc/type_ptr.hpp>
 
-#include <array>
-#include <cstdint>
-#include <cstring>
-#include <vector>
+#include "common.h"
 
 namespace demo {
 
@@ -114,8 +115,8 @@ inline RenderFrame make_frame(const WindowState &state, Api api) {
     const glm::mat4 mvp = projection * view * model;
 
     RenderFrame frame;
-    std::memcpy(frame.uniforms.mvp, glm::value_ptr(mvp), sizeof(frame.uniforms.mvp));
-    std::memcpy(frame.uniforms.model, glm::value_ptr(model), sizeof(frame.uniforms.model));
+    memcpy(frame.uniforms.mvp, glm::value_ptr(mvp), sizeof(frame.uniforms.mvp));
+    memcpy(frame.uniforms.model, glm::value_ptr(model), sizeof(frame.uniforms.model));
     frame.uniforms.camera_pos[0] = state.position.x;
     frame.uniforms.camera_pos[1] = state.position.y;
     frame.uniforms.camera_pos[2] = state.position.z;
@@ -127,8 +128,8 @@ inline RenderFrame make_frame(const WindowState &state, Api api) {
     frame.uniforms.light_dir[3] = 0.0f;
 
     constexpr float deg = 3.14159265358979323846f / 180.0f;
-    frame.uniforms.light_params[0] = std::cos(12.5f * deg);
-    frame.uniforms.light_params[1] = std::cos(17.5f * deg);
+    frame.uniforms.light_params[0] = cos(12.5f * deg);
+    frame.uniforms.light_params[1] = cos(17.5f * deg);
     frame.uniforms.light_params[2] = 1.0f;
     frame.uniforms.light_params[3] = 0.0f;
 

@@ -1,26 +1,27 @@
-#include "common.h"
-#include "scene.h"
-#include "vk_shaders.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <algorithm>
+#include <memory>
+#include <mutex>
+#include <vector>
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #define VOLK_IMPLEMENTATION
 #include <volk.h>
 
-#include <algorithm>
-#include <cstdint>
-#include <cstdio>
-#include <cstring>
-#include <memory>
-#include <mutex>
-#include <vector>
+#include "common.h"
+#include "scene.h"
+#include "vk_shaders.h"
 
 namespace demo {
 namespace {
 
 bool check(VkResult result, const char *what) {
     if (result == VK_SUCCESS) return true;
-    std::fprintf(stderr, "Vulkan: %s failed (%d)\n", what, static_cast<int>(result));
+    fprintf(stderr, "Vulkan: %s failed (%d)\n", what, static_cast<int>(result));
     return false;
 }
 
@@ -45,7 +46,7 @@ bool create_context_instance(VulkanContext &ctx) {
     Uint32 count = 0;
     const char * const *extensions = SDL_Vulkan_GetInstanceExtensions(&count);
     if (extensions == nullptr) {
-        std::fprintf(stderr, "Vulkan: SDL_Vulkan_GetInstanceExtensions failed: %s\n", SDL_GetError());
+        fprintf(stderr, "Vulkan: SDL_Vulkan_GetInstanceExtensions failed: %s\n", SDL_GetError());
         return false;
     }
 
@@ -67,14 +68,14 @@ bool create_context_instance(VulkanContext &ctx) {
 bool pick_context_device(VulkanContext &ctx, SDL_Window *window) {
     VkSurfaceKHR probe = VK_NULL_HANDLE;
     if (!SDL_Vulkan_CreateSurface(window, ctx.instance, nullptr, &probe)) {
-        std::fprintf(stderr, "Vulkan: SDL_Vulkan_CreateSurface failed: %s\n", SDL_GetError());
+        fprintf(stderr, "Vulkan: SDL_Vulkan_CreateSurface failed: %s\n", SDL_GetError());
         return false;
     }
 
     uint32_t count = 0;
     bool ok = check(vkEnumeratePhysicalDevices(ctx.instance, &count, nullptr), "vkEnumeratePhysicalDevices");
     if (ok && count == 0) {
-        std::fprintf(stderr, "Vulkan: no physical device\n");
+        fprintf(stderr, "Vulkan: no physical device\n");
         ok = false;
     }
     std::vector<VkPhysicalDevice> devices(count);
@@ -97,7 +98,7 @@ bool pick_context_device(VulkanContext &ctx, SDL_Window *window) {
                 }
             }
         }
-        std::fprintf(stderr, "Vulkan: no graphics+present queue\n");
+        fprintf(stderr, "Vulkan: no graphics+present queue\n");
         ok = false;
     }
     vkDestroySurfaceKHR(ctx.instance, probe, nullptr);
@@ -132,7 +133,7 @@ std::shared_ptr<VulkanContext> get_context(SDL_Window *window) {
     if (auto existing = weak.lock()) return existing;
     auto context = std::make_shared<VulkanContext>();
     if (volkInitialize() != VK_SUCCESS) {
-        std::fprintf(stderr, "Vulkan: no loader available\n");
+        fprintf(stderr, "Vulkan: no loader available\n");
         return nullptr;
     }
     if (!create_context_instance(*context)
@@ -236,7 +237,7 @@ bool VkRenderer::init() {
     _context = get_context(window);
     if (!_context) return false;
     if (!SDL_Vulkan_CreateSurface(window, _context->instance, nullptr, &_surface)) {
-        std::fprintf(stderr, "Vulkan: SDL_Vulkan_CreateSurface failed: %s\n", SDL_GetError());
+        fprintf(stderr, "Vulkan: SDL_Vulkan_CreateSurface failed: %s\n", SDL_GetError());
         return false;
     }
     return create_swapchain()
@@ -591,11 +592,11 @@ bool VkRenderer::create_buffers() {
     if (!create_host_buffer(
             vertex_bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, _vertex_buffer, _vertex_memory, _vertex_mapped))
         return false;
-    std::memcpy(_vertex_mapped, mesh.vertices.data(), static_cast<size_t>(vertex_bytes));
+    memcpy(_vertex_mapped, mesh.vertices.data(), static_cast<size_t>(vertex_bytes));
 
     if (!create_host_buffer(index_bytes, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, _index_buffer, _index_memory, _index_mapped))
         return false;
-    std::memcpy(_index_mapped, mesh.indices.data(), static_cast<size_t>(index_bytes));
+    memcpy(_index_mapped, mesh.indices.data(), static_cast<size_t>(index_bytes));
 
     return create_host_buffer(
         sizeof(Uniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, _uniform_buffer, _uniform_memory, _uniform_mapped);
@@ -691,7 +692,7 @@ void VkRenderer::draw(const RenderFrame &frame) {
         return;
     }
 
-    std::memcpy(_uniform_mapped, &frame.uniforms, sizeof(Uniforms));
+    memcpy(_uniform_mapped, &frame.uniforms, sizeof(Uniforms));
 
     vkResetCommandBuffer(_command, 0);
     VkCommandBufferBeginInfo begin{};

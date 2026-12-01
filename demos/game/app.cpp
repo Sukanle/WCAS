@@ -1,15 +1,16 @@
-#include "common.h"
-#include "scene.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "common.h"
+#include "scene.h"
 
 namespace demo {
 
@@ -28,7 +29,7 @@ namespace {
 std::string state_title(const WindowState &state, Api api) {
     constexpr float rad_to_deg = 57.29577951308232f;
     char buffer[320];
-    std::snprintf(buffer, sizeof(buffer),
+    snprintf(buffer, sizeof(buffer),
         "WCAS demo %s #%d  clicks=%d  pos=(%.2f,%.2f,%.2f)  yaw=%.1f pitch=%.1f fov=%.1f  cursor=%s  auto=%s",
         api_name(api), state.index + 1, state.clicks, state.position.x, state.position.y, state.position.z,
         state.yaw * rad_to_deg, state.pitch * rad_to_deg, state.fov * rad_to_deg, state.cursor_bound ? "bound" : "free",
@@ -106,7 +107,7 @@ void handle_event(const InputEvent &event, std::vector<WindowState> &states,
                 state.model_yaw += static_cast<float>(event.dx) * 0.010f;
                 state.model_pitch += static_cast<float>(event.dy) * 0.010f;
                 state.model_pitch = std::clamp(state.model_pitch, -1.4f, 1.4f);
-                state.left_drag += std::abs(event.dx) + std::abs(event.dy);
+                state.left_drag += abs(event.dx) + abs(event.dy);
             }
             if (state.cursor_bound) {
                 constexpr float sensitivity = 0.0022f;
@@ -178,7 +179,7 @@ int run_demo(int window_count, int frames) {
 
     auto platform = create_platform();
     if (!platform->init(api)) {
-        std::fprintf(stderr, "demo: platform init failed for %s\n", api_name(api));
+        fprintf(stderr, "demo: platform init failed for %s\n", api_name(api));
         return 1;
     }
 
@@ -194,7 +195,7 @@ int run_demo(int window_count, int frames) {
 
         auto window = platform->create_window(i, state.width, state.height, state_title(state, api));
         if (!window) {
-            std::fprintf(stderr, "demo: could not create window %d\n", i);
+            fprintf(stderr, "demo: could not create window %d\n", i);
             renderers.clear();
             windows.clear();
             platform->shutdown();
@@ -203,7 +204,7 @@ int run_demo(int window_count, int frames) {
 
         auto renderer = create_renderer(*window);
         if (!renderer || !renderer->init()) {
-            std::fprintf(stderr, "demo: renderer init failed for %s\n", api_name(api));
+            fprintf(stderr, "demo: renderer init failed for %s\n", api_name(api));
             renderers.clear();
             windows.clear();
             platform->shutdown();
@@ -279,16 +280,16 @@ int main(int argc, char **argv) {
     int frames = 0;
 
     for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--windows") == 0 && i + 1 < argc) {
-            windows = std::atoi(argv[++i]);
-        } else if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
-            frames = std::atoi(argv[++i]);
-        } else if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
-            std::printf("usage: %s [--windows N] [--frames N]\n", argv[0]);
-            std::printf("       backend: %s\n", api_name(linked_api()));
+        if (strcmp(argv[i], "--windows") == 0 && i + 1 < argc) {
+            windows = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
+            frames = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+            printf("usage: %s [--windows N] [--frames N]\n", argv[0]);
+            printf("       backend: %s\n", api_name(linked_api()));
             return 0;
         } else {
-            std::fprintf(stderr, "unknown argument '%s' (try --help)\n", argv[i]);
+            fprintf(stderr, "unknown argument '%s' (try --help)\n", argv[i]);
             return 2;
         }
     }

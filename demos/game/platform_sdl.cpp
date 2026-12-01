@@ -1,17 +1,18 @@
-#include "common.h"
+#include <stdio.h>
+
+#include <algorithm>
+#include <deque>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL_vulkan.h>
 
-#include <algorithm>
-#include <cstdio>
-#include <deque>
-#include <memory>
-#include <string>
-#include <unordered_map>
-#include <vector>
+#include "common.h"
 
 namespace demo {
 namespace {
@@ -150,14 +151,14 @@ bool SdlPlatform::init(Api api) {
     }
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
-        std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
+        fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return false;
     }
     _initialized = true;
 
     if (api == Api::VK) {
         if (!SDL_Vulkan_LoadLibrary(nullptr)) {
-            std::fprintf(stderr, "SDL_Vulkan_LoadLibrary failed: %s\n", SDL_GetError());
+            fprintf(stderr, "SDL_Vulkan_LoadLibrary failed: %s\n", SDL_GetError());
             return false;
         }
     }
@@ -171,7 +172,7 @@ std::unique_ptr<Window> SdlPlatform::create_window(int index, int width, int hei
 
     SDL_Window *window = SDL_CreateWindow(title.c_str(), width, height, flags);
     if (window == nullptr) {
-        std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
+        fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         return nullptr;
     }
 
@@ -179,7 +180,7 @@ std::unique_ptr<Window> SdlPlatform::create_window(int index, int width, int hei
     if (_api == Api::GL) {
         gl = SDL_GL_CreateContext(window);
         if (gl == nullptr) {
-            std::fprintf(stderr, "SDL_GL_CreateContext failed: %s\n", SDL_GetError());
+            fprintf(stderr, "SDL_GL_CreateContext failed: %s\n", SDL_GetError());
             SDL_DestroyWindow(window);
             return nullptr;
         }

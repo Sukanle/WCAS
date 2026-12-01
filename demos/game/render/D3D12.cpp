@@ -1,15 +1,18 @@
-#include "common.h"
-#include "scene.h"
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+
+#include <memory>
+
+#include <windows.h>
 
 #include <SDL3/SDL.h>
 #include <d3d12.h>
 #include <d3dcompiler.h>
 #include <dxgi1_4.h>
-#include <windows.h>
 
-#include <cstdio>
-#include <cstring>
-#include <memory>
+#include "common.h"
+#include "scene.h"
 
 namespace demo {
 namespace {
@@ -78,7 +81,7 @@ float4 PSMain(VSOutput input) : SV_TARGET {
 
 bool check(HRESULT hr, const char *what) {
     if (SUCCEEDED(hr)) return true;
-    std::fprintf(stderr, "D3D12: %s failed: 0x%08lx\n", what, static_cast<unsigned long>(hr));
+    fprintf(stderr, "D3D12: %s failed: 0x%08lx\n", what, static_cast<unsigned long>(hr));
     return false;
 }
 
@@ -192,7 +195,7 @@ bool D3D12Renderer::create_swapchain() {
     SDL_PropertiesID props = SDL_GetWindowProperties(sdl);
     HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
     if (hwnd == nullptr) {
-        std::fprintf(stderr, "D3D12: no HWND\n");
+        fprintf(stderr, "D3D12: no HWND\n");
         return false;
     }
 
@@ -274,15 +277,15 @@ bool D3D12Renderer::create_pipeline() {
     ID3DBlob *ps_code = nullptr;
     ID3DBlob *errors = nullptr;
     if (FAILED(D3DCompile(
-            kHlsl, std::strlen(kHlsl), "scene.hlsl", nullptr, nullptr, "VSMain", "vs_5_0", 0, 0, &vs_code, &errors))) {
-        std::fprintf(stderr, "D3D12 VS compile failed: %s\n",
+            kHlsl, strlen(kHlsl), "scene.hlsl", nullptr, nullptr, "VSMain", "vs_5_0", 0, 0, &vs_code, &errors))) {
+        fprintf(stderr, "D3D12 VS compile failed: %s\n",
             errors ? static_cast<const char *>(errors->GetBufferPointer()) : "");
         release(errors);
         return false;
     }
     if (FAILED(D3DCompile(
-            kHlsl, std::strlen(kHlsl), "scene.hlsl", nullptr, nullptr, "PSMain", "ps_5_0", 0, 0, &ps_code, &errors))) {
-        std::fprintf(stderr, "D3D12 PS compile failed: %s\n",
+            kHlsl, strlen(kHlsl), "scene.hlsl", nullptr, nullptr, "PSMain", "ps_5_0", 0, 0, &ps_code, &errors))) {
+        fprintf(stderr, "D3D12 PS compile failed: %s\n",
             errors ? static_cast<const char *>(errors->GetBufferPointer()) : "");
         release(errors);
         release(vs_code);
@@ -301,7 +304,7 @@ bool D3D12Renderer::create_pipeline() {
 
     ID3DBlob *signature_blob = nullptr;
     if (FAILED(D3D12SerializeRootSignature(&signature, D3D_ROOT_SIGNATURE_VERSION_1, &signature_blob, &errors))) {
-        std::fprintf(stderr, "D3D12: SerializeRootSignature failed: %s\n",
+        fprintf(stderr, "D3D12: SerializeRootSignature failed: %s\n",
             errors ? static_cast<const char *>(errors->GetBufferPointer()) : "");
         release(errors);
         release(vs_code);
@@ -382,7 +385,7 @@ bool D3D12Renderer::create_buffers() {
     void *mapped = nullptr;
     const size_t vertex_bytes = mesh.vertices.size() * sizeof(Vertex);
     if (!create_upload_buffer(vertex_bytes, &_vb, &mapped)) return false;
-    std::memcpy(mapped, mesh.vertices.data(), vertex_bytes);
+    memcpy(mapped, mesh.vertices.data(), vertex_bytes);
     _vb->Unmap(0, nullptr);
     _vb_view.BufferLocation = _vb->GetGPUVirtualAddress();
     _vb_view.SizeInBytes = static_cast<UINT>(vertex_bytes);
@@ -391,7 +394,7 @@ bool D3D12Renderer::create_buffers() {
     mapped = nullptr;
     const size_t index_bytes = mesh.indices.size() * sizeof(uint16_t);
     if (!create_upload_buffer(index_bytes, &_ib, &mapped)) return false;
-    std::memcpy(mapped, mesh.indices.data(), index_bytes);
+    memcpy(mapped, mesh.indices.data(), index_bytes);
     _ib->Unmap(0, nullptr);
     _ib_view.BufferLocation = _ib->GetGPUVirtualAddress();
     _ib_view.SizeInBytes = static_cast<UINT>(index_bytes);
@@ -414,7 +417,7 @@ bool D3D12Renderer::create_commands() {
             "CreateFence"))
         return false;
     _fence_event = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-    if (_fence_event == nullptr) std::fprintf(stderr, "D3D12: CreateEvent failed\n");
+    if (_fence_event == nullptr) fprintf(stderr, "D3D12: CreateEvent failed\n");
     return _fence_event != nullptr;
 }
 
@@ -478,7 +481,7 @@ void D3D12Renderer::draw(const RenderFrame &frame) {
     _list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     _list->IASetVertexBuffers(0, 1, &_vb_view);
     _list->IASetIndexBuffer(&_ib_view);
-    std::memcpy(_cb_mapped, &frame.uniforms, sizeof(Uniforms));
+    memcpy(_cb_mapped, &frame.uniforms, sizeof(Uniforms));
     _list->DrawIndexedInstanced(static_cast<UINT>(scene_mesh().indices.size()), 1, 0, 0, 0);
 
     barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;

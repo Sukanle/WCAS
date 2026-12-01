@@ -1,14 +1,14 @@
 #pragma once
 
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
+#include <math.h>
+#include <stdint.h>
 
-#include <cmath>
-
-#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 namespace demo {
 
@@ -128,8 +128,7 @@ struct WindowState {
 };
 
 inline Vec3 camera_front(const WindowState &state) {
-    return glm::normalize(Vec3{std::cos(state.pitch) * std::cos(state.yaw), std::sin(state.pitch),
-        std::cos(state.pitch) * std::sin(state.yaw)});
+    return glm::normalize(Vec3{cos(state.pitch) * cos(state.yaw), sin(state.pitch), cos(state.pitch) * sin(state.yaw)});
 }
 
 inline Vec3 camera_right(const WindowState &state) {

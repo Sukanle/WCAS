@@ -1,16 +1,7 @@
-#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
-#include "SKL/WCAS/Private/SDM/POSIX/Channel.h"
-
-#include <boost/asio/io_context.hpp>
-#include <boost/asio/local/stream_protocol.hpp>
-#include <boost/json.hpp>
-#include <boost/program_options.hpp>
-#include <fmt/std.h>
-
-#include <cerrno>
-#include <csignal>
-#include <cstdio>
-#include <cstdlib>
+#include <errno.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include <chrono>
 #include <filesystem>
@@ -21,6 +12,15 @@
 #include <vector>
 
 #include <unistd.h>
+
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/local/stream_protocol.hpp>
+#include <boost/json.hpp>
+#include <boost/program_options.hpp>
+#include <fmt/std.h>
+
+#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
+#include "SKL/WCAS/Private/SDM/POSIX/Channel.h"
 
 using namespace skl::wcas::impl::ipc::posix;
 using namespace skl::wcas::impl::sdm::posix;
@@ -84,7 +84,7 @@ std::vector<po::option> positional_dash_arguments(std::vector<std::string> &toke
 bool socket_is_live(const std::filesystem::path &path) {
     const std::string stem = path.stem().string();
     char *end = nullptr;
-    const long pid = std::strtol(stem.c_str(), &end, 10);
+    const long pid = strtol(stem.c_str(), &end, 10);
     if (end == nullptr || *end != '\0' || pid <= 0) return true;
     return ::kill(static_cast<pid_t>(pid), 0) == 0 || errno == EPERM;
 }

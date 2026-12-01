@@ -1,15 +1,18 @@
-#include "common.h"
-#include "scene.h"
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+
+#include <memory>
+
+#include <windows.h>
 
 #include <SDL3/SDL.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
 #include <dxgi.h>
-#include <windows.h>
 
-#include <cstdio>
-#include <cstring>
-#include <memory>
+#include "common.h"
+#include "scene.h"
 
 namespace demo {
 namespace {
@@ -129,7 +132,7 @@ bool D3D11Renderer::init() {
     SDL_PropertiesID props = SDL_GetWindowProperties(sdl);
     HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
     if (hwnd == nullptr) {
-        std::fprintf(stderr, "D3D11: no HWND\n");
+        fprintf(stderr, "D3D11: no HWND\n");
         return false;
     }
 
@@ -152,12 +155,12 @@ bool D3D11Renderer::init() {
     HRESULT hr = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, levels, 2,
         D3D11_SDK_VERSION, &desc, &_swapchain, &_device, &level, &_context);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11CreateDeviceAndSwapChain failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11CreateDeviceAndSwapChain failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         return false;
     }
 
     if (!create_targets()) {
-        std::fprintf(stderr, "D3D11: swapchain render targets failed\n");
+        fprintf(stderr, "D3D11: swapchain render targets failed\n");
         return false;
     }
 
@@ -165,15 +168,15 @@ bool D3D11Renderer::init() {
     ID3DBlob *ps_code = nullptr;
     ID3DBlob *errors = nullptr;
     if (FAILED(D3DCompile(
-            kHlsl, std::strlen(kHlsl), "scene.hlsl", nullptr, nullptr, "VSMain", "vs_5_0", 0, 0, &vs_code, &errors))) {
-        std::fprintf(stderr, "D3D11 VS compile failed: %s\n",
+            kHlsl, strlen(kHlsl), "scene.hlsl", nullptr, nullptr, "VSMain", "vs_5_0", 0, 0, &vs_code, &errors))) {
+        fprintf(stderr, "D3D11 VS compile failed: %s\n",
             errors ? static_cast<const char *>(errors->GetBufferPointer()) : "");
         release(errors);
         return false;
     }
     if (FAILED(D3DCompile(
-            kHlsl, std::strlen(kHlsl), "scene.hlsl", nullptr, nullptr, "PSMain", "ps_5_0", 0, 0, &ps_code, &errors))) {
-        std::fprintf(stderr, "D3D11 PS compile failed: %s\n",
+            kHlsl, strlen(kHlsl), "scene.hlsl", nullptr, nullptr, "PSMain", "ps_5_0", 0, 0, &ps_code, &errors))) {
+        fprintf(stderr, "D3D11 PS compile failed: %s\n",
             errors ? static_cast<const char *>(errors->GetBufferPointer()) : "");
         release(errors);
         release(vs_code);
@@ -183,14 +186,14 @@ bool D3D11Renderer::init() {
 
     hr = _device->CreateVertexShader(vs_code->GetBufferPointer(), vs_code->GetBufferSize(), nullptr, &_vs);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: CreateVertexShader failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: CreateVertexShader failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         release(vs_code);
         release(ps_code);
         return false;
     }
     hr = _device->CreatePixelShader(ps_code->GetBufferPointer(), ps_code->GetBufferSize(), nullptr, &_ps);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: CreatePixelShader failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: CreatePixelShader failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         release(vs_code);
         release(ps_code);
         return false;
@@ -205,7 +208,7 @@ bool D3D11Renderer::init() {
     release(vs_code);
     release(ps_code);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: CreateInputLayout failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: CreateInputLayout failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         return false;
     }
 
@@ -217,7 +220,7 @@ bool D3D11Renderer::init() {
     raster.DepthClipEnable = TRUE;
     hr = _device->CreateRasterizerState(&raster, &_raster);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: CreateRasterizerState failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: CreateRasterizerState failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         return false;
     }
     _context->RSSetState(_raster);
@@ -231,7 +234,7 @@ bool D3D11Renderer::init() {
     data.pSysMem = mesh.vertices.data();
     hr = _device->CreateBuffer(&buffer, &data, &_vb);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: vertex buffer failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: vertex buffer failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         return false;
     }
 
@@ -240,7 +243,7 @@ bool D3D11Renderer::init() {
     data.pSysMem = mesh.indices.data();
     hr = _device->CreateBuffer(&buffer, &data, &_ib);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: index buffer failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: index buffer failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         return false;
     }
 
@@ -251,7 +254,7 @@ bool D3D11Renderer::init() {
     data.pSysMem = nullptr;
     hr = _device->CreateBuffer(&buffer, nullptr, &_cb);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: constant buffer failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: constant buffer failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         return false;
     }
 
@@ -264,13 +267,13 @@ bool D3D11Renderer::create_targets() {
     ID3D11Texture2D *backbuffer = nullptr;
     HRESULT hr = _swapchain->GetBuffer(0, IID_ID3D11Texture2D, reinterpret_cast<void **>(&backbuffer));
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: GetBuffer failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: GetBuffer failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         return false;
     }
     hr = _device->CreateRenderTargetView(backbuffer, nullptr, &_rtv);
     release(backbuffer);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: CreateRenderTargetView failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: CreateRenderTargetView failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         return false;
     }
 
@@ -285,12 +288,12 @@ bool D3D11Renderer::create_targets() {
     depth.BindFlags = D3D11_BIND_DEPTH_STENCIL;
     hr = _device->CreateTexture2D(&depth, nullptr, &_depth);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: depth texture failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: depth texture failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         return false;
     }
     hr = _device->CreateDepthStencilView(_depth, nullptr, &_dsv);
     if (FAILED(hr)) {
-        std::fprintf(stderr, "D3D11: CreateDepthStencilView failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+        fprintf(stderr, "D3D11: CreateDepthStencilView failed: 0x%08lx\n", static_cast<unsigned long>(hr));
         return false;
     }
     return true;
@@ -322,7 +325,7 @@ void D3D11Renderer::draw(const RenderFrame &frame) {
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (SUCCEEDED(_context->Map(_cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
-        std::memcpy(mapped.pData, &frame.uniforms, sizeof(Uniforms));
+        memcpy(mapped.pData, &frame.uniforms, sizeof(Uniforms));
         _context->Unmap(_cb, 0);
     }
 

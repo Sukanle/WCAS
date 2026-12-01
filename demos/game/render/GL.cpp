@@ -1,12 +1,13 @@
-#include "common.h"
-#include "scene.h"
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
 
-#include "glad/glad.h"
-
-#include <cstdio>
-#include <cstring>
 #include <memory>
 #include <string>
+
+#include "common.h"
+#include "scene.h"
+#include "glad/glad.h"
 
 namespace demo {
 namespace {
@@ -76,7 +77,7 @@ GLuint compile_shader(GLenum type, const char *source) {
         glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
         std::string log(static_cast<size_t>(length > 1 ? length : 1), '\0');
         glGetShaderInfoLog(shader, length, nullptr, log.data());
-        std::fprintf(stderr, "OpenGL shader compile failed: %s\n", log.c_str());
+        fprintf(stderr, "OpenGL shader compile failed: %s\n", log.c_str());
         glDeleteShader(shader);
         return 0;
     }
@@ -122,7 +123,7 @@ GlRenderer::~GlRenderer() {
 bool GlRenderer::init() {
     if (!_window.make_gl_current()) return false;
     if (gladLoadGLUserPtr(load_gl, &_window) == 0) {
-        std::fprintf(stderr, "OpenGL: gladLoadGL failed\n");
+        fprintf(stderr, "OpenGL: gladLoadGL failed\n");
         return false;
     }
 
@@ -144,7 +145,7 @@ bool GlRenderer::init() {
         glGetProgramiv(_program, GL_INFO_LOG_LENGTH, &length);
         std::string log(static_cast<size_t>(length > 1 ? length : 1), '\0');
         glGetProgramInfoLog(_program, length, nullptr, log.data());
-        std::fprintf(stderr, "OpenGL link failed: %s\n", log.c_str());
+        fprintf(stderr, "OpenGL link failed: %s\n", log.c_str());
         return false;
     }
 

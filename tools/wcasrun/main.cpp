@@ -1,29 +1,14 @@
-#include "SKL/WCAS/WCAS.h"
-#include "SKL/WCAS/Error.h"
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.h"
-#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
-#include "SKL/WCAS/Private/IPC/POSIX/Server.h"
-#include "SKL/WCAS/Private/SDM/POSIX/Channel.h"
-#include "SKL/WCAS/Private/Harness/POSIX/ProfileConfig.h"
-
-#include "cmdly/terminal.h"
-
-#include "keypoll.h"
-
-#include <opencv2/imgcodecs.hpp>
-#include <boost/json.hpp>
-#include <boost/program_options.hpp>
-#include <fmt/std.h>
+#include <errno.h>
+#include <signal.h>
+#include <string.h>
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
 
 #include <algorithm>
 #include <atomic>
-#include <cerrno>
-#include <csignal>
-#include <cstring>
-#include <ctype.h>
 #include <chrono>
-#include <stdio.h>
-#include <stdlib.h>
 #include <filesystem>
 #include <iostream>
 #include <limits>
@@ -39,6 +24,22 @@
 
 #include <unistd.h>
 
+#include <opencv2/imgcodecs.hpp>
+#include <boost/json.hpp>
+#include <boost/program_options.hpp>
+#include <fmt/std.h>
+
+#include "SKL/WCAS/WCAS.h"
+#include "SKL/WCAS/Error.h"
+
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.h"
+#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
+#include "SKL/WCAS/Private/IPC/POSIX/Server.h"
+#include "SKL/WCAS/Private/SDM/POSIX/Channel.h"
+#include "SKL/WCAS/Private/Harness/POSIX/ProfileConfig.h"
+#include "cmdly/terminal.h"
+#include "keypoll.h"
+
 namespace ipc = skl::wcas::impl::ipc::posix;
 namespace sdm = skl::wcas::impl::sdm::posix;
 using namespace skl::wcas::impl::harness::posix;
@@ -48,7 +49,7 @@ namespace {
 
 using namespace skl::wcas;
 
-volatile std::sig_atomic_t g_ipc_stop = 0;
+volatile sig_atomic_t g_ipc_stop = 0;
 
 void handle_ipc_stop(int) { g_ipc_stop = 1; }
 
@@ -155,7 +156,7 @@ optional<std::chrono::milliseconds> parse_hold(const std::string &token) {
     std::string number;
     std::string unit;
     for (const char c : token) {
-        if (std::isdigit(static_cast<unsigned char>(c)) || c == '.')
+        if (isdigit(static_cast<unsigned char>(c)) || c == '.')
             number += c;
         else
             unit += c;
@@ -193,7 +194,7 @@ int hyprctl_move_to_monitor(const std::string &cls, const std::string &monitor) 
     if (cls.empty() || monitor.empty()) return -1;
     const std::string focus = "hyprctl dispatch focuswindow class:^(" + cls + ")$ >/dev/null 2>&1";
     const std::string move = "hyprctl dispatch movewindow mon:" + monitor + " >/dev/null 2>&1";
-    return std::system((focus + "; " + move).c_str());
+    return system((focus + "; " + move).c_str());
 }
 
 void run_dmabuf_probe(int fd) {
@@ -434,7 +435,7 @@ LaunchConfig make_launch_config(const Options &options) {
 // ── launch profiles ─────────────────────────────────────────────────────────
 
 std::string home_directory() {
-    if (const char *home = std::getenv("HOME"); home != nullptr) return home;
+    if (const char *home = getenv("HOME"); home != nullptr) return home;
     return {};
 }
 
@@ -467,7 +468,7 @@ std::vector<long long> version_parts(const std::string &name) {
                 return {};
             }
             current.clear();
-        } else if (std::isdigit(static_cast<unsigned char>(c))) {
+        } else if (isdigit(static_cast<unsigned char>(c))) {
             current.push_back(c);
         } else {
             return {};
@@ -611,7 +612,7 @@ bool apply_profile(Options &options, const ProfileConfig &config, const LaunchPr
 
         std::string helper = profile.helper;
         if (helper.empty()) {
-            if (const char *env_helper = std::getenv("WCAS_LAUNCH_HELPER"); env_helper != nullptr) helper = env_helper;
+            if (const char *env_helper = getenv("WCAS_LAUNCH_HELPER"); env_helper != nullptr) helper = env_helper;
         }
         if (helper.empty()) helper = "wcas-launch-helper.exe";
         helper = expand_profile_path(helper, base);
@@ -792,9 +793,9 @@ private:
     std::mutex _sdm_mutex;
     std::thread _sdm_pump_thread;
     std::atomic<bool> _sdm_pump_stop{false};
-    std::atomic<std::uint64_t> _sdm_pump_attempts{0};
-    std::atomic<std::uint64_t> _sdm_pump_writes{0};
-    std::atomic<std::uint64_t> _sdm_pump_errors{0};
+    std::atomic<uint64_t> _sdm_pump_attempts{0};
+    std::atomic<uint64_t> _sdm_pump_writes{0};
+    std::atomic<uint64_t> _sdm_pump_errors{0};
     std::string _ipc_path;
     cv::Size _frame;
     uint32_t _screenshot = 0;
@@ -878,7 +879,7 @@ bool Shell::write_sdm_frame(const cv::Mat &image, std::string &error) {
         return false;
     }
     const size_t bytes = image.step[0] * image.rows;
-    if (bytes > std::numeric_limits<std::uint32_t>::max()) {
+    if (bytes > std::numeric_limits<uint32_t>::max()) {
         error = "frame too large for SDM channel";
         return false;
     }
@@ -887,11 +888,11 @@ bool Shell::write_sdm_frame(const cv::Mat &image, std::string &error) {
     if (!ensure_sdm_channel(bytes, error)) return false;
 
     sdm::FrameInfo info;
-    info.width = static_cast<std::uint32_t>(image.cols);
-    info.height = static_cast<std::uint32_t>(image.rows);
-    info.stride = static_cast<std::uint32_t>(image.step[0]);
+    info.width = static_cast<uint32_t>(image.cols);
+    info.height = static_cast<uint32_t>(image.rows);
+    info.stride = static_cast<uint32_t>(image.step[0]);
     info.format = image.channels() == 3 ? sdm::PixelFormat::Bgr8 : sdm::PixelFormat::Bgra8;
-    info.timestamp_ns = static_cast<std::uint64_t>(
+    info.timestamp_ns = static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
             .count());
     if (!_sdm_channel->write(image.data, bytes, info, error)) return false;
@@ -970,8 +971,8 @@ void Shell::serve() {
     _ipc_path = server.path();
     fmt::println("IPC listening on {}", _ipc_path);
     g_ipc_stop = 0;
-    std::signal(SIGINT, handle_ipc_stop);
-    std::signal(SIGTERM, handle_ipc_stop);
+    signal(SIGINT, handle_ipc_stop);
+    signal(SIGTERM, handle_ipc_stop);
     while (_session.app.is_alive() && g_ipc_stop == 0)
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     stop_sdm_pump();
@@ -1038,7 +1039,7 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
         result["transport"] = _session.app.transport() == Transport::xwayland ? "xwayland" : "native_wayland";
         result["commit"] = _session.app.total_commit_count();
         result["frames"] = _session.app.presented_frames();
-        result["windows"] = static_cast<std::uint64_t>(windows.size());
+        result["windows"] = static_cast<uint64_t>(windows.size());
         result["socket"] = _ipc_path;
         result["relative_pointer"] = _controller.has_relative_pointer();
         result["touch"] = _controller.has_touch();
@@ -1247,7 +1248,7 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
         for (size_t index = 0; index < windows.size(); ++index) {
             const auto &window = windows[index];
             object item;
-            item["index"] = static_cast<std::uint64_t>(index);
+            item["index"] = static_cast<uint64_t>(index);
             item["app_id"] = window.app_id;
             item["title"] = window.title;
             item["width"] = window.width;
@@ -1281,13 +1282,13 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
 bool Shell::ensure_sdm_channel(size_t bytes, std::string &error) {
     if (_sdm_channel && _sdm_channel->slot_bytes() >= bytes) return true;
     _sdm_channel.reset();
-    if (bytes == 0 || bytes > std::numeric_limits<std::uint32_t>::max()) {
+    if (bytes == 0 || bytes > std::numeric_limits<uint32_t>::max()) {
         error = "invalid SDM slot size";
         return false;
     }
     sdm::Config config;
     config.slot_count = 4;
-    config.slot_bytes = static_cast<std::uint32_t>(bytes);
+    config.slot_bytes = static_cast<uint32_t>(bytes);
     auto channel = sdm::Channel::create(sdm::Channel::unique_name("wcas-sdm"), config, error);
     if (!channel) return false;
     _sdm_channel = std::move(channel);
@@ -1486,7 +1487,7 @@ void Shell::inject_key(const std::string &combination, std::chrono::milliseconds
 
 bool Shell::direction_delta(std::string direction, double distance, double &dx, double &dy) const {
     for (char &c : direction)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
     if (direction == "r" || direction == "right")
         dx = distance;
     else if (direction == "l" || direction == "left")
@@ -1953,7 +1954,7 @@ int main(int argc, char **argv) {
     // cannot sit in the FILE buffer and be flushed after later prompt/echo
     // writes (visible as "wcas> ..." appearing before startup/command output
     // when stdout is a pipe or a file). Must run before any stdout I/O.
-    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    setvbuf(stdout, nullptr, _IONBF, 0);
 
     Options options;
     if (const auto exit_code = parse_arguments(argc, argv, options)) return *exit_code;
@@ -2015,7 +2016,7 @@ int main(int argc, char **argv) {
     }
 
     if (options.detach && ::setsid() < 0) {
-        fmt::println(stderr, "warning: setsid failed: {}", std::strerror(errno));
+        fmt::println(stderr, "warning: setsid failed: {}", strerror(errno));
     }
 
     auto session = launch_session(options);
