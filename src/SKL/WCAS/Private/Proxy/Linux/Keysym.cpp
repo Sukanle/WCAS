@@ -1,4 +1,5 @@
 #include <ctype.h>
+#include <stdint.h>
 
 #include <algorithm>
 
@@ -16,7 +17,7 @@ std::string trimmed(const std::string &value) {
 
 std::string lowered(std::string value) {
     std::transform(
-        value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(tolower(c)); });
     return value;
 }
 

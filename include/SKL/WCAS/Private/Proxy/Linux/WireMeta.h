@@ -1,9 +1,9 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-
 #include <stddef.h>
 #include <stdint.h>
+
+#include "SKL/WCAS/Private/Config.h"
 
 namespace WCAS_IMPL proxy::linux::wire {
 

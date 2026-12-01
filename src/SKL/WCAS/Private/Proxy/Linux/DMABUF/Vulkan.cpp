@@ -1,8 +1,7 @@
-#include "SKL/WCAS/Error.h"
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 #include <map>
 #include <array>
@@ -20,8 +19,12 @@
 #  include <sys/poll.h>
 #  include <sys/ioctl.h>
 #endif
-
 #include <sys/sysmacros.h>
+
+#include <fmt/format.h>
+#include <vulkan/vulkan.h>
+
+#include "SKL/WCAS/Error.h"
 
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
@@ -29,9 +32,6 @@
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Decoder.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
-
-#include <fmt/format.h>
-#include <vulkan/vulkan.h>
 
 namespace WCAS_IMPL proxy::linux {
 namespace {

@@ -1,16 +1,18 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-#include "SKL/WCAS/Types.h"
+#include <stdint.h>
 
 #include <chrono>
 #include <memory>
 #include <utility>
 
+#include <opencv2/core.hpp>
+
+#include "SKL/WCAS/Types.h"
+
+#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Private/Proxy/Linux/CaptureSnapshot.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Reactor.h"
-
-#include <opencv2/core.hpp>
 
 namespace WCAS_IMPL proxy::linux {
 

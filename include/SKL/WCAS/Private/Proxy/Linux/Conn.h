@@ -1,9 +1,6 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-#include "SKL/WCAS/Types.h"
-#include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
-#include "SKL/WCAS/Private/Proxy/Linux/CaptureSnapshot.h"
+#include <stdint.h>
 
 #include <memory>
 #include <mutex>
@@ -13,6 +10,12 @@
 #include <array>
 #include <utility>
 #include <vector>
+
+#include "SKL/WCAS/Types.h"
+
+#include "SKL/WCAS/Private/Config.h"
+#include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
+#include "SKL/WCAS/Private/Proxy/Linux/CaptureSnapshot.h"
 
 namespace WCAS_IMPL proxy::linux {
 

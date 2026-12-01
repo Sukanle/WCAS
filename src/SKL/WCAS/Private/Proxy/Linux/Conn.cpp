@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 #include <array>
 #include <tuple>
@@ -11,6 +12,18 @@
 #include <algorithm>
 #include <unordered_map>
 #include <unordered_set>
+
+#ifdef _WIN32
+#else
+#  include <unistd.h>
+#  include <fcntl.h>
+#  include <sys/poll.h>
+#  include <sys/mman.h>
+#  include <sys/ioctl.h>
+#  include <sys/socket.h>
+#endif
+
+#include <fmt/format.h>
 
 #include "SKL/WCAS/Private/Debug.h"
 #include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
@@ -24,18 +37,6 @@
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
 #include "SKL/WCAS/Private/Proxy/Linux/WireMeta.h"
-
-#ifdef _WIN32
-#else
-#  include <unistd.h>
-#  include <fcntl.h>
-#  include <sys/poll.h>
-#  include <sys/mman.h>
-#  include <sys/ioctl.h>
-#  include <sys/socket.h>
-#endif
-
-#include <fmt/format.h>
 
 namespace WCAS_IMPL proxy::linux {
 
@@ -211,7 +212,7 @@ bool replace_wire_string(std::vector<char> &msg, const std::string &value) {
     put_word(msg.data(), sender);
     put_word(msg.data() + 4, (static_cast<uint32_t>(new_size) << 16) | opcode);
     put_word(msg.data() + 8, static_cast<uint32_t>(value.size() + 1));
-    std::memcpy(msg.data() + 12, value.c_str(), value.size() + 1);
+    memcpy(msg.data() + 12, value.c_str(), value.size() + 1);
     return true;
 }
 

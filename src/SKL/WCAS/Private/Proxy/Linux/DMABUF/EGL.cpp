@@ -1,7 +1,8 @@
 #include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
 
 #include <array>
-#include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -17,11 +18,11 @@
 #  include <unistd.h>
 #endif
 
+#include <fmt/format.h>
+
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
 #include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"   // trace_capture
-
-#include <fmt/format.h>
 
 #ifdef WCAS_HAVE_EGL
 
@@ -472,8 +473,7 @@ bool initialize_egl_context(EglDevice &d) {
     }
 
     const char *gl_extensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
-    d.have_external_texture =
-        gl_extensions != nullptr && std::strstr(gl_extensions, "GL_OES_EGL_image_external") != nullptr;
+    d.have_external_texture = gl_extensions != nullptr && strstr(gl_extensions, "GL_OES_EGL_image_external") != nullptr;
     if (d.have_external_texture) {
         d.yuv_program = build_yuv_program(d.yuv_position, d.yuv_sampler);
         if (d.yuv_program == 0) d.have_external_texture = false;

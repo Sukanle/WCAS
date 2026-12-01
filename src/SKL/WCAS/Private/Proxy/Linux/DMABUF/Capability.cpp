@@ -1,12 +1,13 @@
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.h"
-
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
+#include <stdint.h>
 
 #include <map>
 #include <mutex>
 #include <tuple>
+
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
 
 namespace WCAS_IMPL proxy::linux {
 namespace {

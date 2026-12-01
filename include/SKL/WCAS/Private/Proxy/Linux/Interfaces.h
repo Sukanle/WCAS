@@ -1,8 +1,8 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-
 #include <string>
+
+#include "SKL/WCAS/Private/Config.h"
 
 namespace WCAS_IMPL proxy::linux {
 

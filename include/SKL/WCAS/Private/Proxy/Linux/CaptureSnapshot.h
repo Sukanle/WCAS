@@ -1,11 +1,12 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-#include "SKL/WCAS/Types.h"
-#include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
-
 #include <memory>
 #include <string>
+
+#include "SKL/WCAS/Types.h"
+
+#include "SKL/WCAS/Private/Config.h"
+#include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
 
 namespace WCAS_IMPL proxy::linux {
 

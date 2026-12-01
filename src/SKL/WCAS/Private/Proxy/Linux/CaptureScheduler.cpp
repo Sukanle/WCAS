@@ -1,11 +1,11 @@
 #include <utility>
 #include <algorithm>
 
+#include <fmt/std.h>
+
 #include "SKL/WCAS/Private/Debug.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Reactor.h"
 #include "SKL/WCAS/Private/Proxy/Linux/CaptureScheduler.h"
-
-#include <fmt/std.h>
 
 namespace WCAS_IMPL proxy::linux {
 

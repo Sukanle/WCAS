@@ -1,7 +1,6 @@
 #pragma once
 
 #include "SKL/WCAS/Private/Config.h"
-
 #include "SKL/WCAS/Private/NativeBuf/NativeBuf.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Decoder.h"
 

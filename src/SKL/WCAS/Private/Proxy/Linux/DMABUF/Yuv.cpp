@@ -1,13 +1,14 @@
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include <algorithm>
+#include <array>
 
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
 
 namespace WCAS_IMPL proxy::linux {
 namespace {
@@ -80,7 +81,7 @@ void unmap(std::array<MappedPlane, 4> &planes, uint32_t count) {
     }
 }
 
-uint8_t clamp_byte(double value) { return static_cast<uint8_t>(std::clamp(std::lround(value), 0L, 255L)); }
+uint8_t clamp_byte(double value) { return static_cast<uint8_t>(std::clamp(lround(value), 0L, 255L)); }
 
 }   // namespace
 

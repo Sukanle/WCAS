@@ -2,11 +2,11 @@
 #include <string>
 #include <utility>
 
+#include <fmt/base.h>
+
 #include "SKL/WCAS/Private/Proxy/Linux/CaptureSlot.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
-
-#include <fmt/base.h>
 
 namespace WCAS_IMPL proxy::linux {
 namespace {

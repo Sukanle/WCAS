@@ -1,10 +1,11 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
+#include <stdint.h>
 
 #include <memory>
 #include <string>
 
+#include "SKL/WCAS/Private/Config.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
 
 namespace WCAS_IMPL proxy::linux {
