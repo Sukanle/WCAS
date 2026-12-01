@@ -1,5 +1,4 @@
 #include "SKL/WCAS/Private/Capture/Linux/Backends.h"
-
 #include "SKL/WCAS/Private/Capture/Linux/Compositor.h"
 #include "SKL/WCAS/Private/Capture/Linux/KMS.h"
 

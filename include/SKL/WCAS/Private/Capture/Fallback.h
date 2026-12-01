@@ -1,11 +1,10 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-
-#include "SKL/WCAS/Private/Capture/Backend.h"
-
 #include <memory>
 #include <vector>
+
+#include "SKL/WCAS/Private/Config.h"
+#include "SKL/WCAS/Private/Capture/Backend.h"
 
 namespace WCAS_IMPL capture {
 

@@ -1,12 +1,14 @@
 #pragma once
 
-#include "SKL/WCAS/Types.h"
-#include "SKL/WCAS/Private/Config.h"
-#include <boost/compat/move_only_function.hpp>
-
 #include <string>
 #include <string_view>
 #include <utility>
+
+#include <boost/compat/move_only_function.hpp>
+
+#include "SKL/WCAS/Types.h"
+
+#include "SKL/WCAS/Private/Config.h"
 
 namespace WCAS_IMPL capture {
 // Private screenshot strategy.

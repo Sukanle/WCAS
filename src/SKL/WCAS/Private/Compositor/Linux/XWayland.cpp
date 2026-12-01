@@ -68,7 +68,7 @@ bool XwaylandBridge::start(const std::string &wayland_display, int display_numbe
         return false;
     }
 
-    const char *runtime = std::getenv("XDG_RUNTIME_DIR");
+    const char *runtime = getenv("XDG_RUNTIME_DIR");
     _runtime_dir =
         std::string(runtime != nullptr ? runtime : "/tmp") + "/wcas-xwayland-" + std::to_string(display_number);
     if (::mkdir(_runtime_dir.c_str(), 0700) != 0 && errno != EEXIST) return false;

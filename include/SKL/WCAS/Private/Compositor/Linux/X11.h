@@ -1,10 +1,12 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
+#include <stdint.h>
 
 #include <string>
 
 #include "SKL/WCAS/Window.h"
+
+#include "SKL/WCAS/Private/Config.h"
 
 namespace WCAS_IMPL compositor::linux {
 

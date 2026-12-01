@@ -1,9 +1,10 @@
-#include "SKL/WCAS/Private/Capture/Linux/KMS.h"
-
-#include "SKL/WCAS/Error.h"
+#include <stdint.h>
 
 #include <memory>
 
+#include "SKL/WCAS/Error.h"
+
+#include "SKL/WCAS/Private/Capture/Linux/KMS.h"
 #include "drmtap.h"
 
 namespace WCAS_IMPL capture::linux {

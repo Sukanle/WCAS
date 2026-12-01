@@ -1,16 +1,17 @@
-#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
-#include "SKL/WCAS/Error.h"
+#include <stdint.h>
+#include <stdlib.h>
+
+#include <algorithm>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include <xcb/composite.h>
 #include <xcb/xcb.h>
 
-#include <algorithm>
-#include <stdint.h>
-#include <stdlib.h>
-#include <stdlib.h>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+#include "SKL/WCAS/Error.h"
+
+#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
 
 namespace WCAS_IMPL compositor::linux {
 namespace {
@@ -21,7 +22,7 @@ struct XcbHandle {
     xcb_connection_t *connection = nullptr;
 
     XcbHandle(const std::string &display, const std::string &xauthority) {
-        const char *previous = std::getenv("XAUTHORITY");
+        const char *previous = getenv("XAUTHORITY");
         const std::string saved = previous != nullptr ? previous : "";
         const bool override_auth = !xauthority.empty();
         if (override_auth) ::setenv("XAUTHORITY", xauthority.c_str(), 1);
@@ -89,18 +90,18 @@ cv::Mat capture_window(xcb_connection_t *connection, xcb_window_t window) {
     if (geometry == nullptr) return {};
     const int width = geometry->width;
     const int height = geometry->height;
-    std::free(geometry);
+    free(geometry);
     if (width <= 0 || height <= 0) return {};
 
     bool redirected = false;
     if (auto *version =
             xcb_composite_query_version_reply(connection, xcb_composite_query_version(connection, 0, 2), nullptr)) {
         const bool supported = version->major_version > 0 || version->minor_version >= 2;
-        std::free(version);
+        free(version);
         if (supported) {
             auto redirect = xcb_composite_redirect_window(connection, window, XCB_COMPOSITE_REDIRECT_MANUAL);
             if (xcb_generic_error_t *error = xcb_request_check(connection, redirect)) {
-                std::free(error);
+                free(error);
             } else {
                 redirected = true;
             }
@@ -115,7 +116,7 @@ cv::Mat capture_window(xcb_connection_t *connection, xcb_window_t window) {
         const auto *data = xcb_get_image_data(image);
         const auto length = static_cast<size_t>(xcb_get_image_data_length(image));
         result = decode_ximage(data, length, width, height);
-        std::free(image);
+        free(image);
     }
 
     if (redirected) {
@@ -131,7 +132,7 @@ std::string interned_string_property(
     auto *atom_reply = xcb_intern_atom_reply(connection, xcb_intern_atom(connection, 0, strlen(name), name), nullptr);
     if (atom_reply == nullptr) return {};
     const xcb_atom_t atom = atom_reply->atom;
-    std::free(atom_reply);
+    free(atom_reply);
 
     auto *property =
         xcb_get_property_reply(connection, xcb_get_property(connection, 0, window, atom, type, 0, 1'024), nullptr);
@@ -141,7 +142,7 @@ std::string interned_string_property(
         const auto *data = static_cast<const char *>(xcb_get_property_value(property));
         value.assign(data, static_cast<size_t>(xcb_get_property_value_length(property)));
     }
-    std::free(property);
+    free(property);
     return value;
 }
 
@@ -165,7 +166,7 @@ std::string window_class(xcb_connection_t *connection, xcb_window_t window) {
             value.assign(data + first + 1, end == std::string::npos ? length - first - 1 : end);
         }
     }
-    std::free(property);
+    free(property);
     return value;
 }
 
@@ -173,14 +174,14 @@ uint32_t window_pid(xcb_connection_t *connection, xcb_window_t window) {
     auto *atom_reply = xcb_intern_atom_reply(connection, xcb_intern_atom(connection, 0, 12, "_NET_WM_PID"), nullptr);
     if (atom_reply == nullptr) return 0;
     const xcb_atom_t atom = atom_reply->atom;
-    std::free(atom_reply);
+    free(atom_reply);
     auto *property = xcb_get_property_reply(
         connection, xcb_get_property(connection, 0, window, atom, XCB_ATOM_CARDINAL, 0, 1), nullptr);
     if (property == nullptr) return 0;
     uint32_t pid = 0;
     if (property->format == 32 && xcb_get_property_value_length(property) >= 4)
         pid = *static_cast<const uint32_t *>(xcb_get_property_value(property));
-    std::free(property);
+    free(property);
     return pid;
 }
 
@@ -231,13 +232,13 @@ auto list_x11_windows(const std::string &display, const std::string &xauthority)
                 connection, xcb_get_window_attributes(connection, children[i]), nullptr);
             if (attributes == nullptr) continue;
             const bool viewable = attributes->map_state == XCB_MAP_STATE_VIEWABLE;
-            std::free(attributes);
+            free(attributes);
             if (!viewable) continue;
 
             auto *geometry = xcb_get_geometry_reply(connection, xcb_get_geometry(connection, children[i]), nullptr);
             if (geometry == nullptr) continue;
             if (geometry->width <= 0 || geometry->height <= 0) {
-                std::free(geometry);
+                free(geometry);
                 continue;
             }
             WindowInfo info;
@@ -250,10 +251,10 @@ auto list_x11_windows(const std::string &display, const std::string &xauthority)
             info.origin = WindowOrigin::Toplevel;
             info.surface_id = children[i];
             info.target = TargetId{children[i], TargetKind::X11Window};
-            std::free(geometry);
+            free(geometry);
             windows.push_back(std::move(info));
         }
-        std::free(tree);
+        free(tree);
     }
     return boost::outcome_v2::success(std::move(windows));
 }
@@ -283,17 +284,17 @@ auto capture_x11_window(const std::string &display, const std::string &xauthorit
                 connection, xcb_get_window_attributes(connection, children[i]), nullptr);
             if (attributes == nullptr) continue;
             const bool viewable = attributes->map_state == XCB_MAP_STATE_VIEWABLE;
-            std::free(attributes);
+            free(attributes);
             if (!viewable) continue;
 
             auto *geometry = xcb_get_geometry_reply(connection, xcb_get_geometry(connection, children[i]), nullptr);
             if (geometry == nullptr) continue;
             const auto area = static_cast<uint32_t>(geometry->width) * geometry->height;
-            std::free(geometry);
+            free(geometry);
             if (area < 10'000) continue;
             windows.emplace_back(children[i], area);
         }
-        std::free(tree);
+        free(tree);
     }
     std::sort(windows.begin(), windows.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
 
@@ -350,7 +351,7 @@ auto x11_window_rect(const std::string &display, const std::string &xauthority, 
     auto *translated = xcb_translate_coordinates_reply(connection,
         xcb_translate_coordinates(connection, static_cast<xcb_window_t>(window_id), screen->root, 0, 0), nullptr);
     if (translated == nullptr) {
-        std::free(geometry);
+        free(geometry);
         return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
     }
 
@@ -360,8 +361,8 @@ auto x11_window_rect(const std::string &display, const std::string &xauthority, 
         static_cast<int>(geometry->width),
         static_cast<int>(geometry->height),
     };
-    std::free(translated);
-    std::free(geometry);
+    free(translated);
+    free(geometry);
     return boost::outcome_v2::success(rect);
 }
 
@@ -377,11 +378,11 @@ auto x11_focus_window(const std::string &display, const std::string &xauthority,
     const uint32_t stack_mode = XCB_STACK_MODE_ABOVE;
     if (auto *error = xcb_request_check(
             connection, xcb_configure_window_checked(connection, window, XCB_CONFIG_WINDOW_STACK_MODE, &stack_mode))) {
-        std::free(error);
+        free(error);
     }
     if (auto *error = xcb_request_check(
             connection, xcb_set_input_focus_checked(connection, XCB_INPUT_FOCUS_PARENT, window, XCB_CURRENT_TIME))) {
-        std::free(error);
+        free(error);
         return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
     }
     xcb_flush(connection);

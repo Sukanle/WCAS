@@ -1,12 +1,8 @@
-#include "SKL/WCAS/Private/Capture/Linux/Compositor.h"
-
-#include "SKL/WCAS/Error.h"
-#include "SKL/WCAS/Private/Capture/Fallback.h"
-#include "SKL/WCAS/Private/Geometry/Lookup.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
 
 #include <array>
-#include <cstdio>
-#include <cstdlib>
 #include <memory>
 #include <string>
 #include <utility>
@@ -14,6 +10,12 @@
 
 #include <fmt/format.h>
 #include <opencv2/imgcodecs.hpp>
+
+#include "SKL/WCAS/Error.h"
+
+#include "SKL/WCAS/Private/Capture/Linux/Compositor.h"
+#include "SKL/WCAS/Private/Capture/Fallback.h"
+#include "SKL/WCAS/Private/Geometry/Lookup.h"
 
 namespace WCAS_IMPL capture::linux {
 namespace {
@@ -25,7 +27,7 @@ optional<std::string> run(const std::string &command) {
     std::string output;
     FILE *pipe = ::popen(command.c_str(), "r");
     if (pipe == nullptr) return std::nullopt;
-    while (std::fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
+    while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
         output += buffer.data();
     }
     const int status = ::pclose(pipe);
