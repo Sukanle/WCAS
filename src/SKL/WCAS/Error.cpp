@@ -1,10 +1,11 @@
-#include "SKL/WCAS/Error.h"
+#include <stddef.h>
+#include <stdio.h>
+
+#include <string>
 
 #include "SKL/EPCD/Interface/CategoryRegistry.h"
 
-#include <cstddef>
-#include <cstdio>
-#include <string>
+#include "SKL/WCAS/Error.h"
 
 namespace skl::wcas {
 namespace {
@@ -37,8 +38,8 @@ std::string error_message(const ::skl::epcd::ErrorCode &code) {
     }
 
     char buffer[96] = {};
-    std::snprintf(buffer, sizeof(buffer), "error domain 0x%016llx code %d",
-        static_cast<unsigned long long>(code.domain), static_cast<int>(code.value));
+    snprintf(buffer, sizeof(buffer), "error domain 0x%016llx code %d", static_cast<unsigned long long>(code.domain),
+        static_cast<int>(code.value));
     return buffer;
 }
 

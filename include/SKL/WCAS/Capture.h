@@ -1,16 +1,15 @@
 #ifndef SKL_WCAS_CAPTURE_H
 #define SKL_WCAS_CAPTURE_H
 
-#include "SKL/WCAS/API.h"
-#include "SKL/WCAS/Types.h"
-
-#include "SKL/ABIX/Interface/Declaration.h"
-
 #include <stdint.h>
 
 #include <string>
 
+#include "SKL/ABIX/Interface/Declaration.h"
 #include <opencv2/core.hpp>
+
+#include "SKL/WCAS/API.h"
+#include "SKL/WCAS/Types.h"
 
 namespace skl::wcas {
 

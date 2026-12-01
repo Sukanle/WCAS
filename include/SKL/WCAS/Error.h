@@ -1,9 +1,9 @@
 #pragma once
 
-#include "SKL/EPCD/Core/StaticDomain.h"
-
 #include <string>
 #include <system_error>
+
+#include "SKL/EPCD/Core/StaticDomain.h"
 
 namespace skl::wcas {
 

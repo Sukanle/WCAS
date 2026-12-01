@@ -1,16 +1,17 @@
 #pragma once
+#include <stdint.h>
+
+#include <chrono>
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "SKL/WCAS/API.h"
 #include "SKL/WCAS/Controller.h"
 #include "SKL/WCAS/Types.h"
 #include "SKL/WCAS/Capture.h"
 #include "SKL/WCAS/Frame.h"
 #include "SKL/WCAS/Transport.h"
-
-#include <stdint.h>
-#include <chrono>
-#include <memory>
-#include <string>
-#include <vector>
 
 namespace skl::wcas {
 enum class Transport : uint8_t {

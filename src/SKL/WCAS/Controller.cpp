@@ -9,6 +9,8 @@
 #include <numeric>
 #include <algorithm>
 
+#include <fmt/base.h>
+
 #include "SKL/WCAS/Error.h"
 #include "SKL/WCAS/Controller.h"
 
@@ -19,8 +21,6 @@
 #include "SKL/WCAS/Private/Proxy/Linux/Input.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Keymap.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Keysym.h"
-
-#include <fmt/base.h>
 
 namespace skl::wcas {
 

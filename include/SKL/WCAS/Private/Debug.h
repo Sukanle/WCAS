@@ -1,10 +1,10 @@
 #pragma once
 
-#include "SKL/WCAS/Private/Config.h"
-
 #include <chrono>
 
 #include <fmt/format.h>
+
+#include "SKL/WCAS/Private/Config.h"
 
 namespace skl::wcas::impl {
 

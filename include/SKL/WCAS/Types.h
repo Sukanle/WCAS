@@ -1,14 +1,14 @@
 #pragma once
 
+#include <stdint.h>
+
 #include <optional>
 
 #include "SKL/ABIX/Model/ABI.h"
 #include "SKL/EPCD/Core/ErrorCode.h"
-
 #include "opencv2/core.hpp"   // IWYU pragma: keep
 #include "boost/outcome.hpp"
 #include "boost/outcome/policy/all_narrow.hpp"
-
 
 namespace skl::wcas {
 

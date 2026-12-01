@@ -9,6 +9,9 @@
 #include <algorithm>
 #include <unordered_map>
 
+#include <opencv2/core.hpp>
+#include <fmt/base.h>
+
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Error.h"
 #include "SKL/WCAS/Controller.h"
@@ -17,9 +20,6 @@
 #include "SKL/WCAS/Private/Proxy/Linux/Input.h"
 #include "SKL/WCAS/Private/Harness/Linux/Session.h"
 #include "SKL/WCAS/Private/Harness/Linux/ControlledAppImpl.h"
-
-#include <opencv2/core.hpp>
-#include <fmt/base.h>
 
 namespace skl::wcas {
 

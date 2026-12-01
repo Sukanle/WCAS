@@ -1,8 +1,8 @@
 #include <stdlib.h>
+#include <ctype.h>
 
 #include <atomic>
 #include <chrono>
-#include <cctype>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -22,6 +22,8 @@
 #  include <sys/socket.h>
 #endif
 
+#include <fmt/base.h>
+
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Error.h"
 
@@ -32,8 +34,6 @@
 #include "SKL/WCAS/Private/Harness/POSIX/ProcessHost.h"
 #include "SKL/WCAS/Private/Harness/Linux/LaunchStrategy.h"
 #include "SKL/WCAS/Private/Harness/Linux/ControlledAppImpl.h"
-
-#include <fmt/base.h>
 
 namespace skl::wcas {
 
@@ -46,11 +46,11 @@ namespace {
 skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
 
 std::string runtime_directory() {
-    const char *v = std::getenv("XDG_RUNTIME_DIR");
+    const char *v = getenv("XDG_RUNTIME_DIR");
     return v ? v : "";
 }
 std::string upstream_display() {
-    const char *v = std::getenv("WAYLAND_DISPLAY");
+    const char *v = getenv("WAYLAND_DISPLAY");
     return v ? v : "";
 }
 int connect_wayland(const std::string &runtime, const std::string &display) {
@@ -83,10 +83,10 @@ std::string xwayland_app_id(const std::string &program) {
     if (stem.empty()) stem = "application";
     for (char &c : stem) {
         const auto byte = static_cast<unsigned char>(c);
-        if (!std::isalnum(byte) && c != '-' && c != '_')
+        if (!isalnum(byte) && c != '-' && c != '_')
             c = '-';
         else
-            c = static_cast<char>(std::tolower(byte));
+            c = static_cast<char>(tolower(byte));
     }
     return "wcas-" + stem;
 }
