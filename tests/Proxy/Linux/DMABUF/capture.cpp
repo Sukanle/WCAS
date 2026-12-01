@@ -34,6 +34,8 @@
 
 using namespace skl::wcas::impl::proxy::linux;
 
+namespace native_buf = skl::wcas::impl::native_buf;
+
 namespace {
 
 using skl::wcas::impl::proxy::linux::ConnState;
@@ -296,6 +298,118 @@ int main() {
         assert(state->surfaces[surface_id].committed_dmabuf_frame);
         assert(state->surfaces[surface_id].committed_dmabuf_frame->desc().width == width);
         assert(state->surfaces[surface_id].committed_dmabuf_frame->desc().height == height);
+    }
+
+    // --- colour representation comes from wp_color_representation_v1 ---
+    // The client-declared matrix/range/chroma location is authoritative. The
+    // environment variables are only a fallback for fields the client leaves
+    // unset, so they must not override the protocol values.
+    const uint32_t color_manager = 40;
+    const uint32_t color_surface = 41;
+    bind_global(app_fd, compositor_fd, registry_id, 55, "wp_color_representation_manager_v1", color_manager);
+    auto get_color_surface = message(color_manager, 1);   // get_surface = "no"
+    put(get_color_surface, color_surface);
+    put(get_color_surface, surface_id);
+    finish(get_color_surface);
+    send_message(app_fd, get_color_surface);
+    receive(compositor_fd);
+
+    ::setenv("WCAS_YUV_COLOR_SPACE", "bt2020", 1);
+    ::setenv("WCAS_YUV_COLOR_RANGE", "full", 1);
+    ::setenv("WCAS_YUV_CHROMA_SITING", "midpoint", 1);
+
+    auto set_coefficients = message(color_surface, 2);   // set_coefficients_and_range = "uu"
+    put(set_coefficients, 2);                            // bt709
+    put(set_coefficients, 2);                            // limited
+    finish(set_coefficients);
+    send_message(app_fd, set_coefficients);
+    receive(compositor_fd);
+
+    auto set_chroma = message(color_surface, 3);   // set_chroma_location = "u"
+    put(set_chroma, 3);                            // type_2: cosited/cosited
+    finish(set_chroma);
+    send_message(app_fd, set_chroma);
+    receive(compositor_fd);
+
+    attach_and_commit(app_fd, compositor_fd, surface_id, buffer_id);
+    {
+        std::lock_guard lock(state->data_mutex);
+        const auto &desc = state->surfaces[surface_id].committed_dmabuf_frame->desc();
+        assert(desc.color_space == native_buf::NativeBufColorSpace::Bt709);
+        assert(desc.color_range == native_buf::NativeBufColorRange::Limited);
+        assert(desc.chroma_siting == native_buf::NativeBufChromaSiting::Cosited);
+    }
+
+    // Supported matrix/range mapping: BT.601 + full range + midpoint chroma.
+    auto set_bt601 = message(color_surface, 2);
+    put(set_bt601, 4);   // bt601
+    put(set_bt601, 1);   // full
+    finish(set_bt601);
+    send_message(app_fd, set_bt601);
+    receive(compositor_fd);
+    auto set_midpoint = message(color_surface, 3);
+    put(set_midpoint, 2);   // type_1: midpoint/midpoint
+    finish(set_midpoint);
+    send_message(app_fd, set_midpoint);
+    receive(compositor_fd);
+    attach_and_commit(app_fd, compositor_fd, surface_id, buffer_id);
+    {
+        std::lock_guard lock(state->data_mutex);
+        const auto &desc = state->surfaces[surface_id].committed_dmabuf_frame->desc();
+        assert(desc.color_space == native_buf::NativeBufColorSpace::Bt601);
+        assert(desc.color_range == native_buf::NativeBufColorRange::Full);
+        assert(desc.chroma_siting == native_buf::NativeBufChromaSiting::Midpoint);
+    }
+
+    // Unsupported coefficients (identity) stay Unknown instead of being
+    // approximated. Environment overrides are cleared so the fallback cannot
+    // mask the result.
+    ::unsetenv("WCAS_YUV_COLOR_SPACE");
+    ::unsetenv("WCAS_YUV_COLOR_RANGE");
+    ::unsetenv("WCAS_YUV_CHROMA_SITING");
+    auto set_identity = message(color_surface, 2);
+    put(set_identity, 1);   // identity
+    put(set_identity, 1);   // full
+    finish(set_identity);
+    send_message(app_fd, set_identity);
+    receive(compositor_fd);
+    attach_and_commit(app_fd, compositor_fd, surface_id, buffer_id);
+    {
+        std::lock_guard lock(state->data_mutex);
+        const auto &desc = state->surfaces[surface_id].committed_dmabuf_frame->desc();
+        assert(desc.color_space == native_buf::NativeBufColorSpace::Unknown);
+        assert(desc.color_range == native_buf::NativeBufColorRange::Full);
+    }
+
+    // Destroying the colour-representation object unsets the metadata; the
+    // environment variables then fill every field again.
+    ::setenv("WCAS_YUV_COLOR_SPACE", "bt2020", 1);
+    ::setenv("WCAS_YUV_COLOR_RANGE", "full", 1);
+    ::setenv("WCAS_YUV_CHROMA_SITING", "midpoint", 1);
+    auto destroy_color_surface = message(color_surface, 0);
+    finish(destroy_color_surface);
+    send_message(app_fd, destroy_color_surface);
+    receive(compositor_fd);
+    attach_and_commit(app_fd, compositor_fd, surface_id, buffer_id);
+    {
+        std::lock_guard lock(state->data_mutex);
+        const auto &desc = state->surfaces[surface_id].committed_dmabuf_frame->desc();
+        assert(desc.color_space == native_buf::NativeBufColorSpace::Bt2020);
+        assert(desc.color_range == native_buf::NativeBufColorRange::Full);
+        assert(desc.chroma_siting == native_buf::NativeBufChromaSiting::Midpoint);
+    }
+
+    // Without protocol metadata or environment overrides nothing is guessed.
+    ::unsetenv("WCAS_YUV_COLOR_SPACE");
+    ::unsetenv("WCAS_YUV_COLOR_RANGE");
+    ::unsetenv("WCAS_YUV_CHROMA_SITING");
+    attach_and_commit(app_fd, compositor_fd, surface_id, buffer_id);
+    {
+        std::lock_guard lock(state->data_mutex);
+        const auto &desc = state->surfaces[surface_id].committed_dmabuf_frame->desc();
+        assert(desc.color_space == native_buf::NativeBufColorSpace::Unknown);
+        assert(desc.color_range == native_buf::NativeBufColorRange::Unknown);
+        assert(desc.chroma_siting == native_buf::NativeBufChromaSiting::Unknown);
     }
 
     // --- capture decodes BGRA and honours the plane offset/stride ---

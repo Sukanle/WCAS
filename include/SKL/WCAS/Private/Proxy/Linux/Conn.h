@@ -140,6 +140,17 @@ struct SurfaceMetadata {
     optional<std::string> title;
 };
 
+/// Colour representation a client declared for one surface through
+/// `wp_color_representation_surface_v1` (Wayland staging). Unknown values mean
+/// the client did not set that field; the environment-variable fallback may
+/// then fill the gap. Values are kept in `NativeBuf` enums so the DMA-BUF
+/// snapshot can consume them directly.
+struct SurfaceColorRepresentation {
+    native_buf::NativeBufColorSpace color_space = native_buf::NativeBufColorSpace::Unknown;
+    native_buf::NativeBufColorRange color_range = native_buf::NativeBufColorRange::Unknown;
+    native_buf::NativeBufChromaSiting chroma_siting = native_buf::NativeBufChromaSiting::Unknown;
+};
+
 /// How a listed window was discovered, so callers can tell a real toplevel
 /// from a surface that only renders content.
 enum class WindowOrigin : uint8_t {
@@ -230,6 +241,12 @@ struct ConnState {
     /// toplevel-less window stays selectable without letting superseded stale
     /// surfaces keep masquerading.
     std::unordered_map<uint32_t, SurfaceMetadata> surface_metadata;
+    /// `wp_color_representation_surface_v1` object -> the wl_surface it
+    /// describes, and the last coefficients/range/chroma location the client
+    /// set per wl_surface. The values are snapshotted into the NativeBuf on
+    /// wl_surface.commit, matching the protocol's double-buffered semantics.
+    std::unordered_map<uint32_t, uint32_t> color_representation_to_surface;
+    std::unordered_map<uint32_t, SurfaceColorRepresentation> surface_color_representation;
     /// `wl_subsurface` object -> the wl_surface it decorates, and the wl_surface
     /// of the `wl_subcompositor.get_subsurface` call. A rendering surface often
     /// never becomes a toplevel itself (games put their window content in a

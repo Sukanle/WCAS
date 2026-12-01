@@ -48,8 +48,8 @@ struct RoleEntry {
 
 template<size_t N>
 constexpr auto sort_role_table(std::array<RoleEntry, N> t) {
-    for (std::size_t i = 0; i < t.size(); ++i)
-        for (std::size_t j = i + 1; j < t.size(); ++j)
+    for (size_t i = 0; i < t.size(); ++i)
+        for (size_t j = i + 1; j < t.size(); ++j)
             if (t[j].name < t[i].name) std::swap(t[i], t[j]);
     return t;
 }
@@ -113,7 +113,7 @@ constexpr auto kRoleTable = sort_role_table(kRoleTableUnsorted);
 
 // C++17：编译期断言表已按 name 排序，防止手工维护时插错位置
 constexpr bool kRoleTableSorted = [] {
-    for (std::size_t i = 1; i < kRoleTable.size(); ++i)
+    for (size_t i = 1; i < kRoleTable.size(); ++i)
         if (kRoleTable[i].name < kRoleTable[i - 1].name) return false;
     return true;
 }();
@@ -215,13 +215,57 @@ bool replace_wire_string(std::vector<char> &msg, const std::string &value) {
     return true;
 }
 
-/// Snapshot a protocol DMA-BUF buffer into an owned NativeBuf. The protocol
-/// buffer's fds stay owned by `dmabuf_buffers`; `duplicate()` gives the
-/// snapshot independent fds that survive buffer destruction.
-/// Optional overrides for surfaces whose Wayland/DRM metadata does not carry
-/// colour information. Only used by the explicit CPU YUV path.
+/// `wp_color_representation_surface_v1` coefficients enum -> explicit matrix.
+/// Only the matrices the CPU converter implements are accepted. Identity (RGB),
+/// FCC, SMPTE 240, BT.2020 constant-luminance and ICtCp stay Unknown: mapping
+/// them to a nearby matrix would produce a structurally valid but wrong image.
+native_buf::NativeBufColorSpace color_space_from_coefficients(uint32_t value) {
+    switch (value) {
+        case 2:  return native_buf::NativeBufColorSpace::Bt709;    // H.273 MC 1
+        case 4:  return native_buf::NativeBufColorSpace::Bt601;    // H.273 MC 5/6
+        case 6:  return native_buf::NativeBufColorSpace::Bt2020;   // H.273 MC 9
+        default: return native_buf::NativeBufColorSpace::Unknown;
+    }
+}
+
+native_buf::NativeBufColorRange color_range_from_protocol(uint32_t value) {
+    switch (value) {
+        case 1:  return native_buf::NativeBufColorRange::Full;
+        case 2:  return native_buf::NativeBufColorRange::Limited;
+        default: return native_buf::NativeBufColorRange::Unknown;
+    }
+}
+
+/// Only the two unambiguous 4:2:0 layouts map onto the single-axis
+/// NativeBufChromaSiting enum: type_1 is midpoint/midpoint, type_2 is
+/// cosited/cosited. Mixed or vertical-offset-1 layouts stay Unknown rather
+/// than being approximated.
+native_buf::NativeBufChromaSiting chroma_siting_from_protocol(uint32_t value) {
+    switch (value) {
+        case 2:  return native_buf::NativeBufChromaSiting::Midpoint;   // type_1
+        case 3:  return native_buf::NativeBufChromaSiting::Cosited;    // type_2
+        default: return native_buf::NativeBufChromaSiting::Unknown;
+    }
+}
+
+/// Apply the colour representation the client declared for this surface.
+/// Only known values are copied; Unknown stays Unknown so a missing protocol
+/// field is never guessed.
+void apply_color_representation(native_buf::NativeBufDesc &desc, const SurfaceColorRepresentation &representation) {
+    if (representation.color_space != native_buf::NativeBufColorSpace::Unknown)
+        desc.color_space = representation.color_space;
+    if (representation.color_range != native_buf::NativeBufColorRange::Unknown)
+        desc.color_range = representation.color_range;
+    if (representation.chroma_siting != native_buf::NativeBufChromaSiting::Unknown)
+        desc.chroma_siting = representation.chroma_siting;
+}
+
+/// Optional overrides for surfaces whose protocol metadata does not carry a
+/// field. These only fill unknowns: a value the client actually declared via
+/// `wp_color_representation_v1` is authoritative and is never overwritten.
 void apply_yuv_environment(native_buf::NativeBufDesc &desc) {
-    if (const char *value = ::getenv("WCAS_YUV_COLOR_SPACE"); value != nullptr) {
+    if (const char *value = ::getenv("WCAS_YUV_COLOR_SPACE");
+        value != nullptr && desc.color_space == native_buf::NativeBufColorSpace::Unknown) {
         if (::strcmp(value, "bt601") == 0)
             desc.color_space = native_buf::NativeBufColorSpace::Bt601;
         else if (::strcmp(value, "bt709") == 0)
@@ -229,13 +273,15 @@ void apply_yuv_environment(native_buf::NativeBufDesc &desc) {
         else if (::strcmp(value, "bt2020") == 0)
             desc.color_space = native_buf::NativeBufColorSpace::Bt2020;
     }
-    if (const char *value = ::getenv("WCAS_YUV_COLOR_RANGE"); value != nullptr) {
+    if (const char *value = ::getenv("WCAS_YUV_COLOR_RANGE");
+        value != nullptr && desc.color_range == native_buf::NativeBufColorRange::Unknown) {
         if (::strcmp(value, "limited") == 0)
             desc.color_range = native_buf::NativeBufColorRange::Limited;
         else if (::strcmp(value, "full") == 0)
             desc.color_range = native_buf::NativeBufColorRange::Full;
     }
-    if (const char *value = ::getenv("WCAS_YUV_CHROMA_SITING"); value != nullptr) {
+    if (const char *value = ::getenv("WCAS_YUV_CHROMA_SITING");
+        value != nullptr && desc.chroma_siting == native_buf::NativeBufChromaSiting::Unknown) {
         if (::strcmp(value, "cosited") == 0)
             desc.chroma_siting = native_buf::NativeBufChromaSiting::Cosited;
         else if (::strcmp(value, "midpoint") == 0)
@@ -243,7 +289,11 @@ void apply_yuv_environment(native_buf::NativeBufDesc &desc) {
     }
 }
 
-std::shared_ptr<const native_buf::NativeBuf> retain_dmabuf_surface(const DMABufBuffer &buffer) {
+/// Snapshot a protocol DMA-BUF buffer into an owned NativeBuf. The protocol
+/// buffer's fds stay owned by `dmabuf_buffers`; `duplicate()` gives the
+/// snapshot independent fds that survive buffer destruction.
+std::shared_ptr<const native_buf::NativeBuf> retain_dmabuf_surface(
+    const DMABufBuffer &buffer, const SurfaceColorRepresentation *representation) {
     if (buffer.width <= 0 || buffer.height <= 0) return {};
 
     native_buf::NativeBufDesc desc;
@@ -251,6 +301,7 @@ std::shared_ptr<const native_buf::NativeBuf> retain_dmabuf_surface(const DMABufB
     desc.height = static_cast<uint32_t>(buffer.height);
     desc.native_format = buffer.format;
     desc.format = native_buf::linux::format_from_drm_fourcc(buffer.format);
+    if (representation != nullptr) apply_color_representation(desc, *representation);
     apply_yuv_environment(desc);
 
     std::array<int, 4> fds{-1, -1, -1, -1};
@@ -839,6 +890,35 @@ bool rewrite(std::vector<char> &msg, bool app_to_upstream, ObjectMap &map, ConnS
             state.surface_preferred_scale_120[fractional->second] = word(msg.data() + 8);
     }
 
+    // wp_color_representation_manager_v1.get_surface(new_id, wl_surface):
+    // remember which surface the colour-representation object describes.
+    if (app_to_upstream && role == "wp_color_representation_manager_v1" && opcode == 1 && words >= 2) {
+        const auto representation = map.to_app(word(msg.data() + 8));
+        const auto surface = map.to_app(word(msg.data() + 12));
+        if (representation && surface) {
+            state.color_representation_to_surface[representation] = surface;
+            state.object_roles[representation] = "wp_color_representation_surface_v1";
+        }
+    }
+    // wp_color_representation_surface_v1 state is double-buffered in the
+    // protocol, but only committed frames are ever read: storing the latest
+    // values and snapshotting them at wl_surface.commit gives the same result.
+    if (app_to_upstream && role == "wp_color_representation_surface_v1") {
+        const auto linked = state.color_representation_to_surface.find(role_id);
+        if (linked != state.color_representation_to_surface.end()) {
+            auto &representation = state.surface_color_representation[linked->second];
+            if (opcode == 2 && words >= 2) {   // set_coefficients_and_range
+                representation.color_space = color_space_from_coefficients(word(msg.data() + 8));
+                representation.color_range = color_range_from_protocol(word(msg.data() + 12));
+            } else if (opcode == 3 && words >= 1) {   // set_chroma_location
+                representation.chroma_siting = chroma_siting_from_protocol(word(msg.data() + 8));
+            } else if (opcode == 0) {   // destroy: unset takes effect on next commit
+                state.surface_color_representation.erase(linked->second);
+                state.color_representation_to_surface.erase(linked);
+            }
+        }
+    }
+
     if (app_to_upstream && role == "wl_surface" && opcode == 1 && words >= 1) {
         auto buffer_id = word(msg.data() + 8);
         auto buffer = map.to_app(buffer_id);
@@ -874,7 +954,9 @@ bool rewrite(std::vector<char> &msg, bool app_to_upstream, ObjectMap &map, ConnS
                 surf.committed_dmabuf_frame.reset();
             } else {
                 surf.committed_dmabuf = *surf.pending_dmabuf;
-                auto retained = retain_dmabuf_surface(dma_it->second);
+                const auto color_it = state.surface_color_representation.find(role_id);
+                auto retained = retain_dmabuf_surface(
+                    dma_it->second, color_it == state.surface_color_representation.end() ? nullptr : &color_it->second);
                 if (!retained) {
                     surf.committed_dmabuf.reset();
                     surf.committed_dmabuf_frame.reset();
@@ -1035,6 +1117,15 @@ bool rewrite(std::vector<char> &msg, bool app_to_upstream, ObjectMap &map, ConnS
             state.text_input_enabled = false;
             state.text_input_commit_serial = 0;
         }
+        // Colour-representation objects are per-surface: dropping the object
+        // must also drop the metadata it published.
+        if (role == "wp_color_representation_surface_v1") {
+            if (const auto it = state.color_representation_to_surface.find(role_id);
+                it != state.color_representation_to_surface.end()) {
+                state.surface_color_representation.erase(it->second);
+                state.color_representation_to_surface.erase(it);
+            }
+        }
         // Window bookkeeping must be dropped with the objects it describes. Without
         // this a closed window leaves its xdg_toplevel metadata behind forever,
         // and `list` keeps showing a 0x0 ghost that no longer has a surface.
@@ -1069,6 +1160,14 @@ bool rewrite(std::vector<char> &msg, bool app_to_upstream, ObjectMap &map, ConnS
             }
             state.surface_to_toplevel.erase(role_id);
             state.surface_metadata.erase(role_id);
+            state.surface_color_representation.erase(role_id);
+            for (auto it = state.color_representation_to_surface.begin();
+                it != state.color_representation_to_surface.end();) {
+                if (it->second == role_id)
+                    it = state.color_representation_to_surface.erase(it);
+                else
+                    ++it;
+            }
             // Drop this surface as anyone's parent and as anyone's child.
             state.surface_to_parent_surface.erase(role_id);
             for (auto it = state.surface_to_parent_surface.begin(); it != state.surface_to_parent_surface.end();) {

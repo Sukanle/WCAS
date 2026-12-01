@@ -81,6 +81,12 @@ if(WAYLAND_CORE_XML AND WAYLAND_PROTOCOLS_DIR)
         unstable/relative-pointer/relative-pointer-unstable-v1.xml
         unstable/pointer-gestures/pointer-gestures-unstable-v1.xml
         unstable/input-timestamps/input-timestamps-unstable-v1.xml)
+    # Source colour metadata (matrix coefficients / range / chroma location).
+    # Optional: older wayland-protocols trees predate the staging protocol, and
+    # the proxy then keeps forwarding only the environment-variable fallback.
+    if(EXISTS "${WAYLAND_PROTOCOLS_DIR}/staging/color-representation/color-representation-v1.xml")
+        list(APPEND WCAS_WIRE_PROTOCOLS staging/color-representation/color-representation-v1.xml)
+    endif()
     # wayland.xml is core, and its metadata is generated from the server header instead (see below); feeding it here
     # would add a second, incomplete definition of every wl_* interface.
     set(WCAS_WIRE_XMLS "")

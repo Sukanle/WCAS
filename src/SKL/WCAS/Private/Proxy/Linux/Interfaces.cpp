@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "SKL/WCAS/Private/Proxy/Linux/Interfaces.h"
+#include "SKL/WCAS/Private/Proxy/Linux/WireMeta.h"
 
 namespace WCAS_IMPL proxy::linux {
 namespace {
@@ -71,6 +72,7 @@ constexpr const char *allowed_globals[] = {
     "wp_single_pixel_buffer_manager_v1",
     "xdg_activation_v1",
     "xdg_activation_token_v1",
+    "wp_color_representation_manager_v1",
 };
 constexpr size_t allowed_global_count = sizeof(allowed_globals) / sizeof(allowed_globals[0]);
 
@@ -106,7 +108,15 @@ bool in_list(const char *name, const char * const *list, size_t count) {
 
 }   // namespace
 
-bool is_allowed_global(const std::string &name) { return in_list(name.c_str(), allowed_globals, allowed_global_count); }
+bool is_allowed_global(const std::string &name) {
+    // The staging colour-representation protocol is optional: only expose it
+    // when this build's generated wire metadata actually covers it. Forwarding
+    // the global without translation would let an app create an untranslatable
+    // object and break the connection.
+    if (name == "wp_color_representation_manager_v1")
+        return wire::find(name.c_str()) != nullptr && in_list(name.c_str(), allowed_globals, allowed_global_count);
+    return in_list(name.c_str(), allowed_globals, allowed_global_count);
+}
 
 bool is_denied_global(const std::string &name) { return in_list(name.c_str(), denied_globals, denied_global_count); }
 
