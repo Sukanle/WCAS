@@ -1,9 +1,10 @@
-#include "SKL/WCAS/Private/Harness/POSIX/ProcessHost.h"
-
 #include <assert.h>
-#include <chrono>
 #include <stdio.h>
+
+#include <chrono>
 #include <thread>
+
+#include "SKL/WCAS/Private/Harness/POSIX/ProcessHost.h"
 
 using namespace skl::wcas::impl::harness::posix;
 
@@ -41,6 +42,6 @@ int main() {
         assert(host.pid() == -1);
     }
 
-    std::puts("process host: ok");
+    puts("process host: ok");
     return 0;
 }

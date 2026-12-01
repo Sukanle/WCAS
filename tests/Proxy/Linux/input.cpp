@@ -6,10 +6,15 @@
 // the proxy uses) and handed over as a real SCM_RIGHTS fd, so the keycode
 // assertions exercise the production resolution path rather than a fixture.
 
-#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
-#include "SKL/WCAS/Private/Proxy/Linux/Input.h"
-#include "SKL/WCAS/Private/Proxy/Linux/Keymap.h"
-#include "SKL/WCAS/Private/Proxy/Linux/Keysym.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <assert.h>
+#include <stdint.h>
+
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
 
 #ifdef _WIN32
 #else
@@ -23,16 +28,10 @@
 #  endif
 #endif
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdlib.h>
-#include <assert.h>
-#include <stdint.h>
-
-#include <memory>
-#include <string>
-#include <thread>
-#include <vector>
+#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Input.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Keymap.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Keysym.h"
 
 using namespace skl::wcas::impl::proxy::linux;
 
@@ -174,7 +173,7 @@ std::string system_keymap_text() {
     char *text = xkb_keymap_get_as_string(keymap, XKB_KEYMAP_FORMAT_TEXT_V1);
     assert(text != nullptr);
     std::string result(text);
-    std::free(text);
+    free(text);
     xkb_keymap_unref(keymap);
     xkb_context_unref(context);
     return result;
@@ -523,6 +522,6 @@ int main() {
     cv::Mat image;
     assert(!skl::wcas::impl::proxy::linux::capture_shm(state, image));
 
-    std::printf("input injection integration: ok\n");
+    printf("input injection integration: ok\n");
     return 0;
 }

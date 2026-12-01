@@ -1,15 +1,17 @@
 // End-to-end check for the background frame pump: launch an app, attach a
 // FrameSink, start the pump, and verify frames reach the sink.
-#include "SKL/WCAS/WCAS.h"
-
 #include <assert.h>
-#include <chrono>
-#include <condition_variable>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
+
+#include <chrono>
+#include <condition_variable>
 #include <iterator>
 #include <mutex>
 #include <string>
+
+#include "SKL/WCAS/WCAS.h"
 
 namespace {
 
@@ -73,8 +75,8 @@ constexpr TypeId kSinkType = skl::abix::model::canonical_type_id("test::Counting
 }   // namespace
 
 int main() {
-    if (std::getenv("WAYLAND_DISPLAY") == nullptr && std::getenv("WAYLAND_SOCKET") == nullptr) {
-        std::printf("frame pump: no Wayland display, skipped\n");
+    if (getenv("WAYLAND_DISPLAY") == nullptr && getenv("WAYLAND_SOCKET") == nullptr) {
+        printf("frame pump: no Wayland display, skipped\n");
         return 0;
     }
 
@@ -84,7 +86,7 @@ int main() {
                    .content_timeout(std::chrono::seconds(15))
                    .build();
     if (!use) {
-        std::printf("frame pump: harness unavailable, skipped\n");
+        printf("frame pump: harness unavailable, skipped\n");
         return 0;
     }
 
@@ -92,7 +94,7 @@ int main() {
     config.arg("-timeout").arg("20").arg("wcas frame pump");
     auto app = use.value().launch(config);
     if (!app) {
-        std::printf("frame pump: launch failed (environment limitation), skipped\n");
+        printf("frame pump: launch failed (environment limitation), skipped\n");
         return 0;
     }
 
@@ -121,6 +123,6 @@ int main() {
     app.value().detach_frame_sink(sink_id.value());
     app.value().stop();
 
-    std::puts("frame pump: ok");
+    puts("frame pump: ok");
     return 0;
 }

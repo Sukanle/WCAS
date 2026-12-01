@@ -4,20 +4,22 @@
 // server section additionally proves request dispatch, error responses and
 // concurrent connections.
 
-#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
-#include "SKL/WCAS/Private/IPC/POSIX/Server.h"
+#include <assert.h>
+#include <stdint.h>
+
+#include <filesystem>
+#include <iostream>
+#include <string>
+
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/local/stream_protocol.hpp>
 #include <boost/json.hpp>
 
-#include <cassert>
-#include <cstdint>
-#include <filesystem>
-#include <iostream>
-#include <string>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
+#include "SKL/WCAS/Private/IPC/POSIX/Server.h"
 
 namespace ipc = skl::wcas::impl::ipc::posix;
 

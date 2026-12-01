@@ -7,28 +7,28 @@
 // import support is unavailable. When it does run, the pixels must match the
 // CPU converter.
 
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
-
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 
 #include <algorithm>
 #include <array>
 #include <string>
 
-#include <opencv2/core.hpp>
-
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #ifdef WCAS_HAVE_GBM
 #  include <gbm.h>
 #endif
+
+#include <opencv2/core.hpp>
+
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
 
 using namespace skl::wcas::impl;
 using namespace skl::wcas::impl::proxy::linux;
@@ -73,7 +73,7 @@ bool open_gbm(GbmContext &context) {
 
     for (int index = 0; index < 4; ++index) {
         char path[32]{};
-        std::snprintf(path, sizeof(path), "/dev/dri/renderD%d", 128 + index);
+        snprintf(path, sizeof(path), "/dev/dri/renderD%d", 128 + index);
         const int fd = ::open(path, O_RDWR | O_CLOEXEC);
         if (fd < 0) continue;
 
@@ -218,14 +218,14 @@ bool run_case(const Surface &layout, native_buf::NativeBufChromaSiting siting) {
         for (int x = 0; x < kWidth; ++x) {
             const auto &bgr = cpu->at<cv::Vec3b>(y, x);
             const size_t at = (static_cast<size_t>(y) * kWidth + x) * 4U;
-            const int dr = std::abs(static_cast<int>((*rgba)[at + 0U]) - bgr[2]);
-            const int dg = std::abs(static_cast<int>((*rgba)[at + 1U]) - bgr[1]);
-            const int db = std::abs(static_cast<int>((*rgba)[at + 2U]) - bgr[0]);
+            const int dr = abs(static_cast<int>((*rgba)[at + 0U]) - bgr[2]);
+            const int dg = abs(static_cast<int>((*rgba)[at + 1U]) - bgr[1]);
+            const int db = abs(static_cast<int>((*rgba)[at + 2U]) - bgr[0]);
             max_difference = std::max({max_difference, dr, dg, db});
         }
     }
     assert(max_difference <= 2);
-    std::printf("  fourcc=0x%08x planes=%u siting=%s max_diff=%d\n", layout.fourcc, layout.plane_count,
+    printf("  fourcc=0x%08x planes=%u siting=%s max_diff=%d\n", layout.fourcc, layout.plane_count,
         siting == native_buf::NativeBufChromaSiting::Midpoint ? "midpoint" : "cosited", max_difference);
     return true;
 }
@@ -237,13 +237,13 @@ bool open_gbm(GbmContext &) { return false; }
 
 int main() {
     if (!egl_dmabuf_available()) {
-        std::printf("egl yuv explicit: skip (EGL/GBM import unavailable)\n");
+        printf("egl yuv explicit: skip (EGL/GBM import unavailable)\n");
         return 0;
     }
 
     GbmContext gbm;
     if (!open_gbm(gbm)) {
-        std::printf("egl yuv explicit: skip (no render node with GBM)\n");
+        printf("egl yuv explicit: skip (no render node with GBM)\n");
         return 0;
     }
 
@@ -261,9 +261,9 @@ int main() {
 #endif
 
     if (!ran) {
-        std::printf("egl yuv explicit: skip (no allocatable YUV source or explicit path unavailable)\n");
+        printf("egl yuv explicit: skip (no allocatable YUV source or explicit path unavailable)\n");
         return 0;
     }
-    std::printf("egl yuv explicit: ok\n");
+    printf("egl yuv explicit: ok\n");
     return 0;
 }

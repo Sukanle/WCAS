@@ -5,14 +5,20 @@
 // linear buffer with a non-zero plane offset, which is exactly the shape the
 // proxy's linear readback path supports.
 
-#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
 
 #ifdef WCAS_HAVE_GBM
 #  include <gbm.h>
 #endif
-
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <poll.h>
@@ -20,17 +26,11 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#include <assert.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <memory>
-#include <mutex>
-#include <string>
-#include <thread>
-#include <vector>
-
 #include <opencv2/core.hpp>
+
+#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
 
 using namespace skl::wcas::impl::proxy::linux;
 
@@ -596,12 +596,12 @@ int main() {
                         import_fd, width, height, g_stride, g_modifier, drm_argb8888, g_offset);
                     if (gpu_frame.has_value()) {
                         assert(gpu_frame->pixels.size() == static_cast<size_t>(width) * height * 4u);
-                        std::printf(
+                        printf(
                             "dmabuf capture: Vulkan import verified (stride=%u offset=%u "
                             "modifier=0x%llx)\n",
                             g_stride, g_offset, static_cast<unsigned long long>(g_modifier));
                     } else {
-                        std::printf("dmabuf capture: Vulkan import unavailable, mmap path only\n");
+                        printf("dmabuf capture: Vulkan import unavailable, mmap path only\n");
                     }
 
                     // The full protocol path must also capture the GPU buffer.
@@ -630,6 +630,6 @@ int main() {
         ::close(render_fd);
     }
 #endif
-    std::printf("dmabuf capture integration: ok\n");
+    printf("dmabuf capture integration: ok\n");
     return 0;
 }

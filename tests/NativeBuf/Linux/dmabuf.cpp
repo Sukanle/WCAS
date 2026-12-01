@@ -2,17 +2,17 @@
 // for a DMA-BUF: it is a real fd with the same ownership semantics, but the
 // DMA-BUF ioctls fail cleanly so no GPU/DRM device is required.
 
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
+
+#include <memory>
 
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include <assert.h>
-#include <stdio.h>
-
-#include <cstdint>
-#include <memory>
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
 
 using namespace skl::wcas;
 using namespace skl::wcas::impl::native_buf;
@@ -201,6 +201,6 @@ int main() {
     test_invalid_inputs_do_not_consume_fds();
     test_sync_and_export_fail_safely_on_memfd();
 
-    std::printf("native_buf unit: ok\n");
+    printf("native_buf unit: ok\n");
     return 0;
 }

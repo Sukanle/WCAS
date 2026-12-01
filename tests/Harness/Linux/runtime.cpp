@@ -7,7 +7,15 @@
 // Launch-strategy ordering and the X11 input provider surface are covered here
 // as well: they are part of the same harness wiring, not separate subsystems.
 
+#include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
+
+#include <iterator>
+#include <string>
+
 #include "SKL/WCAS/Error.h"
+
 #include "SKL/WCAS/Private/Harness/Linux/CaptureSource.h"
 #include "SKL/WCAS/Private/Harness/Linux/FocusBackend.h"
 #include "SKL/WCAS/Private/Harness/Linux/HealthMonitor.h"
@@ -16,12 +24,6 @@
 #include "SKL/WCAS/Private/Harness/Linux/TargetSelector.h"
 #include "SKL/WCAS/Private/Harness/Linux/WindowSource.h"
 #include "SKL/WCAS/Private/Harness/Linux/X11Input.h"
-
-#include <assert.h>
-#include <stdio.h>
-
-#include <iterator>
-#include <string>
 
 namespace focus_contract {
 
@@ -315,6 +317,6 @@ int main() {
     launch_contract::run();
     runtime_contract::run();
     x11_input_contract::run();
-    std::puts("harness runtime: ok");
+    puts("harness runtime: ok");
     return 0;
 }

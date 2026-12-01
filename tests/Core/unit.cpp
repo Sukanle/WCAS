@@ -1,3 +1,13 @@
+#include <assert.h>
+
+#include <memory>
+#include <string>
+
+#ifdef _WIN32
+#else
+#  include <unistd.h>
+#endif
+
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Error.h"
 
@@ -5,16 +15,6 @@
 #include "SKL/WCAS/Private/Proxy/Linux/WireMeta.h"
 #include "SKL/WCAS/Private/Harness/Linux/Session.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Interfaces.h"
-
-#ifdef _WIN32
-#else
-#  include <unistd.h>
-#endif
-
-#include <assert.h>
-
-#include <memory>
-#include <string>
 
 using namespace skl::wcas::impl::proxy::linux;
 using namespace skl::wcas::impl::harness::linux::detail;

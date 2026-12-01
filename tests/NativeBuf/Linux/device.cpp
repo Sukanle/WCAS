@@ -1,15 +1,16 @@
 // Unit coverage for the platform device abstraction. A memfd is deliberately
 // not a DMA-BUF, so it must not resolve to a DRM device.
 
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
 
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include <assert.h>
-#include <stdio.h>
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
 
 using namespace skl::wcas;
 using namespace skl::wcas::impl::native_buf;
@@ -38,6 +39,6 @@ int main() {
     assert(buffer);
     assert(!linux::resolve_dma_buf_device(*buffer.value()));
 
-    std::printf("native_buf device unit: ok\n");
+    printf("native_buf device unit: ok\n");
     return 0;
 }

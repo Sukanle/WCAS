@@ -1,4 +1,11 @@
-#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
+#include <assert.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <stdio.h>
+
+#include <memory>
+#include <thread>
+#include <vector>
 
 #ifdef _WIN32
 #else
@@ -8,14 +15,7 @@
 #  include <sys/socket.h>
 #endif
 
-#include <assert.h>
-#include <stdint.h>
-#include <stdlib.h>
-#include <stdio.h>
-
-#include <memory>
-#include <thread>
-#include <vector>
+#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
 
 using namespace skl::wcas::impl::proxy::linux;
 

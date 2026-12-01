@@ -2,10 +2,10 @@
 // CAP_SYS_ADMIN or a configured helper the call must fail cleanly rather than
 // crash, so the test accepts either outcome but validates a successful frame.
 
-#include "SKL/WCAS/Private/Capture/Linux/KMS.h"
-
 #include <assert.h>
 #include <stdio.h>
+
+#include "SKL/WCAS/Private/Capture/Linux/KMS.h"
 
 int main() {
     using namespace skl::wcas;

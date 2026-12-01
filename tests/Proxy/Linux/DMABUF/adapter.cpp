@@ -1,18 +1,17 @@
 // Unit coverage for the legacy single-plane <-> NativeBuf adapter. Uses memfd
 // for fd ownership; no GPU/DRM path is required.
 
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.h"
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
 
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include <assert.h>
-#include <stdio.h>
-
-#include <cstdint>
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.h"
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
 
 using namespace skl::wcas;
 using namespace skl::wcas::impl::native_buf;
@@ -266,6 +265,6 @@ int main() {
     test_capture_native_single_plane();
     test_decode_native_rejects_before_backend();
 
-    std::printf("dmabuf adapter unit: ok\n");
+    printf("dmabuf adapter unit: ok\n");
     return 0;
 }

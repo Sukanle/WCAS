@@ -1,10 +1,10 @@
 #pragma once
 
-#include <poll.h>
-#include <unistd.h>
-
 #include <errno.h>
 #include <stddef.h>
+
+#include <poll.h>
+#include <unistd.h>
 
 #include <boost/compat/function_ref.hpp>
 

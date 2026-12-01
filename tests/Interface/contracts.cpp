@@ -6,15 +6,9 @@
 // that an unimplemented capability fails explicitly instead of caching an
 // unsafe slot.
 
-#include "SKL/WCAS/Capture.h"
-#include "SKL/WCAS/Controller.h"
-#include "SKL/WCAS/Error.h"
-#include "SKL/WCAS/Frame.h"
-#include "SKL/WCAS/Transport.h"
-#include "SKL/WCAS/Window.h"
-
 #include <assert.h>
 #include <stdio.h>
+#include <stdint.h>
 
 #include <chrono>
 #include <iterator>
@@ -22,6 +16,13 @@
 #include <vector>
 
 #include <opencv2/core.hpp>
+
+#include "SKL/WCAS/Capture.h"
+#include "SKL/WCAS/Controller.h"
+#include "SKL/WCAS/Error.h"
+#include "SKL/WCAS/Frame.h"
+#include "SKL/WCAS/Transport.h"
+#include "SKL/WCAS/Window.h"
 
 namespace capture_contract {
 
@@ -463,6 +464,6 @@ int main() {
     controller_contract::run();
     window_contract::run();
     transport_contract::run();
-    std::puts("interface contracts: ok");
+    puts("interface contracts: ok");
     return 0;
 }

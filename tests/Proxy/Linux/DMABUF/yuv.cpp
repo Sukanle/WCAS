@@ -2,20 +2,20 @@
 // exercises the explicit colour-space/range path without requiring a GPU
 // producer; the EGL path remains preferred and is tested separately.
 
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <string.h>
+
+#include <array>
 
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include <assert.h>
-#include <stdio.h>
-
-#include <array>
-#include <cstdint>
-#include <cstring>
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.h"
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
 
 using namespace skl::wcas;
 using namespace skl::wcas::impl;
@@ -36,7 +36,7 @@ int make_buffer() {
 void fill_memfd(int fd, const uint8_t *data, size_t size) {
     void *mapping = ::mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     assert(mapping != MAP_FAILED);
-    std::memcpy(mapping, data, size);
+    memcpy(mapping, data, size);
     ::munmap(mapping, size);
 }
 
@@ -74,7 +74,7 @@ void test_nv12() {
 
     void *mapping = ::mmap(nullptr, 64, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     assert(mapping != MAP_FAILED);
-    std::memcpy(static_cast<uint8_t *>(mapping) + 16, uv.data(), uv.size());
+    memcpy(static_cast<uint8_t *>(mapping) + 16, uv.data(), uv.size());
     ::munmap(mapping, 64);
 
     auto desc = make_desc(drm_nv12, 2);
@@ -101,7 +101,7 @@ void test_i420_color_matrix() {
     y.fill(81);
     void *mapping = ::mmap(nullptr, 64, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     assert(mapping != MAP_FAILED);
-    std::memcpy(mapping, y.data(), y.size());
+    memcpy(mapping, y.data(), y.size());
     auto *base = static_cast<uint8_t *>(mapping);
     for (int row = 0; row < 2; ++row) {
         base[16 + row * 2 + 0] = 90;
@@ -135,6 +135,6 @@ void test_i420_color_matrix() {
 int main() {
     test_nv12();
     test_i420_color_matrix();
-    std::printf("dmabuf yuv unit: ok\n");
+    printf("dmabuf yuv unit: ok\n");
     return 0;
 }

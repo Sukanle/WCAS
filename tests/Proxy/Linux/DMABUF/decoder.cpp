@@ -1,15 +1,18 @@
 // Contract test for the DMA-BUF decoder interface. Actual Vulkan/EGL paths are
 // hardware/environment dependent; this test pins the provider/binding shape and
 // the decode result contract.
-#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Decoder.h"
-#include "SKL/WCAS/Error.h"
-
 #include <assert.h>
 #include <stdio.h>
+#include <stdint.h>
+
 #include <iterator>
 #include <string>
 
 #include <opencv2/core.hpp>
+
+#include "SKL/WCAS/Error.h"
+
+#include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Decoder.h"
 
 using namespace skl::wcas::impl::proxy::linux;
 
@@ -78,6 +81,6 @@ int main() {
     assert(!missing.valid());
     assert(missing.status() == InterfaceStatus::interface_not_found);
 
-    std::puts("dmabuf decoder interface: ok");
+    puts("dmabuf decoder interface: ok");
     return 0;
 }

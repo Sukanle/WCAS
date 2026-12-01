@@ -2,15 +2,16 @@
 // memfd: a valid fd that is not a real DMA-BUF, so the ioctls fail cleanly
 // while the probe structure and reporting are still exercised.
 
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.h"
+#include <assert.h>
+#include <stdio.h>
+
+#include <string>
 
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include <assert.h>
-#include <stdio.h>
-#include <string>
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.h"
 
 int main() {
     using namespace skl::wcas;
@@ -41,6 +42,6 @@ int main() {
     assert(tracked_dmabuf_fds().empty());
 
     ::close(memfd);
-    std::printf("dmabuf probe unit: ok\n");
+    printf("dmabuf probe unit: ok\n");
     return 0;
 }

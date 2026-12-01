@@ -5,20 +5,22 @@
 // The test targets receive WCAS_DEMO_GL / WCAS_DEMO_VK as compile definitions
 // from the top-level CMakeLists, so tests work from any build directory.
 
-#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
-#include "SKL/WCAS/WCAS.h"
-#include "SKL/WCAS/Window.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <signal.h>
 
 #include <chrono>
-#include <cstdio>
-#include <cstdlib>
 #include <optional>
 #include <string>
 #include <thread>
 
-#include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+#include "SKL/WCAS/WCAS.h"
+#include "SKL/WCAS/Window.h"
+
+#include "SKL/WCAS/Private/Compositor/Linux/X11.h"
 
 namespace wcas_test {
 
@@ -37,8 +39,8 @@ inline std::optional<DemoProgram> find_demo_program() {
 #ifdef WCAS_DEMO_GL
     if (executable(WCAS_DEMO_GL)) return DemoProgram{WCAS_DEMO_GL};
 #endif
-    if (executable(std::getenv("WCAS_DEMO_VK"))) return DemoProgram{std::getenv("WCAS_DEMO_VK")};
-    if (executable(std::getenv("WCAS_DEMO_GL"))) return DemoProgram{std::getenv("WCAS_DEMO_GL")};
+    if (executable(getenv("WCAS_DEMO_VK"))) return DemoProgram{getenv("WCAS_DEMO_VK")};
+    if (executable(getenv("WCAS_DEMO_GL"))) return DemoProgram{getenv("WCAS_DEMO_GL")};
     return std::nullopt;
 }
 

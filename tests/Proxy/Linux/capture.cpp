@@ -6,29 +6,30 @@
 // the scheduler and publishes the latest frame into ConnState, which capture()
 // then returns to the caller.
 
-#include "SKL/WCAS/Private/Proxy/Linux/CaptureScheduler.h"
-#include "SKL/WCAS/Private/Proxy/Linux/CaptureSlot.h"
-#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
-#include "SKL/WCAS/Private/Proxy/Linux/Reactor.h"
-
 #include <assert.h>
-#include <chrono>
-#include <fcntl.h>
-#include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/mman.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include <fcntl.h>
+#include <poll.h>
+#include <sys/mman.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
 #include <opencv2/core.hpp>
+
+#include "SKL/WCAS/Private/Proxy/Linux/CaptureScheduler.h"
+#include "SKL/WCAS/Private/Proxy/Linux/CaptureSlot.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
+#include "SKL/WCAS/Private/Proxy/Linux/Reactor.h"
 
 namespace scheduler_contract {
 
@@ -368,6 +369,6 @@ void run() {
 int main() {
     scheduler_contract::run();
     pipeline_contract::run();
-    std::printf("proxy capture: ok\n");
+    printf("proxy capture: ok\n");
     return 0;
 }

@@ -2,13 +2,13 @@
 // screenshots. These are pure parsers, so the test feeds fixed sway/xdotool
 // payloads and never touches a desktop session.
 
-#include "SKL/WCAS/Private/Geometry/Linux/Parsers.h"
-
 #include <assert.h>
 #include <stdio.h>
 
 #include <string>
 #include <string_view>
+
+#include "SKL/WCAS/Private/Geometry/Linux/Parsers.h"
 
 int main() {
     using namespace skl::wcas;
@@ -46,6 +46,6 @@ int main() {
     const auto by_size = from_swaytree(tree, cv::Size(1'280, 720), std::nullopt);
     assert(by_size.has_value() && by_size->x == 100);
 
-    std::printf("window geometry unit: ok\n");
+    printf("window geometry unit: ok\n");
     return 0;
 }

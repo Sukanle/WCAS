@@ -4,17 +4,17 @@
 // Both scenarios launch the real demo as an X11 client, so they share one
 // executable and one set of environment gates.
 
-#include "demo_fixture.h"
-
-#include "SKL/WCAS/Private/Compositor/Linux/XWayland.h"
-#include "SKL/WCAS/WCAS.h"
-
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 #include <chrono>
 #include <string>
+
+#include "SKL/WCAS/WCAS.h"
+
+#include "demo_fixture.h"
+#include "SKL/WCAS/Private/Compositor/Linux/XWayland.h"
 
 namespace bridge_contract {
 
@@ -24,21 +24,21 @@ using namespace wcas_test;
 // Start a private Xwayland display, launch the demo inside it, capture its
 // window and verify cleanup.
 int run() {
-    const char *wayland = std::getenv("WAYLAND_DISPLAY");
+    const char *wayland = getenv("WAYLAND_DISPLAY");
     if (wayland == nullptr || wayland[0] == '\0') {
-        std::printf("xwayland bridge: no WAYLAND_DISPLAY, skipped\n");
+        printf("xwayland bridge: no WAYLAND_DISPLAY, skipped\n");
         return 0;
     }
 
     const auto demo = find_demo_program();
     if (!demo.has_value()) {
-        std::printf("xwayland bridge: demo executable not found, skipped\n");
+        printf("xwayland bridge: demo executable not found, skipped\n");
         return 0;
     }
 
     XwaylandBridge bridge;
     if (!bridge.start(wayland, 29)) {
-        std::printf("xwayland bridge: unavailable (Xwayland could not start)\n");
+        printf("xwayland bridge: unavailable (Xwayland could not start)\n");
         return 0;
     }
 
@@ -48,7 +48,7 @@ int run() {
 
     const pid_t pid = spawn_demo(*demo, bridge.display(), bridge.xauthority());
     if (pid < 0) {
-        std::printf("xwayland bridge: could not start demo\n");
+        printf("xwayland bridge: could not start demo\n");
         bridge.stop();
         return 1;
     }
@@ -57,7 +57,7 @@ int run() {
     if (!window.has_value()) {
         stop_demo(pid);
         bridge.stop();
-        std::printf("xwayland bridge: demo window not found\n");
+        printf("xwayland bridge: demo window not found\n");
         return 1;
     }
 
@@ -68,7 +68,7 @@ int run() {
     assert(frame.has_value());
     assert(frame->cols > 0 && frame->rows > 0);
 
-    std::printf("xwayland bridge: demo window captured (%dx%d)\n", frame->cols, frame->rows);
+    printf("xwayland bridge: demo window captured (%dx%d)\n", frame->cols, frame->rows);
     return 0;
 }
 
@@ -83,14 +83,14 @@ using namespace wcas_test;
 // proxy socket. launch() must time out the native attempt, start an Xwayland
 // bridge, adopt the demo as Transport::xwayland, and capture its window.
 int run() {
-    if (std::getenv("WAYLAND_DISPLAY") == nullptr && std::getenv("WAYLAND_SOCKET") == nullptr) {
-        std::printf("xwayland fallback: no Wayland display, skipped\n");
+    if (getenv("WAYLAND_DISPLAY") == nullptr && getenv("WAYLAND_SOCKET") == nullptr) {
+        printf("xwayland fallback: no Wayland display, skipped\n");
         return 0;
     }
 
     const auto demo = find_demo_program();
     if (!demo.has_value()) {
-        std::printf("xwayland fallback: demo executable not found, skipped\n");
+        printf("xwayland fallback: demo executable not found, skipped\n");
         return 0;
     }
 
@@ -110,7 +110,7 @@ int run() {
 
     auto app = use.value().launch(config);
     if (!app.has_value()) {
-        std::printf("xwayland fallback: launch failed (environment limitation)\n");
+        printf("xwayland fallback: launch failed (environment limitation)\n");
         return 0;
     }
 
@@ -132,7 +132,7 @@ int run() {
     const auto size = app.value().frame_size();
     assert(size.has_value() && size->width > 0 && size->height > 0);
 
-    std::printf("xwayland fallback: demo captured (%dx%d)\n", size->width, size->height);
+    printf("xwayland fallback: demo captured (%dx%d)\n", size->width, size->height);
     app.value().stop();
     return 0;
 }

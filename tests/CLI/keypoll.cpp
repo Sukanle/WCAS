@@ -1,13 +1,14 @@
 // Unit coverage for the CLI key poll that lets the shell notice a dead
 // supervised app without waiting for user input.
 
-#include "keypoll.h"
-
 #include <assert.h>
 #include <stdio.h>
 
 #include <chrono>
+
 #include <unistd.h>
+
+#include "keypoll.h"
 
 using namespace wcas::cli;
 
@@ -38,6 +39,6 @@ int main() {
     assert(eof.result == PolledKey::Result::EndOfFile);
     ::close(fds[0]);
 
-    std::printf("cli key poll unit: ok\n");
+    printf("cli key poll unit: ok\n");
     return 0;
 }

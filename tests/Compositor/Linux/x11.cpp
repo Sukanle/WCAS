@@ -2,38 +2,38 @@
 // The demo is started with SDL_VIDEODRIVER=x11 on the ambient DISPLAY, then the
 // test finds its title and captures that specific window.
 
-#include "demo_fixture.h"
-
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+#include "demo_fixture.h"
 
 using namespace skl::wcas::impl::compositor::linux;
 using namespace wcas_test;
 
 int main() {
-    const char *display = std::getenv("DISPLAY");
+    const char *display = getenv("DISPLAY");
     if (display == nullptr || display[0] == '\0') {
-        std::printf("x11 capture: no DISPLAY, skipped\n");
+        printf("x11 capture: no DISPLAY, skipped\n");
         return 0;
     }
 
     const auto demo = find_demo_program();
     if (!demo.has_value()) {
-        std::printf("x11 capture: demo executable not found, skipped\n");
+        printf("x11 capture: demo executable not found, skipped\n");
         return 0;
     }
 
     const pid_t pid = spawn_demo(*demo, display, "");
     if (pid < 0) {
-        std::printf("x11 capture: could not start demo\n");
+        printf("x11 capture: could not start demo\n");
         return 1;
     }
 
     const auto window = wait_demo_window(display, "");
     if (!window.has_value()) {
         stop_demo(pid);
-        std::printf("x11 capture: demo window not found\n");
+        printf("x11 capture: demo window not found\n");
         return 1;
     }
 
@@ -44,6 +44,6 @@ int main() {
     assert(frame->type() == CV_8UC3);
     (void)x11_frame_has_visible_content(*frame);
 
-    std::printf("x11 capture: demo window captured (%dx%d)\n", frame->cols, frame->rows);
+    printf("x11 capture: demo window captured (%dx%d)\n", frame->cols, frame->rows);
     return 0;
 }

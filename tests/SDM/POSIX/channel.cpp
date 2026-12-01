@@ -1,12 +1,13 @@
-#include "SKL/WCAS/Private/SDM/POSIX/Channel.h"
+#include <assert.h>
+#include <stdint.h>
+#include <string.h>
 
-#include <cassert>
 #include <chrono>
-#include <cstdint>
-#include <cstring>
 #include <iostream>
 #include <string>
 #include <vector>
+
+#include "SKL/WCAS/Private/SDM/POSIX/Channel.h"
 
 using namespace skl::wcas::impl::sdm::posix;
 
@@ -19,9 +20,9 @@ namespace sdm = skl::wcas::impl::sdm::posix;
 
 namespace {
 
-constexpr std::uint32_t kWidth = 64;
-constexpr std::uint32_t kHeight = 64;
-constexpr std::uint32_t kStride = kWidth * 3;
+constexpr uint32_t kWidth = 64;
+constexpr uint32_t kHeight = 64;
+constexpr uint32_t kStride = kWidth * 3;
 constexpr size_t kBytes = static_cast<size_t>(kStride) * kHeight;
 
 sdm::FrameInfo info() {
@@ -40,7 +41,7 @@ void test_single_process() {
 
     sdm::Config config;
     config.slot_count = 3;
-    config.slot_bytes = static_cast<std::uint32_t>(kBytes);
+    config.slot_bytes = static_cast<uint32_t>(kBytes);
     auto writer = sdm::Channel::create(name, config, error);
     assert(writer);
     assert(error.empty());
@@ -51,9 +52,9 @@ void test_single_process() {
     sdm::FrameView view;
     assert(!reader->read_latest(view, error));
 
-    std::vector<std::uint8_t> frame(kBytes, 0);
-    for (std::uint32_t seq = 1; seq <= 3; ++seq) {
-        std::memset(frame.data(), static_cast<int>(seq), frame.size());
+    std::vector<uint8_t> frame(kBytes, 0);
+    for (uint32_t seq = 1; seq <= 3; ++seq) {
+        memset(frame.data(), static_cast<int>(seq), frame.size());
         assert(writer->write(frame.data(), frame.size(), info(), error));
         assert(error.empty());
     }
@@ -67,14 +68,14 @@ void test_single_process() {
     reader->release(view);
     assert(view.data == nullptr);
 
-    std::memset(frame.data(), 9, frame.size());
+    memset(frame.data(), 9, frame.size());
     assert(writer->write(frame.data(), frame.size(), info(), error));
     assert(reader->read_latest(view, error));
     assert(view.seq == 4);
     assert(view.data[0] == 9);
     reader->release(view);
 
-    const std::uint32_t latest = writer->latest_seq();
+    const uint32_t latest = writer->latest_seq();
     assert(latest == 4);
     assert(!reader->wait_for_frame(latest, std::chrono::milliseconds(1)));
 
@@ -88,7 +89,7 @@ void test_cleanup_stale() {
     std::string error;
     sdm::Config config;
     config.slot_count = 2;
-    config.slot_bytes = static_cast<std::uint32_t>(kBytes);
+    config.slot_bytes = static_cast<uint32_t>(kBytes);
 
     int ready[2] = {-1, -1};
     assert(::pipe(ready) == 0);
@@ -133,7 +134,7 @@ void test_cross_process() {
     std::string error;
     sdm::Config config;
     config.slot_count = 2;
-    config.slot_bytes = static_cast<std::uint32_t>(kBytes);
+    config.slot_bytes = static_cast<uint32_t>(kBytes);
 
     auto writer = sdm::Channel::create(name, config, error);
     assert(writer);
@@ -163,7 +164,7 @@ void test_cross_process() {
     assert(::read(ready[0], &byte, 1) == 1);
     ::close(ready[0]);
 
-    std::vector<std::uint8_t> frame(kBytes, 77);
+    std::vector<uint8_t> frame(kBytes, 77);
     assert(writer->write(frame.data(), frame.size(), info(), error));
 
     int status = 0;

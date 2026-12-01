@@ -1,23 +1,25 @@
 // FrameBus fan-out/backpressure test. Uses the internal bus header so the
 // threading and queue policy are exercised, not just the ABIX contract.
-#include "SKL/WCAS/Private/Harness/POSIX/FrameBus.h"
-#include "SKL/WCAS/Private/Harness/POSIX/NativeFrame.h"
-#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
-
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
 #include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
+
 #include <chrono>
 #include <condition_variable>
-#include <stdio.h>
 #include <iterator>
 #include <mutex>
 #include <string>
 #include <thread>
 
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
 #include <opencv2/core.hpp>
+
+#include "SKL/WCAS/Private/Harness/POSIX/FrameBus.h"
+#include "SKL/WCAS/Private/Harness/POSIX/NativeFrame.h"
+#include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
 
 using namespace skl::wcas::impl::harness::posix;
 
@@ -315,6 +317,6 @@ int main() {
         assert(!bus.attach(std::move(missing), {}).has_value());
     }
 
-    std::puts("frame bus: ok");
+    puts("frame bus: ok");
     return 0;
 }
