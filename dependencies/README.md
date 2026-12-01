@@ -23,10 +23,10 @@ libdrmtap 是 Meson 项目，`libdrmtap/` 只保存源码；它的 Meson 构建�
 ```sh
 cmake -B build/Debug -S . \
   -DWCAS_DEPENDENCIES_DIR=/path/to/wcas-dependencies \
-  -DWCAS_ABIX_REPOSITORY=git@github.com:Sukanle/ABIX.git \
-  -DWCAS_EPCD_REPOSITORY=git@github.com:Sukanle/EPCD.git \
-  -DWCAS_CMDLY_REPOSITORY=git@github.com:Sukanle/cmdly.git \
-  -DWCAS_LIBDRMTAP_REPOSITORY=git@github.com:fxd0h/libdrmtap.git
+  -DWCAS_ABIX_REPOSITORY=https://github.com/Sukanle/ABIX.git \
+  -DWCAS_EPCD_REPOSITORY=https://github.com/Sukanle/EPCD.git \
+  -DWCAS_CMDLY_REPOSITORY=https://github.com/Sukanle/cmdly.git \
+  -DWCAS_LIBDRMTAP_REPOSITORY=https://github.com/fxd0h/libdrmtap.git
 ```
 
 默认 libdrmtap 使用上游 `fxd0h/libdrmtap`；如果已有 `Sukanle/libdrmtap` fork，覆盖 `WCAS_LIBDRMTAP_REPOSITORY` 即可。

@@ -1,6 +1,7 @@
 .cache/
 .clice/
 .ruff/
+*cache/
 
 build/
 tmp/

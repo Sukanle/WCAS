@@ -37,13 +37,13 @@ include(FetchContent)
 
 # Repositories are cache variables so CI/offline builds can override them
 # (for example with a local checkout or an HTTPS mirror).
-set(WCAS_ABIX_REPOSITORY "git@github.com:Sukanle/ABIX.git" CACHE STRING "ABIX Git repository")
+set(WCAS_ABIX_REPOSITORY "https://github.com/Sukanle/ABIX.git" CACHE STRING "ABIX Git repository")
 set(WCAS_ABIX_TAG "main" CACHE STRING "ABIX Git tag or branch")
-set(WCAS_EPCD_REPOSITORY "git@github.com:Sukanle/EPCD.git" CACHE STRING "EPCD Git repository")
+set(WCAS_EPCD_REPOSITORY "https://github.com/Sukanle/EPCD.git" CACHE STRING "EPCD Git repository")
 set(WCAS_EPCD_TAG "main" CACHE STRING "EPCD Git tag or branch")
-set(WCAS_CMDLY_REPOSITORY "git@github.com:Sukanle/cmdly.git" CACHE STRING "cmdly Git repository")
+set(WCAS_CMDLY_REPOSITORY "https://github.com/Sukanle/cmdly.git" CACHE STRING "cmdly Git repository")
 set(WCAS_CMDLY_TAG "main" CACHE STRING "cmdly Git tag or branch")
-set(WCAS_LIBDRMTAP_REPOSITORY "git@github.com:fxd0h/libdrmtap.git" CACHE STRING "libdrmtap Git repository")
+set(WCAS_LIBDRMTAP_REPOSITORY "https://github.com/fxd0h/libdrmtap.git" CACHE STRING "libdrmtap Git repository")
 set(WCAS_LIBDRMTAP_TAG "main" CACHE STRING "libdrmtap Git tag or branch")
 
 set(FETCHCONTENT_QUIET OFF)
@@ -62,7 +62,7 @@ if(NOT tomlplusplus_FOUND)
         message(STATUS "toml++ not installed; fetching tomlplusplus into ${_wcas_tomlplusplus_SOURCE_DIR}")
         fetchcontent_declare(
             tomlplusplus
-            GIT_REPOSITORY "git@github.com:marzer/tomlplusplus.git"
+            GIT_REPOSITORY "https://github.com/marzer/tomlplusplus.git"
             GIT_TAG "v3.4.0"
             GIT_SHALLOW TRUE
             GIT_PROGRESS TRUE

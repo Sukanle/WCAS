@@ -87,10 +87,10 @@ EPCD、ABIX、cmdly、libdrmtap 均先通过 `find_package` 查找已安装的�
 ```sh
 cmake -B build/Debug -S . \
   -DWCAS_DEPENDENCIES_DIR=/path/to/wcas-dependencies \
-  -DWCAS_EPCD_REPOSITORY=git@github.com:Sukanle/EPCD.git \
-  -DWCAS_ABIX_REPOSITORY=git@github.com:Sukanle/ABIX.git \
-  -DWCAS_CMDLY_REPOSITORY=git@github.com:Sukanle/cmdly.git \
-  -DWCAS_LIBDRMTAP_REPOSITORY=git@github.com:fxd0h/libdrmtap.git
+  -DWCAS_EPCD_REPOSITORY=https://github.com/Sukanle/EPCD.git \
+  -DWCAS_ABIX_REPOSITORY=https://github.com/Sukanle/ABIX.git \
+  -DWCAS_CMDLY_REPOSITORY=https://github.com/Sukanle/cmdly.git \
+  -DWCAS_LIBDRMTAP_REPOSITORY=https://github.com/fxd0h/libdrmtap.git
 ```
 
 > `Sukanle/libdrmtap` 尚未创建；默认使用上游 `fxd0h/libdrmtap`。若 fork 已创建，把 `WCAS_LIBDRMTAP_REPOSITORY` 指向新地址即可。对应版本用 `WCAS_*_TAG` 覆盖。
