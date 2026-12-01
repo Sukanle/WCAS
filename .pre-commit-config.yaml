@@ -30,7 +30,31 @@ repos:
         files: \.md$
         require_serial: true
 
-      # 2. CMake list files.
+      # 2. Python.
+      - id: ruff-format
+        name: ruff format
+        entry: ruff format
+        language: system
+        types_or: [python]
+        require_serial: true
+
+      # 3. Shell.
+      - id: shfmt
+        name: shfmt
+        entry: shfmt -w -i 4 -ci
+        language: system
+        types: [shell]
+        require_serial: true
+
+      # 4. TOML.
+      - id: taplo-fmt
+        name: taplo fmt
+        entry: taplo fmt
+        language: system
+        types: [toml]
+        require_serial: true
+
+      # 5. CMake list files.
       - id: cmakefmt
         name: cmakefmt
         entry: cmakefmt --in-place
@@ -38,7 +62,7 @@ repos:
         files: (^|/)CMakeLists\.txt$|\.cmake$
         require_serial: true
 
-      # 3. C and C++ sources.
+      # 6. C and C++ sources.
       - id: clang-format
         name: clang-format
         entry: clang-format -i

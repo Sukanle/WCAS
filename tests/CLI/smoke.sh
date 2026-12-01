@@ -40,9 +40,9 @@ echo "$OUT" | grep -q "DMA-BUF 同步能力测试报告" || fail "--test-dmabuf 
 # All previously-rejected options must now be accepted by the parser: this
 # invocation reaches launch and fails only because the program does not exist.
 if "$BIN" --program /nonexistent-wcas-smoke --native-timeout 1 --fallback-timeout 1 \
-        --content-timeout 1 --stale-timeout 1 --capture-backend dmabuf --debug-all \
-        --probe-dmabuf --output-dir /tmp/wcas-smoke --bridge-width 640 --bridge-height 480 \
-        >/dev/null 2>&1; then
+    --content-timeout 1 --stale-timeout 1 --capture-backend dmabuf --debug-all \
+    --probe-dmabuf --output-dir /tmp/wcas-smoke --bridge-width 640 --bridge-height 480 \
+    >/dev/null 2>&1; then
     fail "launch of a nonexistent program unexpectedly succeeded"
 fi
 

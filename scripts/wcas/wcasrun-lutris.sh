@@ -297,8 +297,8 @@ while [[ $# -gt 0 ]]; do
             if [[ -n "${2:-}" ]]; then
                 case "${2}" in
                     dxvk) SCRIPT_GRAPHICS_API="dxvk" ;;
-                    vulkan|vk) SCRIPT_GRAPHICS_API="vulkan" ;;
-                    opengl|gl|wined3d) SCRIPT_GRAPHICS_API="opengl" ;;
+                    vulkan | vk) SCRIPT_GRAPHICS_API="vulkan" ;;
+                    opengl | gl | wined3d) SCRIPT_GRAPHICS_API="opengl" ;;
                     *)
                         log "[ERROR] 未知图形 API: ${2}，可选值: dxvk, vulkan (vk, 原生), opengl (gl/wined3d)"
                         exit 1
@@ -334,7 +334,7 @@ while [[ $# -gt 0 ]]; do
                 shift
             fi
             ;;
-        --help|-h)
+        --help | -h)
             echo "用法: $0 [脚本选项] <游戏命令> [游戏参数...]"
             echo ""
             echo "脚本选项:"

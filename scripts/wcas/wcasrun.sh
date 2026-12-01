@@ -102,7 +102,7 @@ log "日志文件: ${LOG_FILE}"
 PROGRAM=""
 CONFIG_FILE=""
 PROFILE_ID=""
-UMU_MODE=""  # "" = auto, "yes", "no"
+UMU_MODE="" # "" = auto, "yes", "no"
 PROTON_PATH=""
 PROTON_VARIANT="${PROTON_VARIANT:-dw}"
 GAME_ID=""
@@ -111,19 +111,19 @@ WINE_PREFIX=""
 EXTRA_ENV=()
 GAME_ARGS=()
 CLI_MODE=false
-SERVE_MODE=""  # "" = auto (serve unless --cli), "yes", "no"
+SERVE_MODE="" # "" = auto (serve unless --cli), "yes", "no"
 SOCKET_PATH=""
 DETACH=false
 DEBUG_MODE=0
 debug_args=(
-    [0]="--debug-capture"    # 位0，值 0x01
-    [1]="--debug-dmabuf"     # 位1，值 0x02
-    [2]="--debug-rawdump"    # 位2，值 0x04
-    [3]="--debug-harness"    # 位3，值 0x08
-    [4]="--debug-proxy"      # 位4，值 0x10
-    [5]="--debug-input"      # 位5，值 0x20
-    [6]="--debug-xwayland"   # 位6，值 0x40
-    [7]="--debug-wire"       # 位7，值 0x80
+    [0]="--debug-capture"  # 位0，值 0x01
+    [1]="--debug-dmabuf"   # 位1，值 0x02
+    [2]="--debug-rawdump"  # 位2，值 0x04
+    [3]="--debug-harness"  # 位3，值 0x08
+    [4]="--debug-proxy"    # 位4，值 0x10
+    [5]="--debug-input"    # 位5，值 0x20
+    [6]="--debug-xwayland" # 位6，值 0x40
+    [7]="--debug-wire"     # 位7，值 0x80
 )
 NATIVE_TIMEOUT="${NATIVE_TIMEOUT:-30}"
 FALLBACK_TIMEOUT="${FALLBACK_TIMEOUT:-120}"
@@ -155,13 +155,13 @@ while [[ $# -gt 0 ]]; do
             UMU_MODE="no"
             shift
             ;;
-        --proton|-p)
+        --proton | -p)
             if [[ -z "${2:-}" ]]; then
                 log "[ERROR] --proton 需要参数 (dw|ge|cachyos|office|auto)"
                 exit 1
             fi
             case "${2}" in
-                dw|ge|cachyos|cachy|office|official|steam|umu|auto) PROTON_VARIANT="${2}" ;;
+                dw | ge | cachyos | cachy | office | official | steam | umu | auto) PROTON_VARIANT="${2}" ;;
                 *)
                     log "[ERROR] 未知 Proton 变体: ${2}，可选值: dw (默认), ge, cachyos, office, auto"
                     exit 1
@@ -218,39 +218,39 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --debug-all)
-            ((DEBUG_MODE|=0XFF))
+            ((DEBUG_MODE |= 0XFF))
             shift
             ;;
         --debug-capture)
-            ((DEBUG_MODE|=0X01))
+            ((DEBUG_MODE |= 0X01))
             shift
             ;;
         --debug-dmabuf)
-            ((DEBUG_MODE|=0X02))
+            ((DEBUG_MODE |= 0X02))
             shift
             ;;
         --debug-rawdump)
-            ((DEBUG_MODE|=0X04))
+            ((DEBUG_MODE |= 0X04))
             shift
             ;;
         --debug-harness)
-            ((DEBUG_MODE|=0X08))
+            ((DEBUG_MODE |= 0X08))
             shift
             ;;
         --debug-proxy)
-            ((DEBUG_MODE|=0X10))
+            ((DEBUG_MODE |= 0X10))
             shift
             ;;
         --debug-input)
-            ((DEBUG_MODE|=0X20))
+            ((DEBUG_MODE |= 0X20))
             shift
             ;;
         --debug-xwayland)
-            ((DEBUG_MODE|=0X40))
+            ((DEBUG_MODE |= 0X40))
             shift
             ;;
         --debug-wire)
-            ((DEBUG_MODE|=0X80))
+            ((DEBUG_MODE |= 0X80))
             shift
             ;;
         --native-timeout)
@@ -281,8 +281,8 @@ while [[ $# -gt 0 ]]; do
             if [[ -n "${2:-}" ]]; then
                 case "${2}" in
                     dxvk) GRAPHICS_API="dxvk" ;;
-                    vulkan|vk) GRAPHICS_API="vulkan" ;;
-                    opengl|gl|wined3d) GRAPHICS_API="opengl" ;;
+                    vulkan | vk) GRAPHICS_API="vulkan" ;;
+                    opengl | gl | wined3d) GRAPHICS_API="opengl" ;;
                     *)
                         log "[ERROR] 未知图形 API: ${2}，可选值: dxvk, vulkan (vk, 原生), opengl (gl/wined3d)"
                         exit 1
@@ -298,8 +298,8 @@ while [[ $# -gt 0 ]]; do
             if [[ -n "${2:-}" ]]; then
                 case "${2}" in
                     auto) TRANSPORT="auto" ;;
-                    wayland|native) TRANSPORT="wayland" ;;
-                    xwayland|x11) TRANSPORT="xwayland" ;;
+                    wayland | native) TRANSPORT="wayland" ;;
+                    xwayland | x11) TRANSPORT="xwayland" ;;
                     *)
                         log "[ERROR] 未知传输模式: ${2}，可选值: auto, wayland (native), xwayland (x11)"
                         exit 1
@@ -314,10 +314,10 @@ while [[ $# -gt 0 ]]; do
         --capture-backend)
             if [[ -n "${2:-}" ]]; then
                 case "${2}" in
-                    client|client-buffer|cache) CAPTURE_BACKEND="client" ;;
-                    kms|drm) CAPTURE_BACKEND="kms" ;;
-                    shm|wl-shm) CAPTURE_BACKEND="shm" ;;
-                    dmabuf|dma-buf) CAPTURE_BACKEND="dmabuf" ;;
+                    client | client-buffer | cache) CAPTURE_BACKEND="client" ;;
+                    kms | drm) CAPTURE_BACKEND="kms" ;;
+                    shm | wl-shm) CAPTURE_BACKEND="shm" ;;
+                    dmabuf | dma-buf) CAPTURE_BACKEND="dmabuf" ;;
                     *)
                         log "[ERROR] 未知截图后端: ${2}，可选值: dmabuf (默认), client, kms, shm"
                         exit 1
@@ -337,7 +337,7 @@ while [[ $# -gt 0 ]]; do
             INHERIT_OUTPUT=true
             shift
             ;;
-        -h|--help)
+        -h | --help)
             awk 'NR==1{next} /^#/{sub(/^# ?/,""); print; next} {exit}' "$0"
             exit 0
             ;;
@@ -490,21 +490,22 @@ STEAM_COMMON_DIRS=(
 # office 对应 Steam 官方 Proton，因此只搜索 steamapps/common。
 proton_variant_search_dirs() {
     case "$1" in
-        office|official|steam) printf '%s\n' "${STEAM_COMMON_DIRS[@]}" ;;
-        *)                     printf '%s\n' "${PROTON_TOOL_DIRS[@]}" ;;
+        office | official | steam) printf '%s\n' "${STEAM_COMMON_DIRS[@]}" ;;
+        *) printf '%s\n' "${PROTON_TOOL_DIRS[@]}" ;;
     esac
 }
 
 # 变体别名 -> 目录名匹配模式（按优先级）
 proton_variant_patterns() {
     case "$1" in
-        dw)            printf '%s\n' 'DW-Proton*' 'dwproton*' ;;
-        ge)            printf '%s\n' 'Proton-GE*' 'GE-Proton*' ;;
-        cachyos|cachy) printf '%s\n' 'Proton-CachyOS*' 'cachyos*' ;;
-        office|official|steam)
-                       printf '%s\n' 'Proton - Experimental' 'Proton - Hotfix' 'Proton [0-9]*' 'Proton*' ;;
-        umu)           printf '%s\n' 'UMU-Proton*' 'Proton-UMU*' ;;
-        *)             return 1 ;;
+        dw) printf '%s\n' 'DW-Proton*' 'dwproton*' ;;
+        ge) printf '%s\n' 'Proton-GE*' 'GE-Proton*' ;;
+        cachyos | cachy) printf '%s\n' 'Proton-CachyOS*' 'cachyos*' ;;
+        office | official | steam)
+            printf '%s\n' 'Proton - Experimental' 'Proton - Hotfix' 'Proton [0-9]*' 'Proton*'
+            ;;
+        umu) printf '%s\n' 'UMU-Proton*' 'Proton-UMU*' ;;
+        *) return 1 ;;
     esac
 }
 
@@ -521,7 +522,7 @@ resolve_proton_variant() {
                 [[ -d "${candidate}" && -f "${candidate}/proton" ]] || continue
                 matches+=("${candidate}")
             done
-            if (( ${#matches[@]} > 0 )); then
+            if ((${#matches[@]} > 0)); then
                 # 多个匹配时取最近修改的
                 ls -1dt "${matches[@]}" 2>/dev/null | head -n1
                 return 0
@@ -747,8 +748,8 @@ build_test_command() {
         cmd+=("--debug-all")
     else
         # 位操作将 Debug 模式转换为参数
-        for ((i=0; i<${#debug_args[@]}; i++)); do
-            if (( (DEBUG_MODE & (1 << i)) != 0 )); then
+        for ((i = 0; i < ${#debug_args[@]}; i++)); do
+            if (((DEBUG_MODE & (1 << i)) != 0)); then
                 cmd+=("${debug_args[i]}")
                 if [[ "${debug_args[i]}" == "--debug-dmabuf" ]]; then
                     cmd+=("--probe-dmabuf")
@@ -756,7 +757,6 @@ build_test_command() {
             fi
         done
     fi
-
 
     # 输出目录
     cmd+=("--output-dir" "${OUTPUT_DIR}")
@@ -785,15 +785,15 @@ fi
 log "超时: Wayland=${NATIVE_TIMEOUT}s, XWayland=${FALLBACK_TIMEOUT}s, 内容=${CONTENT_TIMEOUT}s"
 log "桥尺寸: ${BRIDGE_WIDTH}x${BRIDGE_HEIGHT}"
 log "GPU 加速: $(if [[ "${GPU_ACCELERATED}" != "0" ]]; then echo 启用; else echo 禁用; fi)"
-log "图形 API: ${GRAPHICS_API} $(case "${GRAPHICS_API}" in dxvk) echo '(DXVK/VKD3D)';; vulkan) echo '(游戏原生 Vulkan)';; opengl) echo '(WineD3D)';; esac)"
+log "图形 API: ${GRAPHICS_API} $(case "${GRAPHICS_API}" in dxvk) echo '(DXVK/VKD3D)' ;; vulkan) echo '(游戏原生 Vulkan)' ;; opengl) echo '(WineD3D)' ;; esac)"
 log "启动通道: ${TRANSPORT}"
-log "截图后端: ${CAPTURE_BACKEND} $(case "${CAPTURE_BACKEND}" in client) echo '(客户端缓冲区缓存)';; kms) echo '(DRM/KMS 内核帧缓冲区)';; shm) echo '(wl_shm 共享内存)';; dmabuf) echo '(DMA-BUF GPU 缓冲区)';; esac)"
+log "截图后端: ${CAPTURE_BACKEND} $(case "${CAPTURE_BACKEND}" in client) echo '(客户端缓冲区缓存)' ;; kms) echo '(DRM/KMS 内核帧缓冲区)' ;; shm) echo '(wl_shm 共享内存)' ;; dmabuf) echo '(DMA-BUF GPU 缓冲区)' ;; esac)"
 # if ${DEBUG_MODE}; then log "调试模式: 启用 (${DEBUG_MODE})"; fi
 if [[ "${DEBUG_MODE}" == "all" ]]; then
     log "调试模式: 启用 (all)"
 elif [[ "${DEBUG_MODE}" != "0" ]]; then
-    for ((i=0; i<${#debug_args[@]}; i++)); do
-        if (( (DEBUG_MODE & (1 << i)) != 0 )); then
+    for ((i = 0; i < ${#debug_args[@]}; i++)); do
+        if (((DEBUG_MODE & (1 << i)) != 0)); then
             log "调试模式: 启用 (${debug_args[i]})"
         fi
     done

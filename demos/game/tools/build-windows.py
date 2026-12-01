@@ -30,8 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SDL_VERSION = os.environ.get("SDL_VERSION", "3.4.20")
 SDL_URL = (
-    f"https://github.com/libsdl-org/SDL/releases/download/"
-    f"release-{SDL_VERSION}/SDL3-devel-{SDL_VERSION}-mingw.tar.gz"
+    f"https://github.com/libsdl-org/SDL/releases/download/release-{SDL_VERSION}/SDL3-devel-{SDL_VERSION}-mingw.tar.gz"
 )
 
 

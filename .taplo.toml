@@ -1,0 +1,4 @@
+[formatting]
+# Do not pad comments to the longest key in a block; long command paths would
+# otherwise push trailing comments far to the right.
+align_comments = false

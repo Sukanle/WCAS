@@ -188,8 +188,14 @@ def main():
                 signature = ""
                 for argument in declared:
                     code = {
-                        "int": "i", "uint": "u", "fixed": "f", "string": "s",
-                        "object": "o", "new_id": "n", "array": "a", "fd": "h",
+                        "int": "i",
+                        "uint": "u",
+                        "fixed": "f",
+                        "string": "s",
+                        "object": "o",
+                        "new_id": "n",
+                        "array": "a",
+                        "fd": "h",
                     }.get(argument.get("type"))
                     if code is None:
                         raise SystemExit(f"unknown arg type in {name}.{request.get('name')}")
@@ -210,8 +216,14 @@ def main():
             event_arguments = event.findall("arg")
             for argument in event_arguments:
                 code = {
-                    "int": "i", "uint": "u", "fixed": "f", "string": "s",
-                    "object": "o", "new_id": "n", "array": "a", "fd": "h",
+                    "int": "i",
+                    "uint": "u",
+                    "fixed": "f",
+                    "string": "s",
+                    "object": "o",
+                    "new_id": "n",
+                    "array": "a",
+                    "fd": "h",
                 }.get(argument.get("type"))
                 if code is None:
                     raise SystemExit(f"unknown arg type in {name}.{event.get('name')}")

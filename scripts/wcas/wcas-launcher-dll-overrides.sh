@@ -43,9 +43,15 @@ EOF
 
 mode="${1:-}"
 case "${mode}" in
-    apply|remove|apply-native|remove-native) ;;
-    -h|--help) usage; exit 0 ;;
-    *) usage >&2; exit 2 ;;
+    apply | remove | apply-native | remove-native) ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
 esac
 shift
 
@@ -69,13 +75,13 @@ fi
 
 exes=("$@")
 case "${mode}" in
-    apply|remove)
+    apply | remove)
         if [[ ${#exes[@]} -eq 0 ]]; then
             exes=("Launcher.exe" "QtWebEngineProcess.exe" "Games.exe")
         fi
         value="builtin"
         ;;
-    apply-native|remove-native)
+    apply-native | remove-native)
         if [[ ${#exes[@]} -eq 0 ]]; then
             echo "error: ${mode} requires at least one game exe (e.g. Endfield.exe)" >&2
             exit 2

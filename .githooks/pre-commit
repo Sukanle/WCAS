@@ -19,23 +19,21 @@ echo "Using:"
 clang-format --version
 echo
 
-git diff --cached --name-only --diff-filter=ACMR \
-    | grep -E '\.(c|cc|cpp|cxx|h|hh|hpp|hxx)$' \
-    | while IFS= read -r file
-do
-    if [ -f "$file" ]; then
+git diff --cached --name-only --diff-filter=ACMR |
+    grep -E '\.(c|cc|cpp|cxx|h|hh|hpp|hxx)$' |
+    while IFS= read -r file; do
+        if [ -f "$file" ]; then
 
-        echo "Formatting: $file"
+            echo "Formatting: $file"
 
-        clang-format \
-            -style=file \
-            -i \
-            "$file"
+            clang-format \
+                -style=file \
+                -i \
+                "$file"
 
-        git add "$file"
-    fi
-done
-
+            git add "$file"
+        fi
+    done
 
 echo
 echo "clang-format finished."

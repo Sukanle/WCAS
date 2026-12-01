@@ -21,9 +21,9 @@ PROTONPATH = '~/.local/share/Steam/compatibilitytools.d/DW-Proton Latest'
 id = "hypergryph-launcher"
 target = "Hypergryph Launcher"
 type = "launcher"
-mode = "umu"                   # umu-run + Proton
-transport = "wayland"          # native Wayland works with WineD3D; use "xwayland" only if OpenGL fails
-graphics = "opengl"            # launcher WineD3D; native-Vulkan games stay on Vulkan
+mode = "umu" # umu-run + Proton
+transport = "wayland" # native Wayland works with WineD3D; use "xwayland" only if OpenGL fails
+graphics = "opengl" # launcher WineD3D; native-Vulkan games stay on Vulkan
 # Advanced per-exe / custom Proton wrapper setup: see docs/ADVANCED.md.
 command = '~/Games/hypergryph/drive_c/Program Files/Hypergryph Launcher/Launcher.exe'
 
@@ -33,7 +33,7 @@ target = "Arknights"
 type = "game"
 mode = "umu"
 transport = "wayland"
-graphics = "opengl"          # WineD3D
+graphics = "opengl" # WineD3D
 command = '~/Games/hypergryph/drive_c/Program Files/Hypergryph Launcher/games/Arknights/Arknights.exe'
 match = 'Arknights.exe|PlatformProcess.exe'
 
