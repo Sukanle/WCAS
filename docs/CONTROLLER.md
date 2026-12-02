@@ -215,11 +215,11 @@ public:
     // GamepadController
     result<void> button(uint32_t button, bool pressed) {
         // 写手柄设备（uinput / libei / 平台后端）
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
-    result<void> axis(uint32_t axis, double value) { return boost::outcome_v2::success(); }
+    result<void> axis(uint32_t axis, double value) { return skl::epcd::Status::success(); }
     result<void> rumble(double low, double high, std::chrono::milliseconds duration) {
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
 
 private:

@@ -45,21 +45,21 @@ auto kms_screen(optional<cv::Rect> crop) -> result<cv::Mat> {
     // the caller falls through to another capture backend.
     drmtap_ctx *ctx = drmtap_open(nullptr);
     if (ctx == nullptr) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::permission_denied));
+        return skl::wcas::from_std_errc(std::errc::permission_denied);
     }
 
     drmtap_frame_info frame{};
     const int grab = drmtap_grab_mapped(ctx, &frame);
     if (grab != 0) {
         drmtap_close(ctx);
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+        return skl::wcas::from_std_errc(std::errc::io_error);
     }
 
     cv::Mat image = decode_kms_frame(frame);
     drmtap_frame_release(ctx, &frame);
     drmtap_close(ctx);
     if (image.empty()) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+        return skl::wcas::from_std_errc(std::errc::io_error);
     }
 
     if (crop.has_value()) {

@@ -56,30 +56,30 @@ auto via_grim(optional<cv::Rect> rect) -> result<cv::Mat> {
     if (rect.has_value()) command += fmt::format("-g {},{} {}x{}", rect->x, rect->y, rect->width, rect->height);
     command += " \"" + path + "\" 2>/dev/null";
     if (!run(command).has_value()) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+        return skl::wcas::from_std_errc(std::errc::io_error);
     }
     cv::Mat image = decode_png_file(path);
-    if (image.empty()) return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+    if (image.empty()) return skl::wcas::from_std_errc(std::errc::io_error);
     return image;
 }
 
 auto via_spectacle() -> result<cv::Mat> {
     const auto path = temp_path();
     if (!run("spectacle -b -n -o \"" + path + "\" 2>/dev/null").has_value()) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+        return skl::wcas::from_std_errc(std::errc::io_error);
     }
     cv::Mat image = decode_png_file(path);
-    if (image.empty()) return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+    if (image.empty()) return skl::wcas::from_std_errc(std::errc::io_error);
     return image;
 }
 
 auto gnome_screenshot() -> result<cv::Mat> {
     const auto path = temp_path();
     if (!run("gnome-screenshot -f \"" + path + "\" 2>/dev/null").has_value()) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+        return skl::wcas::from_std_errc(std::errc::io_error);
     }
     cv::Mat image = decode_png_file(path);
-    if (image.empty()) return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+    if (image.empty()) return skl::wcas::from_std_errc(std::errc::io_error);
     return image;
 }
 

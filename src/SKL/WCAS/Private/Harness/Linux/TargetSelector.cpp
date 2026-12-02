@@ -24,7 +24,7 @@ using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
 using skl::abix::poly::InterfaceStatus;
 
-skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
+skl::epcd::Error code(errc value) { return make_error(value); }
 
 class TargetProvider {
 public:
@@ -91,7 +91,7 @@ public:
                 session->backend_unsupported = !supported;
                 session->capture_backend = static_cast<int32_t>(_state->backend);
                 session->background_capture = supported && _state->backend == CaptureKind::DMABUF;
-                return boost::outcome_v2::success();
+                return skl::epcd::Status::success();
             }
         }
         return code(errc::unspecified);
@@ -108,10 +108,10 @@ public:
     result<void> clear() {
         if (!_state) return code(errc::unspecified);
         _state->selected_target = TargetId{};
-        if (!_state->session) return boost::outcome_v2::success();
+        if (!_state->session) return skl::epcd::Status::success();
         std::lock_guard lock(_state->session->data_mutex);
         _state->session->preferred_surface = 0;
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
 
     result<void> select_target(uint64_t value, uint32_t kind) {
@@ -136,7 +136,7 @@ public:
                 session->backend_unsupported = !supported;
                 session->capture_backend = static_cast<int32_t>(_state->backend);
                 session->background_capture = supported && _state->backend == CaptureKind::DMABUF;
-                return boost::outcome_v2::success();
+                return skl::epcd::Status::success();
             }
         }
         return code(errc::unspecified);
@@ -172,7 +172,7 @@ private:
             if (window.target.value != value) continue;
             _state->selected_target = window.target;
             if (_state->focus_runtime) (void)_state->focus_runtime->apply();
-            return boost::outcome_v2::success();
+            return skl::epcd::Status::success();
         }
         return code(errc::unspecified);
     }

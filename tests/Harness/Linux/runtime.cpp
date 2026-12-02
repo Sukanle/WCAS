@@ -40,12 +40,12 @@ public:
     bool available() const { return true; }
     result<void> set_allowed(bool value) {
         _allowed = value;
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
     bool allowed() const { return _allowed; }
     result<void> apply() {
         ++_applied;
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
     int applied() const { return _applied; }
 
@@ -170,18 +170,18 @@ public:
     result<void> select(int32_t index) {
         if (index != 1) return skl::wcas::from_std_errc(std::errc::invalid_argument);
         _selected = 77;
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
     uint32_t selected() const { return _selected; }
     result<void> clear() {
         _selected = 0;
         _target = {};
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
     result<void> select_target(uint64_t value, uint32_t kind) {
         _target = TargetId{value, static_cast<TargetKind>(kind)};
         _selected = static_cast<uint32_t>(value);
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
     TargetId selected_target() const { return _target; }
 
@@ -263,7 +263,7 @@ void run() {
     CaptureRuntime capture(&context);
     auto frame = capture.capture();
     assert(!frame.has_value());
-    assert(frame.error() == skl::wcas::make_error_code(errc::frame_capture_failed));
+    assert(frame.error() == skl::wcas::make_error(errc::frame_capture_failed));
     assert(!capture.frame_size().has_value());
 
     WindowRuntime windows(&context);
@@ -284,7 +284,7 @@ void run() {
     TargetRuntime target(&context);
     auto selected = target.select(0);
     assert(!selected.has_value());
-    assert(selected.error() == skl::wcas::make_error_code(errc::unspecified));
+    assert(selected.error() == skl::wcas::make_error(errc::unspecified));
     assert(target.selected_target() == TargetId{});
 }
 

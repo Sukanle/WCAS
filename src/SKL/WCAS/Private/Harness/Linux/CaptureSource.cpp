@@ -32,7 +32,7 @@ using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
 using skl::abix::poly::InterfaceStatus;
 
-skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
+skl::epcd::Error code(errc value) { return make_error(value); }
 
 optional<cv::Size> session_frame_size(const std::shared_ptr<proxy::linux::ConnState> &state) {
     if (!state) return std::nullopt;
@@ -123,7 +123,7 @@ result<void> AutoCaptureSource::set_target(std::string app_id, std::string title
     _state->capture_target.title = title.empty() ? std::nullopt : optional<std::string>(std::move(title));
     if (_state->session)
         proxy::linux::set_capture_target(_state->session, _state->capture_target.app_id, _state->capture_target.title);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<cv::Mat> AutoCaptureSource::capture_x11() const {

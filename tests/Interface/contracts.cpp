@@ -49,7 +49,7 @@ result<void> fake_set_target(void *self, std::string app_id, std::string title) 
     auto *capture = static_cast<FakeCapture *>(self);
     capture->app_id = std::move(app_id);
     capture->title = std::move(title);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<cv::Mat> fake_capture(const void *self) {
@@ -165,33 +165,33 @@ bool fake_connected(const void *self) { return static_cast<const FakeDevice *>(s
 
 result<void> fake_move(const void *self, cv::Point2d) {
     ++static_cast<FakeDevice *>(const_cast<void *>(self))->moves;
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 result<void> fake_click(const void *self, cv::Point2d, PointerButton, uint64_t) {
     ++static_cast<FakeDevice *>(const_cast<void *>(self))->clicks;
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
-result<void> fake_scroll(const void *, cv::Point2d, cv::Point2i) { return boost::outcome_v2::success(); }
-result<void> fake_abs_drag(const void *, cv::Point2d, cv::Point2d) { return boost::outcome_v2::success(); }
-result<void> fake_rel_drag(const void *, cv::Point2d, cv::Point2d) { return boost::outcome_v2::success(); }
+result<void> fake_scroll(const void *, cv::Point2d, cv::Point2i) { return skl::epcd::Status::success(); }
+result<void> fake_abs_drag(const void *, cv::Point2d, cv::Point2d) { return skl::epcd::Status::success(); }
+result<void> fake_rel_drag(const void *, cv::Point2d, cv::Point2d) { return skl::epcd::Status::success(); }
 result<void> fake_press_drag(const void *, cv::Point2d, cv::Point2d, std::chrono::milliseconds) {
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 result<void> fake_key(const void *self, std::string, std::chrono::milliseconds) {
     ++static_cast<FakeDevice *>(const_cast<void *>(self))->keys;
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 result<void> fake_type_text(const void *self, std::string text) {
     static_cast<FakeDevice *>(const_cast<void *>(self))->last_text = std::move(text);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 result<void> fake_button(const void *self, uint32_t, bool) {
     ++static_cast<FakeDevice *>(const_cast<void *>(self))->buttons;
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
-result<void> fake_axis(const void *, uint32_t, double) { return boost::outcome_v2::success(); }
+result<void> fake_axis(const void *, uint32_t, double) { return skl::epcd::Status::success(); }
 result<void> fake_rumble(const void *, double, double, std::chrono::milliseconds) {
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 const InterfaceMethod kInfoMethods[] = {
@@ -319,7 +319,7 @@ public:
         first.selected = true;
         first.origin = WindowOrigin::Toplevel;
         first.surface_id = 7;
-        return boost::outcome_v2::success(std::vector<WindowInfo>{std::move(first)});
+        return std::vector<WindowInfo>{std::move(first)};
     }
 
     result<cv::Rect> find_by_pid(int32_t pid) const {

@@ -24,7 +24,7 @@
 
 namespace WCAS_IMPL harness::posix {
 namespace {
-skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
+skl::epcd::Error code(errc value) { return make_error(value); }
 
 #ifdef __linux__
 bool process_is_zombie(pid_t pid) {
@@ -121,7 +121,7 @@ result<void> ProcessHost::spawn(const ProcessSpec &spec) {
     _process_group = child;
     _exited = false;
     _exit_status = 0;
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 bool ProcessHost::alive() const noexcept {

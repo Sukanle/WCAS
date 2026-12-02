@@ -35,7 +35,7 @@ using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
 using skl::abix::poly::InterfaceStatus;
 
-skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
+skl::epcd::Error code(errc value) { return make_error(value); }
 
 uint32_t input_target(const std::shared_ptr<proxy::linux::ConnState> &session) {
     return session ? proxy::linux::target_surface(session) : 0;
@@ -142,7 +142,7 @@ result<void> KeyboardMouseDevice::move(cv::Point2d pos) const {
     if (!proxy::linux::inject_pointer_motion(state, lx, ly)) return code(errc::input_injection_failed);
     if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     _last_position = pos;
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::click(cv::Point2d pos, PointerButton button, uint64_t count) const {
@@ -195,7 +195,7 @@ result<void> KeyboardMouseDevice::click(cv::Point2d pos, PointerButton button, u
         if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     }
     _last_position = pos;
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 uint32_t KeyboardMouseDevice::native_button(PointerButton button) {
@@ -221,7 +221,7 @@ result<void> KeyboardMouseDevice::pointer_down(cv::Point2d pos, PointerButton bu
     const auto native = native_button(button);
     if (!native || !proxy::linux::inject_pointer_button(state, native, true)) return code(errc::input_injection_failed);
     if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::touch_down(int32_t contact, cv::Point2d pos) const {
@@ -234,7 +234,7 @@ result<void> KeyboardMouseDevice::touch_down(int32_t contact, cv::Point2d pos) c
     const double ly = to_logical(state, target, pos.y);
     if (!proxy::linux::inject_touch_down(state, target, contact, lx, ly)) return code(errc::input_injection_failed);
     if (!proxy::linux::inject_touch_frame(state)) return code(errc::input_injection_failed);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::touch_move(int32_t contact, cv::Point2d pos) const {
@@ -247,7 +247,7 @@ result<void> KeyboardMouseDevice::touch_move(int32_t contact, cv::Point2d pos) c
             state, contact, to_logical(state, target, pos.x), to_logical(state, target, pos.y)))
         return code(errc::input_injection_failed);
     if (!proxy::linux::inject_touch_frame(state)) return code(errc::input_injection_failed);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::touch_up(int32_t contact) const {
@@ -256,7 +256,7 @@ result<void> KeyboardMouseDevice::touch_up(int32_t contact) const {
     if (!state || !proxy::linux::has_touch(state)) return code(errc::feature_not_implemented);
     if (!proxy::linux::inject_touch_up(state, contact)) return code(errc::input_injection_failed);
     if (!proxy::linux::inject_touch_frame(state)) return code(errc::input_injection_failed);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 bool KeyboardMouseDevice::has_touch() const { return proxy::linux::has_touch(session()); }
@@ -270,7 +270,7 @@ result<void> KeyboardMouseDevice::pointer_up(PointerButton button) const {
     if (!native || !proxy::linux::inject_pointer_button(state, native, false))
         return code(errc::input_injection_failed);
     if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::scroll(cv::Point2d pos, cv::Point2i dpos) const {
@@ -297,7 +297,7 @@ result<void> KeyboardMouseDevice::scroll(cv::Point2d pos, cv::Point2i dpos) cons
             return code(errc::input_injection_failed);
         if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     }
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::key(std::string combination, std::chrono::milliseconds hold) const {
@@ -363,7 +363,7 @@ result<void> KeyboardMouseDevice::key(std::string combination, std::chrono::mill
     }
     if (!held_modifiers.empty() && !proxy::linux::inject_modifiers(state, 0, 0, 0, 0)) ok = false;
     if (!ok) return code(errc::input_injection_failed);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::key_down(std::string combination) const {
@@ -409,7 +409,7 @@ result<void> KeyboardMouseDevice::key_down(std::string combination) const {
     }
 
     _held_chords.push_back(std::move(chord));
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::key_up(std::string combination) const {
@@ -467,7 +467,7 @@ result<void> KeyboardMouseDevice::key_up(std::string combination) const {
         depressed |= held.mask;
     if (!proxy::linux::inject_modifiers(state, depressed, 0, 0, 0)) ok = false;
     if (!ok) return code(errc::input_injection_failed);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::type_text(std::string text) const {
@@ -477,7 +477,7 @@ result<void> KeyboardMouseDevice::type_text(std::string text) const {
     // Layout-independent when text-input-v3 is enabled, keymap-resolved
     // otherwise; both paths live in the input layer.
     if (!proxy::linux::inject_text(state, text)) return code(errc::input_injection_failed);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const {
@@ -523,7 +523,7 @@ result<void> KeyboardMouseDevice::drag(cv::Point2d from, cv::Point2d to, std::ch
     if (!proxy::linux::inject_pointer_button(state, 0x110, false)) return code(errc::input_injection_failed);
     if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     _last_position = to;
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> KeyboardMouseDevice::abs_drag(cv::Point2d from, cv::Point2d to) const {
@@ -549,7 +549,7 @@ result<void> KeyboardMouseDevice::relative_move(cv::Point2d delta) const {
     // do not bind zwp_relative_pointer_v1 fall back to an absolute move from
     // the last known position, which is still useful for normal desktop apps.
     if (proxy::linux::inject_relative_motion(state, logical_delta.x, logical_delta.y))
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     return move(_last_position + delta);
 }
 
@@ -576,7 +576,7 @@ result<void> KeyboardMouseDevice::rel_drag(cv::Point2d from, cv::Point2d to) con
     if (!proxy::linux::inject_pointer_motion(state, to_lx, to_ly)) return code(errc::input_injection_failed);
     if (!proxy::linux::inject_pointer_frame(state)) return code(errc::input_injection_failed);
     proxy::linux::inject_relative_motion(state, to_lx - from_lx, to_ly - from_ly);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 #define SKL_WCAS_KM_BIND_DEVICE_INFO_LIST(X)                        \

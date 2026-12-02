@@ -73,7 +73,7 @@ WCAS 启动一个目标应用，并在它与合成器之间插入私有 Wayland 
 - 协议：libwayland（client + server）、xkbcommon、xcb + xcb-composite
 - XWayland 输入（可选）：X11 + Xtst（XTest）；缺失时 X11 输入 provider 保留但返回 `feature_not_implemented`
 - Interface：ABIX（`main` 最新稳定分支，提供 `SKL/ABIX` 契约与 MICS；默认 runtime-only 构建）
-- 错误与条件域：EPCD（依赖 ABIX；通过 `find_package` 复用同一 ABIX target）；WCAS 的 `result<T>` 错误类型为 `skl::epcd::ErrorCode`
+- 错误与条件域：EPCD（依赖 ABIX；通过 `find_package` 复用同一 ABIX target）；WCAS 的 `result<T>` 直接使用 `skl::epcd::Result<T>`，失败身份为 `skl::epcd::Error`
 - CLI 行编辑：cmdly
 - DRM/KMS 辅助：libdrmtap（MIT）
 - GPU：Vulkan、libdrm ≥ 2.4.95、liburing
@@ -285,6 +285,7 @@ flowchart LR
 | [CLI.md](docs/CLI.md)                       | 交互式 CLI 命令、输入语义与 `wcasctl` 用法                                                       |
 | [IPC.md](docs/IPC.md)                       | 本地 IPC 协议：socket、消息 framing、方法表、错误码与客户端示例                                  |
 | [INTERFACE.md](docs/INTERFACE.md)           | Interface 架构、契约地图、能力边界与 provider 接入规则                                           |
+| [ERROR.md](docs/ERROR.md)                   | 错误系统选型：EPCD 的设计、竞品对比、性能证据、代价与使用规则                                    |
 | [STATUS.md](docs/STATUS.md)                 | 阶段状态、测试矩阵与关键修复记录                                                                 |
 | [REFERENCE.md](docs/REFERENCE.md)           | 启动引导、代理层、采集管线与窗口身份链的实现决策                                                 |
 | [CAPTURE.md](docs/CAPTURE.md)               | DMA-BUF 采集：后端选择、能力协商与回退                                                           |

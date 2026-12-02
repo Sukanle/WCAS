@@ -743,7 +743,7 @@ private:
     bool wait_for_new_frame(const FrameBarrier &before, int timeout_ms) const;
 
     // input helpers
-    void report_error(const skl::epcd::ErrorCode &error) const;
+    void report_error(const skl::epcd::Error &error) const;
     void sleep_for_key_delay() const;
     void move_cursor();
     void move_to(double x, double y);
@@ -1393,7 +1393,7 @@ bool Shell::wait_for_new_frame(const FrameBarrier &before, int timeout_ms) const
 
 // ── input helpers ───────────────────────────────────────────────────────────
 
-void Shell::report_error(const skl::epcd::ErrorCode &error) const {
+void Shell::report_error(const skl::epcd::Error &error) const {
     fmt::println(stderr, "[{}:{}] {}", error.domain, error.value, error_message(error));
 }
 

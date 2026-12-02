@@ -22,7 +22,7 @@
 namespace WCAS_IMPL harness::posix {
 namespace {
 
-skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
+skl::epcd::Error code(errc value) { return make_error(value); }
 
 struct Frame {
     cv::Mat image;

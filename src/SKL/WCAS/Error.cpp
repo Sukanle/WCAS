@@ -30,16 +30,16 @@ bool registration_available(::skl::epcd::iface::CategoryStatus status) noexcept 
 
 }   // namespace
 
-std::string error_message(const ::skl::epcd::ErrorCode &code) {
-    if (code.ok()) return "success";
+std::string error_message(const ::skl::epcd::Error &error) {
+    if (!error.is_valid()) return "uninitialized failure";
 
-    if (code.domain == errc_domain.descriptor.domain) {
-        if (const char *text = ::skl::epcd::message(errc_domain, code.value); text != nullptr) return text;
+    if (error.domain == errc_domain.descriptor.domain) {
+        if (const char *text = ::skl::epcd::message(errc_domain, error.value); text != nullptr) return text;
     }
 
     char buffer[96] = {};
-    snprintf(buffer, sizeof(buffer), "error domain 0x%016llx code %d", static_cast<unsigned long long>(code.domain),
-        static_cast<int>(code.value));
+    snprintf(buffer, sizeof(buffer), "error domain 0x%016llx code %d", static_cast<unsigned long long>(error.domain),
+        static_cast<int>(error.value));
     return buffer;
 }
 

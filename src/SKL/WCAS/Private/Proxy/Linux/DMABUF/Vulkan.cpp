@@ -864,7 +864,7 @@ using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
 using skl::abix::poly::InterfaceStatus;
 
-skl::epcd::ErrorCode decoder_error(errc value) { return make_error_code(value); }
+skl::epcd::Error decoder_error(errc value) { return make_error(value); }
 
 std::string describe_dmabuf(const DMABufDescriptor &descriptor) {
     return fmt::format("{}x{} fourcc=0x{:08x} modifier=0x{:016x} stride={} offset={}", descriptor.width,
@@ -1418,7 +1418,7 @@ result<DMABufDecoded> decode_native(const native_buf::NativeBuf &surface) {
 
     // Single-plane buffers keep the existing ABIX decoder contract.
     auto descriptor = to_legacy_desc(desc);
-    if (!descriptor) return boost::outcome_v2::failure(descriptor.error());
+    if (!descriptor) return descriptor.error();
 
     const auto &decoder = auto_decoder();
     if (!decoder.valid()) return decoder_error(errc::feature_not_implemented);

@@ -215,13 +215,12 @@ bool x11_frame_has_visible_content(const cv::Mat &image) {
 
 auto list_x11_windows(const std::string &display, const std::string &xauthority) -> result<std::vector<WindowInfo>> {
     XcbHandle handle(display, xauthority);
-    if (handle.connection == nullptr)
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::connection_refused));
+    if (handle.connection == nullptr) return skl::wcas::from_std_errc(std::errc::connection_refused);
     xcb_connection_t *connection = handle.connection;
 
     const xcb_setup_t *setup = xcb_get_setup(connection);
     xcb_screen_t *screen = xcb_setup_roots_iterator(setup).data;
-    if (screen == nullptr) return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+    if (screen == nullptr) return skl::wcas::from_std_errc(std::errc::io_error);
 
     std::vector<WindowInfo> windows;
     if (auto *tree = xcb_query_tree_reply(connection, xcb_query_tree(connection, screen->root), nullptr)) {
@@ -256,20 +255,20 @@ auto list_x11_windows(const std::string &display, const std::string &xauthority)
         }
         free(tree);
     }
-    return boost::outcome_v2::success(std::move(windows));
+    return std::move(windows);
 }
 
 auto capture_x11_window(const std::string &display, const std::string &xauthority) -> result<cv::Mat> {
     XcbHandle handle(display, xauthority);
     if (handle.connection == nullptr) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::connection_refused));
+        return skl::wcas::from_std_errc(std::errc::connection_refused);
     }
     xcb_connection_t *connection = handle.connection;
 
     const xcb_setup_t *setup = xcb_get_setup(connection);
     xcb_screen_t *screen = xcb_setup_roots_iterator(setup).data;
     if (screen == nullptr) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+        return skl::wcas::from_std_errc(std::errc::io_error);
     }
 
     // Candidate windows: mapped children of the root, largest first. A
@@ -301,7 +300,7 @@ auto capture_x11_window(const std::string &display, const std::string &xauthorit
     if (windows.empty()) {
         cv::Mat root = capture_window(connection, screen->root);
         if (root.empty()) {
-            return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+            return skl::wcas::from_std_errc(std::errc::io_error);
         }
         return root;
     }
@@ -315,7 +314,7 @@ auto capture_x11_window(const std::string &display, const std::string &xauthorit
         if (fallback.empty()) fallback = image;
     }
     if (fallback.empty()) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+        return skl::wcas::from_std_errc(std::errc::io_error);
     }
     return fallback;
 }
@@ -323,36 +322,36 @@ auto capture_x11_window(const std::string &display, const std::string &xauthorit
 
 auto capture_x11_window(const std::string &display, const std::string &xauthority, uint64_t window_id)
     -> result<cv::Mat> {
-    if (window_id == 0) return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::invalid_argument));
+    if (window_id == 0) return skl::wcas::from_std_errc(std::errc::invalid_argument);
     XcbHandle handle(display, xauthority);
     if (handle.connection == nullptr) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::connection_refused));
+        return skl::wcas::from_std_errc(std::errc::connection_refused);
     }
     cv::Mat image = capture_window(handle.connection, static_cast<xcb_window_t>(window_id));
-    if (image.empty()) return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
-    return boost::outcome_v2::success(std::move(image));
+    if (image.empty()) return skl::wcas::from_std_errc(std::errc::io_error);
+    return std::move(image);
 }
 
 auto x11_window_rect(const std::string &display, const std::string &xauthority, uint64_t window_id)
     -> result<cv::Rect> {
-    if (window_id == 0) return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::invalid_argument));
+    if (window_id == 0) return skl::wcas::from_std_errc(std::errc::invalid_argument);
     XcbHandle handle(display, xauthority);
     if (handle.connection == nullptr) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::connection_refused));
+        return skl::wcas::from_std_errc(std::errc::connection_refused);
     }
     auto *connection = handle.connection;
     const auto *setup = xcb_get_setup(connection);
     xcb_screen_t *screen = xcb_setup_roots_iterator(setup).data;
-    if (screen == nullptr) return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+    if (screen == nullptr) return skl::wcas::from_std_errc(std::errc::io_error);
 
     auto *geometry =
         xcb_get_geometry_reply(connection, xcb_get_geometry(connection, static_cast<xcb_window_t>(window_id)), nullptr);
-    if (geometry == nullptr) return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::invalid_argument));
+    if (geometry == nullptr) return skl::wcas::from_std_errc(std::errc::invalid_argument);
     auto *translated = xcb_translate_coordinates_reply(connection,
         xcb_translate_coordinates(connection, static_cast<xcb_window_t>(window_id), screen->root, 0, 0), nullptr);
     if (translated == nullptr) {
         free(geometry);
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+        return skl::wcas::from_std_errc(std::errc::io_error);
     }
 
     cv::Rect rect{
@@ -363,14 +362,14 @@ auto x11_window_rect(const std::string &display, const std::string &xauthority, 
     };
     free(translated);
     free(geometry);
-    return boost::outcome_v2::success(rect);
+    return rect;
 }
 
 auto x11_focus_window(const std::string &display, const std::string &xauthority, uint64_t window_id) -> result<void> {
-    if (window_id == 0) return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::invalid_argument));
+    if (window_id == 0) return skl::wcas::from_std_errc(std::errc::invalid_argument);
     XcbHandle handle(display, xauthority);
     if (handle.connection == nullptr) {
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::connection_refused));
+        return skl::wcas::from_std_errc(std::errc::connection_refused);
     }
     auto *connection = handle.connection;
     const auto window = static_cast<xcb_window_t>(window_id);
@@ -383,10 +382,10 @@ auto x11_focus_window(const std::string &display, const std::string &xauthority,
     if (auto *error = xcb_request_check(
             connection, xcb_set_input_focus_checked(connection, XCB_INPUT_FOCUS_PARENT, window, XCB_CURRENT_TIME))) {
         free(error);
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::io_error));
+        return skl::wcas::from_std_errc(std::errc::io_error);
     }
     xcb_flush(connection);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 auto x11_default_target(const std::string &display, const std::string &xauthority) -> result<TargetId> {
@@ -401,9 +400,8 @@ auto x11_default_target(const std::string &display, const std::string &xauthorit
             best = window.target;
         }
     }
-    if (best.value == 0)
-        return boost::outcome_v2::failure(skl::wcas::from_std_errc(std::errc::no_such_file_or_directory));
-    return boost::outcome_v2::success(best);
+    if (best.value == 0) return skl::wcas::from_std_errc(std::errc::no_such_file_or_directory);
+    return best;
 }
 
 }   // namespace compositor::linux

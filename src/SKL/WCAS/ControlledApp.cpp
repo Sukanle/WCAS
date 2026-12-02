@@ -29,7 +29,7 @@ using namespace impl::harness::posix;
 using namespace impl::compositor::linux;
 
 namespace {
-skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
+skl::epcd::Error code(errc value) { return make_error(value); }
 
 // Route synthetic input to the app's own surface, not whichever surface
 // happened to receive a compositor enter earlier. Prefers the surface already
@@ -266,7 +266,7 @@ result<void> ControlledApp::start_frame_pump(std::chrono::milliseconds interval)
     _impl->pump_interval = interval;
     _impl->pump_running = true;
     _impl->pump_thread = std::thread([impl = _impl.get()] { pump_loop(impl); });
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 void ControlledApp::stop_frame_pump() noexcept {

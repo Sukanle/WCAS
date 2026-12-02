@@ -129,12 +129,12 @@ public:
     /// Optional access synchronisation. Platforms that need none succeed.
     [[nodiscard]] virtual result<void> sync_begin(NativeBufAccess access) const {
         (void)access;
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
 
     [[nodiscard]] virtual result<void> sync_end(NativeBufAccess access) const {
         (void)access;
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
 };
 

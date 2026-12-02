@@ -28,7 +28,7 @@
 namespace WCAS_IMPL harness::linux {
 namespace {
 
-skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
+skl::epcd::Error code(errc value) { return make_error(value); }
 
 #ifdef WCAS_HAVE_XTEST
 using DisplayHandle = Display;
@@ -199,7 +199,7 @@ result<void> X11InputDevice::move(cv::Point2d pos) const {
     XTestFakeMotionEvent(
         display, _screen, origin_x + static_cast<int>(pos.x), origin_y + static_cast<int>(pos.y), CurrentTime);
     XFlush(display);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)pos;
     return code(errc::feature_not_implemented);
@@ -221,7 +221,7 @@ result<void> X11InputDevice::click(cv::Point2d pos, PointerButton button, uint64
         XTestFakeButtonEvent(display, native, False, CurrentTime);
         XFlush(display);
     }
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)pos;
     (void)button;
@@ -244,7 +244,7 @@ result<void> X11InputDevice::scroll(cv::Point2d pos, cv::Point2i dpos) const {
     if (dpos.y != 0) press(dpos.y > 0 ? 5u : 4u, abs(dpos.y));
     if (dpos.x != 0) press(dpos.x > 0 ? 7u : 6u, abs(dpos.x));
     XFlush(display);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)pos;
     (void)dpos;
@@ -277,7 +277,7 @@ result<void> X11InputDevice::rel_drag(cv::Point2d from, cv::Point2d to) const {
     XTestFakeRelativeMotionEvent(
         display, static_cast<int>(to.x - from.x), static_cast<int>(to.y - from.y), CurrentTime);
     XFlush(display);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)from;
     (void)to;
@@ -291,7 +291,7 @@ result<void> X11InputDevice::relative_move(cv::Point2d delta) const {
     auto *display = static_cast<DisplayHandle *>(_display);
     XTestFakeRelativeMotionEvent(display, static_cast<int>(delta.x), static_cast<int>(delta.y), CurrentTime);
     XFlush(display);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)delta;
     return code(errc::feature_not_implemented);
@@ -325,7 +325,7 @@ result<void> X11InputDevice::press_drag(cv::Point2d from, cv::Point2d to, std::c
 
     XTestFakeButtonEvent(display, 1, False, CurrentTime);
     XFlush(display);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)from;
     (void)to;
@@ -341,7 +341,7 @@ result<void> X11InputDevice::pointer_down(cv::Point2d pos, PointerButton button)
     auto *display = static_cast<DisplayHandle *>(_display);
     XTestFakeButtonEvent(display, native_button(button), True, CurrentTime);
     XFlush(display);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)pos;
     (void)button;
@@ -355,7 +355,7 @@ result<void> X11InputDevice::pointer_up(PointerButton button) const {
     auto *display = static_cast<DisplayHandle *>(_display);
     XTestFakeButtonEvent(display, native_button(button), False, CurrentTime);
     XFlush(display);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)button;
     return code(errc::feature_not_implemented);
@@ -395,7 +395,7 @@ result<void> X11InputDevice::key(std::string combination, std::chrono::milliseco
     for (auto it = held_modifiers.rbegin(); it != held_modifiers.rend(); ++it) {
         if (!send_key(*it, false)) return code(errc::input_injection_failed);
     }
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)combination;
     (void)hold;
@@ -428,7 +428,7 @@ result<void> X11InputDevice::key_down(std::string combination) const {
     }
 
     _held_chords.push_back(std::move(chord));
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)combination;
     return code(errc::feature_not_implemented);
@@ -471,7 +471,7 @@ result<void> X11InputDevice::key_up(std::string combination) const {
             ++it;
         }
     }
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)combination;
     return code(errc::feature_not_implemented);
@@ -498,7 +498,7 @@ result<void> X11InputDevice::type_text(std::string text) const {
         if (shift && !send_key(shift_keycode, false)) return code(errc::input_injection_failed);
     }
     XFlush(display);
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 #else
     (void)text;
     return code(errc::feature_not_implemented);

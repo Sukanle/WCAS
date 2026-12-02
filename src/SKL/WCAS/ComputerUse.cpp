@@ -43,7 +43,7 @@ using namespace impl::harness::posix;
 using namespace impl::compositor::linux;
 
 namespace {
-skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
+skl::epcd::Error code(errc value) { return make_error(value); }
 
 std::string runtime_directory() {
     const char *v = getenv("XDG_RUNTIME_DIR");
@@ -453,7 +453,7 @@ result<ControlledApp> ComputerUse::launch(const LaunchConfig &config) const {
 
     // The launch order is a strategy contract; each strategy still delegates
     // fork/exec/wait to ProcessHost via `attempt`.
-    skl::epcd::ErrorCode last_error = code(errc::native_wayland_timeout);
+    skl::epcd::Error last_error = code(errc::native_wayland_timeout);
     for (const auto &strategy : launch_strategies()) {
         if (!strategy.available()) continue;
         if (config._transport == LaunchTransport::XWayland && strategy.kind() == LaunchKind::Wayland) continue;

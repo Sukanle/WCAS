@@ -35,9 +35,9 @@ constexpr unsigned long dma_buf_ioctl_sync =
 constexpr unsigned long dma_buf_ioctl_export_sync_file =
     (3ul << 30) | (sizeof(DMABufExportSyncFile) << 16) | (static_cast<unsigned long>('b') << 8) | 2ul;
 
-skl::epcd::ErrorCode invalid_argument_error() { return from_std_errc(std::errc::invalid_argument); }
+skl::epcd::Error invalid_argument_error() { return from_std_errc(std::errc::invalid_argument); }
 
-skl::epcd::ErrorCode io_error() { return from_std_errc(std::errc::io_error); }
+skl::epcd::Error io_error() { return from_std_errc(std::errc::io_error); }
 
 constexpr uint32_t drm_fourcc(char a, char b, char c, char d) {
     return static_cast<uint32_t>(static_cast<uint8_t>(a))
@@ -132,15 +132,13 @@ DMABuf::DMABuf(NativeBufDesc desc, std::array<int, 4> fds) noexcept
 DMABuf::~DMABuf() { close_unique(_fds, _desc.plane_count); }
 
 result<std::shared_ptr<DMABuf>> DMABuf::adopt(NativeBufDesc desc, std::array<int, 4> fds) {
-    if (!has_usable_shape(desc) || !fds_cover_planes(desc, fds))
-        return boost::outcome_v2::failure(invalid_argument_error());
+    if (!has_usable_shape(desc) || !fds_cover_planes(desc, fds)) return invalid_argument_error();
 
     return std::shared_ptr<DMABuf>(new DMABuf(std::move(desc), fds));
 }
 
 result<std::shared_ptr<DMABuf>> DMABuf::duplicate(NativeBufDesc desc, std::array<int, 4> fds) {
-    if (!has_usable_shape(desc) || !fds_cover_planes(desc, fds))
-        return boost::outcome_v2::failure(invalid_argument_error());
+    if (!has_usable_shape(desc) || !fds_cover_planes(desc, fds)) return invalid_argument_error();
 
     std::array<int, 4> copies{-1, -1, -1, -1};
     for (uint32_t plane = 0; plane < desc.plane_count; ++plane) {
@@ -157,7 +155,7 @@ result<std::shared_ptr<DMABuf>> DMABuf::duplicate(NativeBufDesc desc, std::array
         copies[plane] = ::fcntl(fds[plane], F_DUPFD_CLOEXEC, 0);
         if (copies[plane] < 0) {
             close_unique(copies, desc.plane_count);
-            return boost::outcome_v2::failure(io_error());
+            return io_error();
         }
     }
 
@@ -183,12 +181,12 @@ NativeBufHandle DMABuf::handle(uint32_t plane) const noexcept {
 
 result<std::shared_ptr<NativeBuf>> DMABuf::share() const {
     auto copy = duplicate(_desc, _fds);
-    if (!copy) return boost::outcome_v2::failure(copy.error());
+    if (!copy) return copy.error();
     return std::static_pointer_cast<NativeBuf>(copy.value());
 }
 
 result<void> DMABuf::sync(NativeBufAccess access, bool end) const {
-    if (!valid()) return boost::outcome_v2::failure(invalid_argument_error());
+    if (!valid()) return invalid_argument_error();
 
     DMABufSync request{access_flags(access) | (end ? dma_buf_sync_end : 0)};
     for (uint32_t plane = 0; plane < _desc.plane_count; ++plane) {
@@ -203,9 +201,9 @@ result<void> DMABuf::sync(NativeBufAccess access, bool end) const {
         }
         if (seen) continue;
 
-        if (::ioctl(_fds[plane], dma_buf_ioctl_sync, &request) < 0) return boost::outcome_v2::failure(io_error());
+        if (::ioctl(_fds[plane], dma_buf_ioctl_sync, &request) < 0) return io_error();
     }
-    return boost::outcome_v2::success();
+    return skl::epcd::Status::success();
 }
 
 result<void> DMABuf::sync_begin(NativeBufAccess access) const { return sync(access, false); }
@@ -213,11 +211,11 @@ result<void> DMABuf::sync_begin(NativeBufAccess access) const { return sync(acce
 result<void> DMABuf::sync_end(NativeBufAccess access) const { return sync(access, true); }
 
 result<int> DMABuf::export_sync_file(NativeBufAccess access) const {
-    if (!valid()) return boost::outcome_v2::failure(invalid_argument_error());
+    if (!valid()) return invalid_argument_error();
 
     DMABufExportSyncFile request{static_cast<uint32_t>(access_flags(access)), -1};
-    if (::ioctl(_fds[0], dma_buf_ioctl_export_sync_file, &request) < 0) return boost::outcome_v2::failure(io_error());
-    if (request.fd < 0) return boost::outcome_v2::failure(io_error());
+    if (::ioctl(_fds[0], dma_buf_ioctl_export_sync_file, &request) < 0) return io_error();
+    if (request.fd < 0) return io_error();
 
     return request.fd;
 }

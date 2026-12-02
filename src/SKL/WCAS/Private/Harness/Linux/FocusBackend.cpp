@@ -22,7 +22,7 @@ using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
 using skl::abix::poly::InterfaceStatus;
 
-skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
+skl::epcd::Error code(errc value) { return make_error(value); }
 
 // Focus policy provider. Activation itself is forwarded by the Wayland proxy;
 // this provider decides which session may request it.
@@ -53,7 +53,7 @@ public:
             for (const auto &session : detail::sessions_for(_state->child, _state->match_regex))
                 session->allow_activation = _state->allow_activation && session == _state->session;
         }
-        return boost::outcome_v2::success();
+        return skl::epcd::Status::success();
     }
 
 private:

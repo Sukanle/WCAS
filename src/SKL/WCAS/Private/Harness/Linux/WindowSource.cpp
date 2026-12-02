@@ -25,11 +25,11 @@ using skl::abix::poly::InterfaceCatalog;
 using skl::abix::poly::InterfaceMethod;
 using skl::abix::poly::InterfaceStatus;
 
-skl::epcd::ErrorCode code(errc value) { return make_error_code(value); }
+skl::epcd::Error code(errc value) { return make_error(value); }
 
 result<std::vector<WindowInfo>> native_windows(SessionContext *state) {
     std::vector<WindowInfo> out;
-    if (!state || state->child <= 0) return boost::outcome_v2::success(std::move(out));
+    if (!state || state->child <= 0) return std::move(out);
     for (const auto &session : detail::sessions_for(state->child, state->match_regex)) {
         const bool active = session == state->session;
         const uint32_t active_surface =
@@ -49,7 +49,7 @@ result<std::vector<WindowInfo>> native_windows(SessionContext *state) {
             out.push_back(std::move(info));
         }
     }
-    return boost::outcome_v2::success(std::move(out));
+    return std::move(out);
 }
 
 // The only provider registered for the window contracts in this phase. It

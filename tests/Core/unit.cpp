@@ -72,22 +72,35 @@ int main() {
     assert(skl::wcas::impl::proxy::linux::is_denied_global("ext_session_lock_manager_v1"));
     assert(!skl::wcas::impl::proxy::linux::is_denied_global("wl_compositor"));
 
-    assert(skl::wcas::error_message(skl::wcas::make_error_code(skl::wcas::errc::feature_not_implemented))
+    assert(skl::wcas::error_message(skl::wcas::make_error(skl::wcas::errc::feature_not_implemented))
                .find("not implemented")
            != std::string::npos);
 
     // WCAS errors are an EPCD static domain and are registered with EPCD's
-    // category registry. Public results carry EPCD ErrorCode values directly.
+    // category registry. Public results carry EPCD Error values directly; the
+    // value is always a failure, while success belongs to result<T>.
     assert(skl::wcas::errors_registered());
     assert(skl::wcas::register_errors());
     assert(skl::epcd::domain_owner(skl::wcas::errc_domain.descriptor.domain) == skl::epcd::owner_skl);
-    assert(skl::wcas::make_error_code(skl::wcas::errc::feature_not_implemented)
-           == skl::epcd::make_error_code(skl::wcas::errc_domain, 0x000C));
+    assert(skl::wcas::make_error(skl::wcas::errc::feature_not_implemented)
+           == skl::epcd::make_error(skl::wcas::errc_domain, 0x000C));
     assert(
         std::string(skl::epcd::message(skl::wcas::errc_domain, 0x000C)).find("not implemented") != std::string::npos);
     const auto os_error = skl::wcas::from_std_errc(std::errc::address_in_use);
     assert(os_error.domain == skl::epcd::domain::std_compat);
     assert(os_error.value == static_cast<skl::epcd::ErrorValue>(std::errc::address_in_use));
+
+    // Success is explicit in EPCD's Result; a default-constructed result is an
+    // uninitialized failure, never an accidental success.
+    const skl::wcas::result<void> completed = skl::epcd::Status::success();
+    assert(completed.has_value());
+    const skl::wcas::result<void> uninitialized;
+    assert(!uninitialized.has_value());
+    const skl::wcas::result<int> value_result = 7;
+    assert(value_result.value() == 7);
+    const skl::wcas::result<int> error_result = skl::wcas::make_error(skl::wcas::errc::unspecified);
+    assert(!error_result.has_value());
+    assert(error_result.error() == skl::wcas::make_error(skl::wcas::errc::unspecified));
 
     // One process can open several Wayland connections (Wine). They must all be
     // tracked: keying sessions by pid used to hide every connection but the
