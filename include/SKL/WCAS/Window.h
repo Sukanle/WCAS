@@ -1,15 +1,14 @@
 #ifndef SKL_WCAS_WINDOW_H
 #define SKL_WCAS_WINDOW_H
 
-#include "SKL/WCAS/API.h"
-#include "SKL/WCAS/DRM.h"
-#include "SKL/WCAS/Types.h"
-#include "SKL/WCAS/WCAS.h"
+#include <string>
+#include <vector>
 
 #include "SKL/ABIX/Interface/Declaration.h"
 
-#include <string>
-#include <vector>
+#include "SKL/WCAS/API.h"
+#include "SKL/WCAS/Types.h"
+#include "SKL/WCAS/WCAS.h"
 
 namespace skl::wcas {
 

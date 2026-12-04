@@ -48,7 +48,7 @@ const InterfaceMethod methods[] = {
     SKL_ABIX_INTERFACE_MEMBER_ENTRY(FrameSinkTraits, on_error, &Recorder::on_error),
 };
 
-InterfaceRegistry<4> registry;
+InterfaceCatalog<4> registry;
 registry.add({FrameSinkTraits::id, recorder_type, methods, 3, FrameSinkTraits::version, 0});
 
 Recorder recorder;
@@ -76,12 +76,12 @@ ControlledApp::capture()  (调用方线程)
 
 ## 3. 背压策略
 
-| `SinkOverflow` | 行为 | 适用 |
-|---|---|---|
-| `LatestOnly` | 只保留最新一帧，旧帧丢弃 | 预览、实时推理 |
-| `DropOldest` | 队列满时丢最旧 | 录制、推流 |
-| `DropNewest` | 队列满时拒绝新帧 | 有积压时先不接 |
-| `BlockWithTimeout` | 限时等待队列空间 | 明确允许 capture 短暂等待 |
+| `SinkOverflow`     | 行为                     | 适用                      |
+| ------------------ | ------------------------ | ------------------------- |
+| `LatestOnly`       | 只保留最新一帧，旧帧丢弃 | 预览、实时推理            |
+| `DropOldest`       | 队列满时丢最旧           | 录制、推流                |
+| `DropNewest`       | 队列满时拒绝新帧         | 有积压时先不接            |
+| `BlockWithTimeout` | 限时等待队列空间         | 明确允许 capture 短暂等待 |
 
 `capacity` 对应 `DropOldest` / `DropNewest` / `BlockWithTimeout`；`timeout_ms` 对应 `BlockWithTimeout`。`LatestOnly` 忽略 `capacity`。
 
@@ -106,6 +106,28 @@ struct SinkStats {
 - 不调用 `retain` 的 sink 必须在回调返回前完成拷贝或处理；
 - `FrameView` 的 `owner/retain/release` 由 `FrameBus` 提供，模块 sink 不能自行 `free()` 或持有 `cv::Mat`。
 
+### 原生缓冲区
+
+`FrameView::native_buffer` 是不透明的进程内指针：
+
+- CPU 路径（shm / KMS / compositor / X11）为 `nullptr`；
+- DMA-BUF 路径指向私有 `native_buf::NativeBuf`；
+- 生命周期与 `data` 相同：跨越回调时需要先 `retain(owner)`，`release` 后失效；
+- 公共 sink 应忽略该字段；内部 GPU 消费者使用私有访问器：
+
+```cpp
+#include "SKL/WCAS/Private/Harness/POSIX/NativeFrame.h"
+
+SinkStatus on_frame(const FrameView *view) {
+    if (const auto *surface = native_buffer(*view)) {
+        // surface->desc() / surface->handle() ...
+    }
+    return SinkStatus::Accepted;
+}
+```
+
+该字段是私有扩展，不是稳定公共 ABI；模块化 sink 需要等 POD 原生帧描述与 owner handle 设计完成。
+
 ## 5. 当前限制
 
 - `on_state` 在帧尺寸变化时发射；`on_error` 在连续 capture 失败时发射一次（错误恢复后重新计数）。
@@ -116,7 +138,8 @@ struct SinkStats {
 
 ## 6. 相关
 
-- 实现：`src/skl/wcas/harness/frame_bus.{h,cpp}`
-- 契约：`include/skl/wcas/frame.h`
-- 测试：`tests/frame_bus.cpp`
+- 实现：`src/SKL/WCAS/Private/Harness/POSIX/FrameBus.cpp`
+- 私有原生帧访问：`include/SKL/WCAS/Private/Harness/POSIX/NativeFrame.h`
+- 契约：`include/SKL/WCAS/Frame.h`
+- 测试：`tests/Harness/POSIX/frame_bus.cpp`
 - 计划与冻结状态：[INTERFACE.md](INTERFACE.md)

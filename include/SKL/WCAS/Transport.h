@@ -1,22 +1,22 @@
 #pragma once
 
-#include "SKL/WCAS/API.h"
-#include "SKL/WCAS/Types.h"
-
-#include "SKL/ABIX/Interface/Declaration.h"
-
 #include <stdint.h>
 
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "SKL/ABIX/Interface/Declaration.h"
+
+#include "SKL/WCAS/API.h"
+#include "SKL/WCAS/Types.h"
+
 namespace skl::wcas {
 
 /// Informational transport identity. `Custom` values are allowed for future
 /// platforms; consumers must query capabilities, not switch on this enum.
 enum class TransportKind : uint32_t {
-    NativeWayland = 0,
+    Wayland = 0,
     XWayland = 1,
     Custom = 0X100,
     Unknown = 0XFFFFFFFF,

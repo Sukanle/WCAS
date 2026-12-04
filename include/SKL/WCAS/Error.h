@@ -1,9 +1,9 @@
 #pragma once
 
-#include "SKL/EPCD/Core/StaticDomain.h"
-
 #include <string>
 #include <system_error>
+
+#include "SKL/EPCD/Core/StaticDomain.h"
 
 namespace skl::wcas {
 
@@ -43,22 +43,18 @@ namespace skl::wcas {
     X(unspecified, 0x00FF, "Any other failure that does not fit a dedicated variant.",                      \
         ::skl::epcd::GenericCondition::unknown)
 
-EPCD_DEFINE_STATIC_DOMAIN(WcasError, ::skl::epcd::make_skl_domain(0x001, 0x0001), "WCAS", SKL_WCAS_ERROR_LIST);
-
-// Compatibility spelling for existing WCAS call sites. The canonical enum is
-// EPCD's generated WcasError.
-using errc = WcasError;
+EPCD_DEFINE_STATIC_DOMAIN(errc, ::skl::epcd::make_skl_domain(0x001, 0x0001), "WCAS", SKL_WCAS_ERROR_LIST);
 
 /// Converts an OS/generic error to EPCD's built-in std-compatibility domain.
 /// This keeps public WCAS results free of std::error_code while preserving the
 /// original OS error value.
-[[nodiscard]] constexpr skl::epcd::ErrorCode from_std_errc(std::errc value) noexcept {
-    return skl::epcd::make_error_code(skl::epcd::domain::std_compat, static_cast<skl::epcd::ErrorValue>(value));
+[[nodiscard]] constexpr skl::epcd::Error from_std_errc(std::errc value) noexcept {
+    return skl::epcd::make_error(skl::epcd::domain::std_compat, static_cast<skl::epcd::ErrorValue>(value));
 }
 
-/// Human-readable fallback text for an EPCD code. WCAS-domain codes use the
-/// static table; std-compat codes use the platform's generic message.
-[[nodiscard]] std::string error_message(const skl::epcd::ErrorCode &code);
+/// Human-readable fallback text for an EPCD Error. WCAS-domain errors use the
+/// static table; std-compat errors use the platform's generic message.
+[[nodiscard]] std::string error_message(const skl::epcd::Error &error);
 
 /// Registers the WCAS static domain with EPCD's CategoryRegistry.
 /// Idempotent; also runs automatically when the library is loaded.

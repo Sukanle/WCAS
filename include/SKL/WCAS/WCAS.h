@@ -1,4 +1,11 @@
 #pragma once
+#include <stdint.h>
+
+#include <chrono>
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "SKL/WCAS/API.h"
 #include "SKL/WCAS/Controller.h"
 #include "SKL/WCAS/Types.h"
@@ -6,15 +13,9 @@
 #include "SKL/WCAS/Frame.h"
 #include "SKL/WCAS/Transport.h"
 
-#include <stdint.h>
-#include <chrono>
-#include <memory>
-#include <string>
-#include <vector>
-
 namespace skl::wcas {
 enum class Transport : uint8_t {
-    native_wayland,
+    wayland,
     xwayland,
 };
 enum class GraphicsApi : uint8_t {
@@ -32,7 +33,7 @@ enum class GraphicsApi : uint8_t {
 /// that render a white, unresponsive window through the Wine Wayland driver.
 enum class LaunchTransport : uint8_t {
     Auto = 0,
-    NativeWayland = 1,
+    Wayland = 1,
     XWayland = 2,
 };
 /// Pointer position reported by the compositor for the app's focused surface
@@ -118,6 +119,9 @@ public:
     void set_capture_backend(CaptureKind backend);
     void set_capture_target(CaptureTarget target);
     [[nodiscard]] result<cv::Mat> capture() const;
+    /// Decoder/source behind the latest successful capture: `vulkan`, `egl`,
+    /// `cpu`, `shm`, `kms`, `x11`, `compositor`, or empty before the first one.
+    [[nodiscard]] std::string last_capture_backend() const;
 
     [[nodiscard]] optional<cv::Size> frame_size() const;
     [[nodiscard]] optional<CursorPosition> cursor_position() const;
@@ -180,15 +184,15 @@ public:
 
 private:
     friend class ComputerUse;
-    std::string program_;
-    std::vector<std::string> args_;
-    std::vector<std::pair<std::string, optional<std::string>>> env_;
-    optional<std::string> current_dir_;
-    optional<std::string> match_regex_;
-    bool inherit_diagnostics_ = false;
-    bool gpu_accelerated_ = false;
-    GraphicsApi graphics_api_ = GraphicsApi::vulkan;
-    LaunchTransport transport_ = LaunchTransport::Auto;
+    std::string _program;
+    std::vector<std::string> _args;
+    std::vector<std::pair<std::string, optional<std::string>>> _env;
+    optional<std::string> _curdir;
+    optional<std::string> _regex;
+    bool _inherit_diagnostics = false;
+    bool _gpu_accelerated = false;
+    GraphicsApi _graphics_api = GraphicsApi::vulkan;
+    LaunchTransport _transport = LaunchTransport::Auto;
 };
 class SKL_WCAS_API ComputerUseBuilder {
 public:
@@ -200,10 +204,10 @@ public:
     [[nodiscard]] result<class ComputerUse> build() const;
 
 private:
-    std::chrono::milliseconds native_timeout_{8'000};
-    std::chrono::milliseconds fallback_timeout_{30'000};
+    std::chrono::milliseconds _native_timeout{8'000};
+    std::chrono::milliseconds _fallback_timeout{30'000};
     std::chrono::milliseconds content_timeout_{30'000};
-    cv::Size bridge_window = {1'280, 800};
+    cv::Size _bridge_window = {1'080, 720};
 };
 class SKL_WCAS_API ComputerUse {
 public:
@@ -222,7 +226,7 @@ private:
     friend class ComputerUseBuilder;
     struct Impl;
     explicit ComputerUse(std::unique_ptr<Impl> impl) noexcept;
-    std::unique_ptr<Impl> impl_;
+    std::unique_ptr<Impl> _impl;
 };
 [[nodiscard]] SKL_WCAS_API bool frame_has_visible_content(const cv::Mat &frame) noexcept;
 }   // namespace skl::wcas

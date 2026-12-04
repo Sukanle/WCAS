@@ -1,15 +1,16 @@
-#include "SKL/WCAS/Error.h"
+#include <stddef.h>
+#include <stdio.h>
+
+#include <string>
 
 #include "SKL/EPCD/Interface/CategoryRegistry.h"
 
-#include <cstddef>
-#include <cstdio>
-#include <string>
+#include "SKL/WCAS/Error.h"
 
 namespace skl::wcas {
 namespace {
 
-constexpr std::size_t epcd_registry_capacity = 8;
+constexpr size_t epcd_registry_capacity = 8;
 using epcd_registry_type = ::skl::epcd::iface::CategoryRegistry<epcd_registry_capacity>;
 
 epcd_registry_type &registry() noexcept {
@@ -18,7 +19,7 @@ epcd_registry_type &registry() noexcept {
 }
 
 ::skl::epcd::iface::CategoryStatus registration_status() noexcept {
-    static const auto status = registry().add_static(WcasError_domain);
+    static const auto status = registry().add_static(errc_domain);
     return status;
 }
 
@@ -29,16 +30,16 @@ bool registration_available(::skl::epcd::iface::CategoryStatus status) noexcept 
 
 }   // namespace
 
-std::string error_message(const ::skl::epcd::ErrorCode &code) {
-    if (code.ok()) return "success";
+std::string error_message(const ::skl::epcd::Error &error) {
+    if (!error.is_valid()) return "uninitialized failure";
 
-    if (code.domain == WcasError_domain.descriptor.domain) {
-        if (const char *text = ::skl::epcd::message(WcasError_domain, code.value); text != nullptr) return text;
+    if (error.domain == errc_domain.descriptor.domain) {
+        if (const char *text = ::skl::epcd::message(errc_domain, error.value); text != nullptr) return text;
     }
 
     char buffer[96] = {};
-    std::snprintf(buffer, sizeof(buffer), "error domain 0x%016llx code %d",
-        static_cast<unsigned long long>(code.domain), static_cast<int>(code.value));
+    snprintf(buffer, sizeof(buffer), "error domain 0x%016llx code %d", static_cast<unsigned long long>(error.domain),
+        static_cast<int>(error.value));
     return buffer;
 }
 

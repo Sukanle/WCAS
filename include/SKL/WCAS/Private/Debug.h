@@ -4,7 +4,9 @@
 
 #include <fmt/format.h>
 
-namespace skl::wcas {
+#include "SKL/WCAS/Private/Config.h"
+
+namespace skl::wcas::impl {
 
 /// Category-gated tracing used to diagnose launches, forwarding and capture.
 ///
@@ -82,4 +84,4 @@ inline void debug_trace(DebugCategory category, std::string_view message) {
     fmt::print(stderr, "[wcas:{} t={}] {}\n", debug_category_name(category), ms, message);
 }
 
-}   // namespace skl::wcas
+}   // namespace skl::wcas::impl

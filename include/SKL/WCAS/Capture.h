@@ -1,16 +1,15 @@
 #ifndef SKL_WCAS_CAPTURE_H
 #define SKL_WCAS_CAPTURE_H
 
-#include "SKL/WCAS/API.h"
-#include "SKL/WCAS/Types.h"
-
-#include "SKL/ABIX/Interface/Declaration.h"
-
 #include <stdint.h>
 
 #include <string>
 
+#include "SKL/ABIX/Interface/Declaration.h"
 #include <opencv2/core.hpp>
+
+#include "SKL/WCAS/API.h"
+#include "SKL/WCAS/Types.h"
 
 namespace skl::wcas {
 
@@ -18,15 +17,10 @@ namespace skl::wcas {
 /// kept as aliases for the pre-interface `CaptureBackend` names.
 enum class CaptureKind : uint8_t {
     CLIENTBUF = 0,
-    client_buffer = CLIENTBUF,
     KMS = 1,
-    kms = KMS,
     SHM = 2,
-    shm = SHM,
     DMABUF = 3,
-    dmabuf = DMABUF,
     X11 = 4,
-    x11 = X11,
     UNKNOWN = 0XFF,
 };
 
@@ -42,7 +36,7 @@ enum class CaptureCapability : uint8_t {
     KMS = 0X08,
     X11 = 0X10,
     BACKGROUND = 0X20,
-    WINDOWGEOMETRY = 0X40,
+    WINDOWGEO = 0X40,
 };
 
 SKL_WCAS_ENABLE_BITMASK_OPERATORS(CaptureCapability);

@@ -1,9 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(
-    WCAS
-    VERSION 0.1.0
-    HOMEPAGE_URL "https://github.com/sukanle/WCAS"
-    LANGUAGES CXX)
+project(WCAS VERSION 0.1.0 HOMEPAGE_URL "https://github.com/sukanle/WCAS" LANGUAGES C CXX)
 
 # Apache-2.0. The full text lives in LICENSE at the repository root.
 set(WCAS_LICENSE "Apache-2.0")
@@ -15,12 +11,23 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 include(GNUInstallDirs)
-include(CTest)
 include(ExternalProject)
+include(CMakePackageConfigHelpers)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/TargetOutput.cmake)
+
+option(WCAS_BUILD_TESTS "Build unit, contract and integration tests" ON)
+option(WCAS_BUILD_TEST_DEMOS "Build the SDL3 demos used by integration tests" ON)
+option(WCAS_BUILD_TOOLS "Build the wcasrun launcher and wcasctl client" ON)
+option(WCAS_BUILD_VK_LAYER "Build the experimental Vulkan capture layer" OFF)
+option(WCAS_CORE_SHARED "Build the core WCAS library as a shared library" ON)
+option(WCAS_SDM_SHARED "Build the SDM channel library as a shared library" ON)
+option(WCAS_IPC_SHARED "Build the IPC library as a shared library" ON)
+
 find_package(OpenCV REQUIRED COMPONENTS core imgcodecs imgproc CONFIG)
 find_package(Boost REQUIRED COMPONENTS filesystem system program_options json CONFIG)
 find_package(Threads REQUIRED)
 find_package(fmt REQUIRED)
+
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Dependencies.cmake)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client wayland-server)
@@ -29,6 +36,7 @@ pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb xcb-composite)
 pkg_check_modules(XTST IMPORTED_TARGET xtst x11)
 pkg_check_modules(VULKAN REQUIRED IMPORTED_TARGET vulkan)
 pkg_check_modules(LIBURING REQUIRED IMPORTED_TARGET liburing)
+pkg_check_modules(PCRE2 REQUIRED IMPORTED_TARGET libpcre2-8)
 # Optional EGL/GBM backend: the only path that decodes NVIDIA framebuffer- compressed DMA-BUFs (the compositor uses the
 # same stack). Absent => the backend compiles to a stub and capture stays on Vulkan.
 pkg_check_modules(EGL IMPORTED_TARGET egl)
@@ -74,6 +82,12 @@ if(WAYLAND_CORE_XML AND WAYLAND_PROTOCOLS_DIR)
         unstable/relative-pointer/relative-pointer-unstable-v1.xml
         unstable/pointer-gestures/pointer-gestures-unstable-v1.xml
         unstable/input-timestamps/input-timestamps-unstable-v1.xml)
+    # Source colour metadata (matrix coefficients / range / chroma location).
+    # Optional: older wayland-protocols trees predate the staging protocol, and
+    # the proxy then keeps forwarding only the environment-variable fallback.
+    if(EXISTS "${WAYLAND_PROTOCOLS_DIR}/staging/color-representation/color-representation-v1.xml")
+        list(APPEND WCAS_WIRE_PROTOCOLS staging/color-representation/color-representation-v1.xml)
+    endif()
     # wayland.xml is core, and its metadata is generated from the server header instead (see below); feeding it here
     # would add a second, incomplete definition of every wl_* interface.
     set(WCAS_WIRE_XMLS "")
@@ -88,7 +102,7 @@ if(WAYLAND_CORE_XML AND WAYLAND_PROTOCOLS_DIR)
         NAMES wayland-server-protocol.h
         PATHS /usr/include /usr/local/include
         DOC "Directory holding wayland-server-protocol.h")
-    set(WCAS_WIRE_META_H "${CMAKE_CURRENT_SOURCE_DIR}/include/SKL/WCAS/Private/Proxy/WireMeta.h")
+    set(WCAS_WIRE_META_H "${CMAKE_CURRENT_SOURCE_DIR}/include/SKL/WCAS/Private/Proxy/Linux/WireMeta.h")
     set(WCAS_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
     set(WCAS_EXT_WIRE_META_CPP "${WCAS_GENERATED_DIR}/wire_meta.cpp")
     add_custom_command(
@@ -104,10 +118,9 @@ if(WAYLAND_CORE_XML AND WAYLAND_PROTOCOLS_DIR)
         set(WCAS_CORE_WIRE_META_CPP "${WCAS_GENERATED_DIR}/core_wire_meta.cpp")
         add_custom_command(
             OUTPUT "${WCAS_CORE_WIRE_META_CPP}"
-            COMMAND
-                "${PYTHON3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/codegen/generate_core_wire_meta.py"
-                "${WAYLAND_CORE_XML}" "${WAYLAND_CORE_INCLUDE_DIR}/wayland-server-protocol.h"
-                "${WCAS_CORE_WIRE_META_CPP}"
+            COMMAND "${PYTHON3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/codegen/generate_core_wire_meta.py"
+                    "${WAYLAND_CORE_XML}" "${WAYLAND_CORE_INCLUDE_DIR}/wayland-server-protocol.h"
+                    "${WCAS_CORE_WIRE_META_CPP}"
             DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/codegen/generate_core_wire_meta.py" "${WCAS_WIRE_META_H}"
                     "${WAYLAND_CORE_XML}" "${WAYLAND_CORE_INCLUDE_DIR}/wayland-server-protocol.h"
             COMMENT "Generating Wayland core wire metadata"
@@ -117,33 +130,24 @@ if(WAYLAND_CORE_XML AND WAYLAND_PROTOCOLS_DIR)
         message(FATAL_ERROR "wayland-server-protocol.h not found; core wire metadata cannot be generated")
     endif()
 else()
-    message(FATAL_ERROR "Wayland protocol XML not found; install the wayland and wayland-protocols "
-                        "development files to generate the proxy's wire metadata")
+    message(
+        FATAL_ERROR "Wayland protocol XML not found; install the wayland and wayland-protocols "
+                    "development files to generate the proxy's wire metadata")
 endif()
 
-set(DRMTAP_HELPER
-    "AUTO"
-    CACHE STRING "Build the confined libdrmtap helper: AUTO, ON, or OFF")
+set(DRMTAP_HELPER "AUTO" CACHE STRING "Build the confined libdrmtap helper: AUTO, ON, or OFF")
 set_property(CACHE DRMTAP_HELPER PROPERTY STRINGS AUTO ON OFF)
-set(DRMTAP_EGL
-    "AUTO"
-    CACHE STRING "Build the libdrmtap EGL backend: AUTO, ON, or OFF")
+set(DRMTAP_EGL "AUTO" CACHE STRING "Build the libdrmtap EGL backend: AUTO, ON, or OFF")
 set_property(CACHE DRMTAP_EGL PROPERTY STRINGS AUTO ON OFF)
 
 function(wcas_meson_feature out_var value)
     string(TOUPPER "${value}" _value)
     if(_value STREQUAL "AUTO")
-        set(${out_var}
-            auto
-            PARENT_SCOPE)
+        set(${out_var} auto PARENT_SCOPE)
     elseif(_value STREQUAL "ON")
-        set(${out_var}
-            enabled
-            PARENT_SCOPE)
+        set(${out_var} enabled PARENT_SCOPE)
     elseif(_value STREQUAL "OFF")
-        set(${out_var}
-            disabled
-            PARENT_SCOPE)
+        set(${out_var} disabled PARENT_SCOPE)
     else()
         message(FATAL_ERROR "${out_var} must be AUTO, ON, or OFF (got '${value}')")
     endif()
@@ -160,20 +164,26 @@ set(DRMTAP_VERSION "0.5.5")
 # and this ExternalProject builds it.
 if(NOT TARGET libdrmtap::drmtap)
     if(NOT DEFINED DRMTAP_SOURCE_DIR OR NOT EXISTS "${DRMTAP_SOURCE_DIR}/meson.build")
-        message(FATAL_ERROR "libdrmtap source is unavailable; install libdrmtap or set "
-                            "WCAS_LIBDRMTAP_REPOSITORY")
+        message(FATAL_ERROR "libdrmtap source is unavailable; install libdrmtap or set " "WCAS_LIBDRMTAP_REPOSITORY")
     endif()
     set(DRMTAP_LIBRARY "${DRMTAP_BUILD_DIR}/libdrmtap.so.${DRMTAP_VERSION}")
-    ExternalProject_Add(
+    externalproject_add(
         wcas-libdrmtap
         SOURCE_DIR "${DRMTAP_SOURCE_DIR}"
-        BINARY_DIR "${DRMTAP_BUILD_DIR}"
-        # Wipe the Meson build tree before setup. Upgrades can move libdrmtap
-        # from third_party/ to dependencies/, and Meson rejects the stale coredata
-        # (it still points at the old source and may not know newer options).
+        BINARY_DIR
+            "${DRMTAP_BUILD_DIR}"
+            # Wipe the Meson build tree before setup. Upgrades can move libdrmtap
+            # from third_party/ to dependencies/, and Meson rejects the stale coredata
+            # (it still points at the old source and may not know newer options).
         CONFIGURE_COMMAND
-            "${MESON_EXECUTABLE}" setup --wipe "<BINARY_DIR>" "<SOURCE_DIR>" --backend=ninja
-            --prefix=${CMAKE_CURRENT_BINARY_DIR}/libdrmtap-prefix -Dhelper=${DRMTAP_HELPER_FEATURE}
+            "${MESON_EXECUTABLE}"
+            setup
+            --wipe
+            "<BINARY_DIR>"
+            "<SOURCE_DIR>"
+            --backend=ninja
+            --prefix=${CMAKE_CURRENT_BINARY_DIR}/libdrmtap-prefix
+            -Dhelper=${DRMTAP_HELPER_FEATURE}
             -Degl=${DRMTAP_EGL_FEATURE}
         BUILD_COMMAND "${MESON_EXECUTABLE}" compile -C "<BINARY_DIR>"
         INSTALL_COMMAND "${MESON_EXECUTABLE}" install -C "<BINARY_DIR>"
@@ -184,81 +194,125 @@ if(NOT TARGET libdrmtap::drmtap)
 
     add_library(libdrmtap::drmtap SHARED IMPORTED GLOBAL)
     set_target_properties(
-        libdrmtap::drmtap
-        PROPERTIES IMPORTED_LOCATION "${DRMTAP_LIBRARY}" INTERFACE_INCLUDE_DIRECTORIES
-                   "${DRMTAP_SOURCE_DIR}/include")
+        libdrmtap::drmtap PROPERTIES IMPORTED_LOCATION "${DRMTAP_LIBRARY}" INTERFACE_INCLUDE_DIRECTORIES
+                                     "${DRMTAP_SOURCE_DIR}/include")
     add_dependencies(libdrmtap::drmtap wcas-libdrmtap)
 endif()
 
-add_library(
-    WCAS SHARED
-    src/SKL/WCAS/Error.cpp
-    src/SKL/WCAS/DRM.cpp
-    src/SKL/WCAS/DMABUF.cpp
-    src/SKL/WCAS/Private/X11Capture.cpp
-    src/SKL/WCAS/Private/XWayland.cpp
-    src/SKL/WCAS/Private/Proxy/Conn.cpp
-    src/SKL/WCAS/Private/Proxy/Input.cpp
-    src/SKL/WCAS/Private/Proxy/Interfaces.cpp
-    src/SKL/WCAS/Private/Proxy/Keymap.cpp
-    src/SKL/WCAS/Private/Proxy/Keysym.cpp
-    src/SKL/WCAS/Private/Proxy/Reactor.cpp
-    src/SKL/WCAS/Private/Proxy/CaptureSlot.cpp
-    src/SKL/WCAS/Private/Proxy/CaptureScheduler.cpp
-    src/SKL/WCAS/Private/Proxy/DMABUF/Vulkan.cpp
-    src/SKL/WCAS/Private/Proxy/DMABUF/EGL.cpp
-    ${WCAS_WIRE_META_SOURCES}
-    src/SKL/WCAS/Private/Harness/Session.cpp
-    src/SKL/WCAS/Private/Harness/ComputerUse.cpp
-    src/SKL/WCAS/Private/Harness/Controller.cpp
-    src/SKL/WCAS/Private/Harness/ProcessHost.cpp
-    src/SKL/WCAS/Private/Harness/FocusBackend.cpp
-    src/SKL/WCAS/Private/Harness/LaunchStrategy.cpp
-    src/SKL/WCAS/Private/Harness/X11Input.cpp
-    src/SKL/WCAS/Private/Harness/HealthMonitor.cpp
-    src/SKL/WCAS/Private/Harness/TargetSelector.cpp
-    src/SKL/WCAS/Private/Harness/CaptureSource.cpp
-    src/SKL/WCAS/Private/Harness/WindowSource.cpp
-    src/SKL/WCAS/Private/Harness/FrameBus.cpp
-    src/SKL/WCAS/Private/Harness/ControlledApp.cpp)
-add_library(WCAS::WCAS ALIAS WCAS)
-add_library(wcas-ipc STATIC src/SKL/WCAS/Private/IPC/Protocol.cpp src/SKL/WCAS/Private/IPC/Server.cpp)
-target_include_directories(wcas-ipc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(wcas-ipc PUBLIC Boost::json Boost::system Threads::Threads)
-add_library(wcas-sdm STATIC src/SKL/WCAS/Private/SDM/Channel.cpp)
-target_include_directories(wcas-sdm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(wcas-sdm PUBLIC Boost::system Threads::Threads)
-target_compile_definitions(WCAS PRIVATE WCAS_BUILDING_LIBRARY=1)
-target_include_directories(WCAS PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-                                       $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-target_include_directories(WCAS PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_BINARY_DIR}/generated)
-target_link_libraries(
-    WCAS
-    PUBLIC ${OpenCV_LIBS} fmt::fmt ABIX::runtime ${WCAS_EPCD_TARGETS}
-    PRIVATE Boost::filesystem
-            Boost::system
-            PkgConfig::WAYLAND
-            PkgConfig::XKBCOMMON
-            PkgConfig::XCB
-            PkgConfig::VULKAN
-            PkgConfig::LIBURING)
-target_link_libraries(WCAS PRIVATE libdrmtap::drmtap)
-target_compile_definitions(WCAS PRIVATE WCAS_HAVE_DRMTAP=1)
-if(XTST_FOUND)
-    target_compile_definitions(WCAS PRIVATE WCAS_HAVE_XTEST=1)
-    target_link_libraries(WCAS PRIVATE PkgConfig::XTST)
+if(WCAS_CORE_SHARED)
+    set(WCAS_CORE_LIBRARY_TYPE SHARED)
+else()
+    set(WCAS_CORE_LIBRARY_TYPE STATIC)
 endif()
-if(EGL_FOUND
-   AND GLESV2_FOUND
-   AND GBM_FOUND)
-    target_compile_definitions(WCAS PRIVATE WCAS_HAVE_EGL=1)
-    target_link_libraries(WCAS PRIVATE PkgConfig::EGL PkgConfig::GLESV2 PkgConfig::GBM)
+add_library(
+    WCAS_CORE
+    ${WCAS_CORE_LIBRARY_TYPE}
+    src/SKL/WCAS/Error.cpp
+    src/SKL/WCAS/ControlledApp.cpp
+    src/SKL/WCAS/ComputerUse.cpp
+    src/SKL/WCAS/Controller.cpp
+    src/SKL/WCAS/Private/NativeBuf/Linux/DMABuf.cpp
+    src/SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.cpp
+    src/SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.cpp
+    src/SKL/WCAS/Private/Capture/Fallback.cpp
+    src/SKL/WCAS/Private/Capture/Linux/Backends.cpp
+    src/SKL/WCAS/Private/Capture/Linux/Compositor.cpp
+    src/SKL/WCAS/Private/Capture/Linux/KMS.cpp
+    src/SKL/WCAS/Private/Compositor/Linux/X11.cpp
+    src/SKL/WCAS/Private/Compositor/Linux/XWayland.cpp
+    src/SKL/WCAS/Private/Geometry/Lookup.cpp
+    src/SKL/WCAS/Private/Geometry/ProcessTree.cpp
+    src/SKL/WCAS/Private/Geometry/Linux/Compositor.cpp
+    src/SKL/WCAS/Private/Geometry/Linux/Parsers.cpp
+    src/SKL/WCAS/Private/Geometry/Linux/ProcessTree.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/Conn.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/Input.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/Interfaces.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/Keymap.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/Keysym.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/Reactor.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/CaptureSlot.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/CaptureScheduler.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/DMABUF/Adapter.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/DMABUF/Capability.cpp
+    src/SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.cpp
+    ${WCAS_WIRE_META_SOURCES}
+    src/SKL/WCAS/Private/Harness/Linux/Session.cpp
+    src/SKL/WCAS/Private/Harness/POSIX/ProcessHost.cpp
+    src/SKL/WCAS/Private/Harness/Linux/FocusBackend.cpp
+    src/SKL/WCAS/Private/Harness/Linux/LaunchStrategy.cpp
+    src/SKL/WCAS/Private/Harness/Linux/X11Input.cpp
+    src/SKL/WCAS/Private/Harness/Linux/HealthMonitor.cpp
+    src/SKL/WCAS/Private/Harness/Linux/TargetSelector.cpp
+    src/SKL/WCAS/Private/Harness/Linux/CaptureSource.cpp
+    src/SKL/WCAS/Private/Harness/Linux/WindowSource.cpp
+    src/SKL/WCAS/Private/Harness/POSIX/FrameBus.cpp)
+set_target_properties(WCAS_CORE PROPERTIES OUTPUT_NAME wcas-core EXPORT_NAME CORE INSTALL_RPATH "$ORIGIN")
+add_library(WCAS::CORE ALIAS WCAS_CORE)
+add_library(WCAS::WCAS ALIAS WCAS_CORE)
+
+if(WCAS_IPC_SHARED)
+    set(WCAS_IPC_LIBRARY_TYPE SHARED)
+else()
+    set(WCAS_IPC_LIBRARY_TYPE STATIC)
+endif()
+add_library(wcas-ipc ${WCAS_IPC_LIBRARY_TYPE} src/SKL/WCAS/Private/IPC/POSIX/Protocol.cpp
+            src/SKL/WCAS/Private/IPC/POSIX/Server.cpp)
+set_target_properties(wcas-ipc PROPERTIES EXPORT_NAME IPC)
+target_include_directories(
+    wcas-ipc PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_link_libraries(wcas-ipc PUBLIC Boost::json Boost::system Threads::Threads)
+
+if(WCAS_SDM_SHARED)
+    set(WCAS_SDM_LIBRARY_TYPE SHARED)
+else()
+    set(WCAS_SDM_LIBRARY_TYPE STATIC)
+endif()
+add_library(wcas-sdm ${WCAS_SDM_LIBRARY_TYPE} src/SKL/WCAS/Private/SDM/POSIX/Channel.cpp)
+set_target_properties(wcas-sdm PROPERTIES EXPORT_NAME SDM)
+set_target_properties(
+    WCAS_CORE wcas-ipc wcas-sdm
+    PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib" LIBRARY_OUTPUT_DIRECTORY
+               "${CMAKE_CURRENT_BINARY_DIR}/lib" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib")
+target_include_directories(
+    wcas-sdm PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_link_libraries(wcas-sdm PUBLIC Boost::system Threads::Threads)
+
+target_compile_definitions(WCAS_CORE PRIVATE WCAS_BUILDING_LIBRARY=1)
+target_include_directories(
+    WCAS_CORE PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_include_directories(WCAS_CORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(
+    WCAS_CORE
+    PUBLIC ${OpenCV_LIBS} fmt::fmt $<BUILD_INTERFACE:ABIX::runtime> $<BUILD_INTERFACE:${WCAS_EPCD_TARGETS}>
+    PRIVATE
+        Boost::filesystem
+        Boost::system
+        PkgConfig::WAYLAND
+        PkgConfig::XKBCOMMON
+        PkgConfig::XCB
+        PkgConfig::VULKAN
+        PkgConfig::LIBURING
+        PkgConfig::PCRE2
+        PkgConfig::DRMTAP_LIBDRM)
+target_link_libraries(WCAS_CORE PRIVATE libdrmtap::drmtap)
+target_compile_definitions(WCAS_CORE PRIVATE WCAS_HAVE_DRMTAP=1)
+
+if(XTST_FOUND)
+    target_compile_definitions(WCAS_CORE PRIVATE WCAS_HAVE_XTEST=1)
+    target_link_libraries(WCAS_CORE PRIVATE PkgConfig::XTST)
+endif()
+if(EGL_FOUND AND GLESV2_FOUND AND GBM_FOUND)
+    target_compile_definitions(WCAS_CORE PRIVATE WCAS_HAVE_EGL=1)
+    target_link_libraries(WCAS_CORE PRIVATE PkgConfig::EGL PkgConfig::GLESV2 PkgConfig::GBM)
 endif()
 if(WCAS_DRMTAP_FETCHED)
-    set_property(
-        TARGET WCAS
-        APPEND
-        PROPERTY BUILD_RPATH "${DRMTAP_BUILD_DIR}")
+    set_property(TARGET WCAS_CORE APPEND PROPERTY BUILD_RPATH "${DRMTAP_BUILD_DIR}")
 endif()
 
 # cmdly is the line editor behind the interactive console of the test harness.
@@ -267,83 +321,49 @@ if(NOT WCAS_CMDLY_TARGET)
     message(FATAL_ERROR "cmdly was not found or fetched")
 endif()
 
-add_executable(wcas-example main.cpp)
-target_link_libraries(wcas-example PRIVATE WCAS::WCAS)
-add_executable(proton-inject proton-inject.cpp src/SKL/WCAS/Private/Harness/ProfileConfig.cpp)
-target_link_libraries(proton-inject PRIVATE WCAS::WCAS wcas-ipc wcas-sdm Boost::program_options
-                                             ${WCAS_CMDLY_TARGET} tomlplusplus::tomlplusplus)
-add_executable(wcasctl tools/wcasctl.cpp)
-target_link_libraries(wcasctl PRIVATE wcas-ipc wcas-sdm)
-install(TARGETS wcasctl RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-
-if(BUILD_TESTING)
-    # 辅助函数：注册一个测试可执行文件并加入 CTest。 用法：wcas_add_test(<名称> <源文件> [LIBS <额外链接库>...]) <名称>     → target 名 = wcas-<名称>，测试名同样
-    # <源文件>   → 该测试的主源文件路径 LIBS ...   → 除 WCAS::WCAS 之外需要额外链接的库
-    function(wcas_add_test name source)
-        cmake_parse_arguments(TEST "" "" "LIBS" ${ARGN})
-
-        set(target "wcas-${name}")
-        add_executable(${target} ${source})
-        target_link_libraries(${target} PRIVATE WCAS::WCAS ${TEST_LIBS})
-        target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-        target_compile_options(${target} PRIVATE -UNDEBUG)
-        add_test(NAME ${target} COMMAND ${target})
-    endfunction()
-
-    # ---- TOML launch profile parser ----
-    add_executable(wcas-profile-config tests/profile_config.cpp src/SKL/WCAS/Private/Harness/ProfileConfig.cpp)
-    target_link_libraries(wcas-profile-config PRIVATE tomlplusplus::tomlplusplus)
-    target_include_directories(wcas-profile-config PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_compile_options(wcas-profile-config PRIVATE -UNDEBUG)
-    add_test(NAME wcas-profile-config COMMAND wcas-profile-config)
-
-    # ---- 常规单元/接口测试 ----
-    wcas_add_test(unit-tests tests/unit.cpp)
-    wcas_add_test(ipc-protocol tests/ipc_protocol.cpp LIBS wcas-ipc)
-    wcas_add_test(ipc-server tests/ipc_server.cpp LIBS wcas-ipc)
-    wcas_add_test(sdm-channel tests/sdm_channel.cpp LIBS wcas-sdm)
-    wcas_add_test(controller-interface tests/controller_interface.cpp)
-    wcas_add_test(capture-interface tests/capture_interface.cpp)
-    wcas_add_test(window-interface tests/window_interface.cpp)
-    wcas_add_test(frame-bus tests/frame_bus.cpp)
-    wcas_add_test(frame-pump tests/frame_pump.cpp)
-    wcas_add_test(dmabuf-decoder-interface tests/dmabuf_decoder.cpp)
-    wcas_add_test(process-host tests/process_host.cpp)
-    wcas_add_test(focus-backend tests/focus_backend.cpp)
-    wcas_add_test(health-monitor tests/health_monitor.cpp)
-    wcas_add_test(target-selector tests/target_selector.cpp)
-    wcas_add_test(transport-interface tests/transport_interface.cpp)
-    wcas_add_test(x11-input tests/x11_input.cpp)
-    wcas_add_test(launch-strategy tests/launch_strategy.cpp)
-    wcas_add_test(capture-runtime tests/capture_runtime.cpp)
-    wcas_add_test(runtime-bindings tests/runtime_bindings.cpp)
-    wcas_add_test(proxy-integration tests/proxy_integration.cpp)
-    wcas_add_test(dmabuf-capture tests/dmabuf_capture.cpp)
-    wcas_add_test(capture-scheduler tests/capture_scheduler.cpp)
-    wcas_add_test(capture-pipeline tests/capture_pipeline.cpp)
-    wcas_add_test(window-geometry tests/window_geometry.cpp)
-    wcas_add_test(kms-capture tests/kms_capture.cpp)
-    wcas_add_test(dmabuf-probe tests/dmabuf_probe.cpp)
-    wcas_add_test(x11-capture tests/x11_capture.cpp)
-    wcas_add_test(xwayland-bridge tests/xwayland_bridge.cpp)
-
-    # ---- 额外链接库的测试 ----
-    wcas_add_test(input-injection tests/input_injection.cpp LIBS PkgConfig::XKBCOMMON)
-    wcas_add_test(xwayland-fallback tests/xwayland_fallback.cpp LIBS PkgConfig::WAYLAND)
-
-    # ---- 脚本型冒烟测试（保留原样）----
-    add_test(NAME wcas-cli-smoke COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_smoke.sh $<TARGET_FILE:proton-inject>)
-
-    # ---- 条件编译/链接（针对已存在的 target 二次追加）----
-    if(GBM_FOUND)
-        target_compile_definitions(wcas-dmabuf-capture PRIVATE WCAS_HAVE_GBM=1)
-        target_link_libraries(wcas-dmabuf-capture PRIVATE PkgConfig::GBM)
-    endif()
+if(WCAS_BUILD_TOOLS)
+    add_subdirectory(tools)
 endif()
-install(TARGETS WCAS LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(DIRECTORY include/SKL DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+if(WCAS_BUILD_VK_LAYER)
+    find_package(Vulkan REQUIRED)
+    add_subdirectory(experimental/vk-capture)
+endif()
+
+if(WCAS_BUILD_TEST_DEMOS)
+    add_subdirectory(demos/game)
+endif()
+
+if(WCAS_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
+install(
+    TARGETS WCAS_CORE wcas-ipc wcas-sdm
+    EXPORT wcasTargets
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+set(WCAS_INSTALL_CMAKEDIR "${CMAKE_INSTALL_LIBDIR}/cmake/wcas"
+    CACHE STRING "Install directory for the wcas CMake package")
+install(EXPORT wcasTargets FILE wcas-targets.cmake NAMESPACE WCAS:: DESTINATION ${WCAS_INSTALL_CMAKEDIR})
+configure_package_config_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/wcas-config.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/wcas-config.cmake
+    INSTALL_DESTINATION ${WCAS_INSTALL_CMAKEDIR})
+write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/wcas-config-version.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion)
+install(
+    FILES ${CMAKE_CURRENT_BINARY_DIR}/wcas-config.cmake ${CMAKE_CURRENT_BINARY_DIR}/wcas-config-version.cmake
+    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/Findlibdrmtap.cmake DESTINATION ${WCAS_INSTALL_CMAKEDIR})
+# Private implementation headers (Geometry/Capture/Harness/Proxy/...) are not
+# part of the public contract and must not be installed.
+install(DIRECTORY include/SKL DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} PATTERN "Private" EXCLUDE)
 # WCAS public headers include SKL/ABIX/...; ABIX itself is not installed into this prefix (the fetched dependency is
-# built runtime-only for WCAS). Consumers must provide ABIX themselves, e.g. find_package(ABIX 0.2.3 CONFIG REQUIRED).
+# built runtime-only for WCAS). Consumers must provide ABIX themselves, e.g. find_package(ABIX 0.4.0 CONFIG REQUIRED).
 if(WCAS_DRMTAP_FETCHED)
     install(
         DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/libdrmtap-prefix/lib/"

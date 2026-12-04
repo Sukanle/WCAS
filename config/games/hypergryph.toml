@@ -1,0 +1,56 @@
+# WCAS launch profiles
+#
+# The launcher/game commands below use the host filesystem. Paths may start
+# with `~`; WCAS expands it before handing the command to Wine/Proton.
+# Single-quoted TOML strings are used so Windows-style backslashes do not need
+# escaping.
+
+version = 1
+default = "hypergryph-launcher"
+
+# Optional host-side DMA-BUF decoder for every profile:
+#   "auto" (default) | "vulkan"/"vk" | "egl"/"gl"
+# Per-profile `dmabuf_backend = "..."` overrides this value.
+# dmabuf_backend = "auto"
+
+[env]
+WINEPREFIX = '~/Games/hypergryph'
+PROTONPATH = '~/.local/share/Steam/compatibilitytools.d/DW-Proton Latest'
+
+[[profiles]]
+id = "hypergryph-launcher"
+target = "Hypergryph Launcher"
+type = "launcher"
+mode = "umu" # umu-run + Proton
+transport = "wayland" # native Wayland works with WineD3D; use "xwayland" only if OpenGL fails
+graphics = "opengl" # launcher WineD3D; native-Vulkan games stay on Vulkan
+# Advanced per-exe / custom Proton wrapper setup: see docs/ADVANCED.md.
+command = '~/Games/hypergryph/drive_c/Program Files/Hypergryph Launcher/Launcher.exe'
+
+[[profiles]]
+id = "arknights"
+target = "Arknights"
+type = "game"
+mode = "umu"
+transport = "wayland"
+graphics = "opengl" # WineD3D
+command = '~/Games/hypergryph/drive_c/Program Files/Hypergryph Launcher/games/Arknights/Arknights.exe'
+match = 'Arknights.exe|PlatformProcess.exe'
+
+# Arknights does not need the official launcher at runtime, but keeping the
+# dependency documents which installation supplies the game files.
+dependencies = ["hypergryph-launcher"]
+
+[[profiles]]
+id = "endfield"
+target = "Arknights: Endfield"
+type = "game"
+mode = "umu"
+transport = "wayland"
+# native Vulkan; disable "强制 DX11" if the launcher auto-starts the game
+graphics = "vulkan"
+command = '~/Games/hypergryph/drive_c/Program Files/Hypergryph Launcher/games/Arknights Endfield/Endfield.exe'
+match = 'Endfield.exe|PlatformProcess.exe'
+# Endfield checks that its direct parent is Games.exe
+launch = "parent-spoof"
+dependencies = ["hypergryph-launcher"]

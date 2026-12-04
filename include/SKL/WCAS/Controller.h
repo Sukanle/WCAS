@@ -7,10 +7,10 @@
 #include <memory>
 #include <string>
 
+#include "SKL/ABIX/Interface/Declaration.h"
+
 #include "SKL/WCAS/API.h"
 #include "SKL/WCAS/Types.h"
-
-#include "SKL/ABIX/Interface/Declaration.h"
 
 namespace skl::wcas {
 
@@ -102,6 +102,9 @@ public:
 
     [[nodiscard]] bool valid() const noexcept;
     [[nodiscard]] bool has_pointer() const noexcept;
+    /// Whether relative_move can use a native relative-pointer object.
+    /// X11 returns true because XTest handles relative motion itself.
+    [[nodiscard]] bool has_relative_pointer() const noexcept;
     [[nodiscard]] bool has_keyboard() const noexcept;
     [[nodiscard]] bool has_gamepad() const noexcept;
 
@@ -119,12 +122,30 @@ public:
     [[nodiscard]] result<void> scroll(cv::Point2d pos, cv::Point dpos) const;
     [[nodiscard]] result<void> abs_drag(cv::Point2d from, cv::Point2d to) const;
     [[nodiscard]] result<void> rel_drag(cv::Point2d from, cv::Point2d to) const;
+    /// Buttonless relative pointer motion. This does not move the absolute
+    /// cursor; pointer-locked applications consume it as a camera delta.
+    [[nodiscard]] result<void> relative_move(cv::Point2d delta) const;
     /// Press, hold for `hold`, move to `to`, then release. A zero hold behaves
     /// like `abs_drag`.
     [[nodiscard]] result<void> press_drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const;
+    /// Move to `pos` and hold `button` until `pointer_up`.
+    [[nodiscard]] result<void> pointer_down(cv::Point2d pos, PointerButton button = PointerButton::left) const;
+    /// Release `button` previously pressed by `pointer_down`.
+    [[nodiscard]] result<void> pointer_up(PointerButton button = PointerButton::left) const;
+
+    /// Touch contact input. `contact` is the touch id; devices without wl_touch
+    /// return feature_not_implemented.
+    [[nodiscard]] result<void> touch_down(int32_t contact, cv::Point2d pos) const;
+    [[nodiscard]] result<void> touch_move(int32_t contact, cv::Point2d pos) const;
+    [[nodiscard]] result<void> touch_up(int32_t contact) const;
+    [[nodiscard]] bool has_touch() const noexcept;
 
     // KeyboardController
     [[nodiscard]] result<void> key(std::string combination, std::chrono::milliseconds hold) const;
+    /// Press `combination` and keep it held until `key_up`.
+    [[nodiscard]] result<void> key_down(std::string combination) const;
+    /// Release the keys pressed by the matching `key_down`.
+    [[nodiscard]] result<void> key_up(std::string combination) const;
     [[nodiscard]] result<void> type_text(std::string text) const;
 
     // GamepadController
