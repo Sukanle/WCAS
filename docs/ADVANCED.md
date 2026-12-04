@@ -575,7 +575,6 @@ demos/
 dependencies/              CMake 自动克隆的依赖源码（按仓库名分目录，除 README.md 外 git 忽略）
 scripts/
   repo/                    仓库维护脚本
-    install-hooks.py       安装本地 Git hooks
     reflow_markdown.py     Markdown 段落重排
     normalize_includes.py  C/C++ 包含块整理
   wcas/                    WCAS 启动与运行脚本
@@ -601,5 +600,4 @@ docs/                      项目文档（ADVANCED / CAPTURE / CLI / COMPATIBILI
                            SECURITY / STATUS）
 memory/                    设计计划、决策记录与历史归档
 .agents/                   仓库内 Agent / Skill 配置
-.githooks/                 本地 Git hooks
 ```
