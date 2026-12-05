@@ -72,7 +72,7 @@ WCAS 启动一个目标应用，并在它与合成器之间插入私有 Wayland 
 - 库：OpenCV（core/imgcodecs/imgproc）、Boost（filesystem/system/program_options）、fmt、toml++
 - 协议：libwayland（client + server）、xkbcommon、xcb + xcb-composite
 - XWayland 输入（可选）：X11 + Xtst（XTest）；缺失时 X11 输入 provider 保留但返回 `feature_not_implemented`
-- Interface：ABIX（`main` 最新稳定分支，提供 `SKL/ABIX` 契约与 MICS；默认 runtime-only 构建）
+- Interface：ABIX 0.5.0（提供 `SKL/ABIX` 契约与 MICS；默认 runtime-only 构建）
 - 错误与条件域：EPCD（依赖 ABIX；通过 `find_package` 复用同一 ABIX target）；WCAS 的 `result<T>` 直接使用 `skl::epcd::Result<T>`，失败身份为 `skl::epcd::Error`
 - CLI 行编辑：cmdly
 - DRM/KMS 辅助：libdrmtap（MIT）
@@ -143,7 +143,7 @@ ctest --test-dir build/Debug --output-on-failure
 
 > 始终使用**独立构建目录**。历史上曾因混用旧的构建产物误判“协议元数据损坏”。
 >
-> 默认以 runtime-only 方式构建自动获取的 ABIX，无需预装 LLVM/AMC 或 ABIX 包；若系统已有 ABIX ≥ 0.4.0 / EPCD ≥ 0.1 的 CMake 包，配置 `CMAKE_PREFIX_PATH` 后会自动优先使用已安装版本。
+> 默认以 runtime-only 方式构建自动获取的 ABIX，无需预装 LLVM/AMC 或 ABIX 包；若系统已有 ABIX ≥ 0.5.0 / EPCD ≥ 0.1 的 CMake 包，配置 `CMAKE_PREFIX_PATH` 后会自动优先使用已安装版本；WCAS 只使用 ABIX Interface 层，v0.5.0 的 loader 破坏式变化不影响其源码。
 
 ### 启动
 
