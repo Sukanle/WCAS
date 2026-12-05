@@ -6,8 +6,9 @@ find_dependency(Threads)
 find_dependency(Boost COMPONENTS filesystem system json CONFIG)
 find_dependency(OpenCV COMPONENTS core imgcodecs imgproc CONFIG)
 find_dependency(fmt CONFIG)
-# ABIX v0.5.0 changed the DLL loader API, not the Interface layer WCAS uses.
-find_dependency(ABIX 0.5.0 CONFIG COMPONENTS runtime)
+# ABIX v0.6.0 resets the runtime ABI and C ABI layout; WCAS only uses the
+# unchanged C++ Interface surface and must be rebuilt against the same revision.
+find_dependency(ABIX 0.6.0 CONFIG COMPONENTS runtime)
 find_dependency(EPCD 0.1 CONFIG COMPONENTS Core)
 find_package(EPCD 0.1 CONFIG QUIET COMPONENTS Interface)
 

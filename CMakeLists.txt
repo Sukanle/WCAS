@@ -363,7 +363,7 @@ install(
 # part of the public contract and must not be installed.
 install(DIRECTORY include/SKL DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} PATTERN "Private" EXCLUDE)
 # WCAS public headers include SKL/ABIX/...; ABIX itself is not installed into this prefix (the fetched dependency is
-# built runtime-only for WCAS). Consumers must provide ABIX themselves, e.g. find_package(ABIX 0.5.0 CONFIG REQUIRED).
+# built runtime-only for WCAS). Consumers must provide ABIX themselves, e.g. find_package(ABIX 0.6.0 CONFIG REQUIRED).
 if(WCAS_DRMTAP_FETCHED)
     install(
         DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/libdrmtap-prefix/lib/"

@@ -38,7 +38,11 @@ include(FetchContent)
 # Repositories are cache variables so CI/offline builds can override them
 # (for example with a local checkout or an HTTPS mirror).
 set(WCAS_ABIX_REPOSITORY "https://github.com/Sukanle/ABIX.git" CACHE STRING "ABIX Git repository")
-set(WCAS_ABIX_TAG "v0.5.0" CACHE STRING "ABIX Git tag or branch")
+# ABIX 0.6.0 is the breaking release: packed internal ABIs, runtime soname .so.3,
+# the CABI/ header reorg and the extensible LoadOptions layout. The v0.6.0 tag is
+# not published yet, so the default follows main until it is; override with
+# -DWCAS_ABIX_TAG=v0.6.0 once the release tag exists.
+set(WCAS_ABIX_TAG "main" CACHE STRING "ABIX Git tag or branch")
 set(WCAS_EPCD_REPOSITORY "https://github.com/Sukanle/EPCD.git" CACHE STRING "EPCD Git repository")
 set(WCAS_EPCD_TAG "main" CACHE STRING "EPCD Git tag or branch")
 set(WCAS_CMDLY_REPOSITORY "https://github.com/Sukanle/cmdly.git" CACHE STRING "cmdly Git repository")
@@ -81,11 +85,13 @@ endif()
 # ABIX: header-only runtime (plus MICS); prefer an installed package, otherwise
 # clone the repository and build it runtime-only.
 #
-# ABIX 0.5.0 breaks the DLL loader API (LoadOptions, find_symbol, resolve_raw,
-# RawFunction/RawPointer), but WCAS only consumes the Interface layer, which is
-# unchanged.
+# ABIX 0.6.0 resets the internal ABI versions, moves the runtime soname to
+# .so.3, reorganizes the C ABI under CABI/ and makes LoadOptions extensible.
+# WCAS only consumes the C++ Interface layer, whose source surface is unchanged,
+# but every WCAS/ABIX binary must be rebuilt against the same ABIX/MICS revision;
+# old .so.2 descriptors and providers cannot be mixed with this build.
 # ---------------------------------------------------------------------------
-find_package(ABIX 0.5.0 CONFIG QUIET COMPONENTS runtime)
+find_package(ABIX 0.6.0 CONFIG QUIET COMPONENTS runtime)
 if(NOT ABIX_FOUND AND NOT TARGET ABIX::runtime)
     set(ABIX_BUILD_RUNTIME_ONLY ON CACHE BOOL "Build only the header-only ABIX runtime" FORCE)
     set(ABIX_INSTALL OFF CACHE BOOL "Do not generate ABIX install rules" FORCE)
