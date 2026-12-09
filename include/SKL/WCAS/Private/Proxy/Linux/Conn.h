@@ -2,12 +2,14 @@
 
 #include <stdint.h>
 
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
-#include <atomic>
-#include <array>
 #include <utility>
 #include <vector>
 
@@ -214,10 +216,25 @@ struct ConnState {
     /// The selected capture backend, mirroring the public `CaptureKind`
     /// enum order: 0=client_buffer, 1=kms, 2=shm, 3=dmabuf.
     std::atomic<int> capture_backend{0};
-    /// When true the event loop runs the periodic background capture
-    /// scheduler; callers then read `pre_captured_frame` instead of
-    /// blocking on a synchronous capture.
-    std::atomic<bool> background_capture{false};
+    /// When true the capture worker may serve DMA-BUF frames asynchronously.
+    /// It stays parked until a caller sets `capture_requested`; there is no
+    /// periodic capture timer, so an idle session performs no pixel work.
+    std::atomic<bool> async_capture{false};
+    /// One pending asynchronous capture request. `capture()` sets it, the
+    /// worker clears it after publishing a snapshot (or deciding there is no
+    /// DMA-BUF frame to capture).
+    std::atomic<bool> capture_requested{false};
+    /// The worker reactor's eventfd, or -1 before the worker starts. Writing
+    /// to it wakes the idle worker; a closed fd simply falls back to the
+    /// synchronous path.
+    std::atomic<int> capture_wake_fd{-1};
+    /// Serializes request+wait pairs so at most one asynchronous capture is in
+    /// flight per session.
+    std::mutex capture_request_mutex;
+    /// Guards `pre_captured_frame` and backs `capture_cv`.
+    std::mutex capture_mutex;
+    /// Wakes `capture()` when the worker publishes or abandons a request.
+    std::condition_variable capture_cv;
 
     std::unordered_map<uint32_t, std::string> object_roles;
     std::unordered_map<uint32_t, Role> object_role_enum;
@@ -328,6 +345,13 @@ private:
 bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image);
 bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image,
     std::shared_ptr<const native_buf::NativeBuf> *surface = nullptr, std::string *backend = nullptr);
+/// Queue one asynchronous capture. Returns false when the capture worker is
+/// unavailable, in which case the caller must use the synchronous path.
+bool request_async_capture(const std::shared_ptr<ConnState> &state);
+/// Wait for the one-shot asynchronous snapshot. A timeout clears the request
+/// and returns nullopt so the caller can fall back without blocking forever.
+optional<CaptureSnapshot> wait_for_async_capture(
+    const std::shared_ptr<ConnState> &state, std::chrono::milliseconds timeout);
 /// Ratio between a surface's buffer pixels (what capture returns) and its
 /// surface-local (logical) pixels used by wl_pointer. 1.0 when unknown.
 double input_scale(const std::shared_ptr<ConnState> &state, uint32_t surface_id);

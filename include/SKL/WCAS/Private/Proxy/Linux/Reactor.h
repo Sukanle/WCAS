@@ -46,6 +46,9 @@ public:
     /// events (0 on timeout) or -1 on error.
     int wait(std::vector<ReactorEvent> &events, int timeout_ms);
     void notify();
+    /// eventfd used by `notify()`. Writing to it from another thread wakes
+    /// `wait()`; callers must stop using it before the reactor is destroyed.
+    [[nodiscard]] int notify_fd() const { return notify_fd_; }
 
 private:
     int epoll_fd_ = -1;

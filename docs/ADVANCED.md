@@ -405,8 +405,8 @@ socket 默认位于 `$XDG_RUNTIME_DIR/wcas/<pid>.sock`，`latest` 指向最近�
 截图有两种数据面：
 
 - `capture`：PNG + base64，适合低频 OCR；
-- `capture-sdm`：返回共享内存 channel，客户端直接读取 raw BGR/BGRA，避免 PNG/base64 和 UDS 像素传输；帧带 `width/height/stride/format`，由客户端按 stride 解析。
-- `frames-subscribe`：后台定时捕获并持续写入同一 ring；`frames-status` 返回 `running/attempts/writes/errors` 与最新 `seq`，MAA 可自行 `wait_for_frame`。
+- `capture-sdm`：按需采集一帧并返回共享内存 channel，客户端直接读取 raw BGR/BGRA，避免 PNG/base64 和 UDS 像素传输；帧带 `width/height/stride/format`，由客户端按 stride 解析。没有截图请求时 WCAS 保持空闲。
+- `frames-subscribe`：显式视频流订阅，后台按 FPS 持续捕获并写入同一 ring；`frames-status` 返回 `running/attempts/writes/errors` 与最新 `seq`。它只适合确实需要连续帧的场景，MaaFramework 这类截图驱动控制器应使用 `capture-sdm`，否则空闲时也会持续做 GPU 回读和像素拷贝。
 
 XWayland bridge 的合成器窗口不再固定显示为 `org.freedesktop.Xwayland` / `Xwayland on :N`。WCAS 会把 Xwayland 根 toplevel 的 app_id/title 改写为目标可执行文件名：
 

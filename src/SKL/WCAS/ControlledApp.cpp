@@ -219,7 +219,7 @@ void ControlledApp::set_capture_backend(CaptureKind backend) {
                         || backend == CaptureKind::KMS;
     _impl->session->backend_unsupported = !supported;
     _impl->session->capture_backend = static_cast<int32_t>(backend);
-    _impl->session->background_capture = supported && backend == CaptureKind::DMABUF;
+    _impl->session->async_capture = supported && backend == CaptureKind::DMABUF;
 }
 void ControlledApp::set_capture_target(CaptureTarget target) {
     if (!_impl) return;

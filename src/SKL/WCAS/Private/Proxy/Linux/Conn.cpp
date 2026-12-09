@@ -1417,6 +1417,37 @@ bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image,
     return true;
 }
 
+bool request_async_capture(const std::shared_ptr<ConnState> &state) {
+    if (!state || !state->async_capture.load(std::memory_order_acquire)) return false;
+    state->capture_requested.store(true, std::memory_order_release);
+    const int fd = state->capture_wake_fd.load(std::memory_order_acquire);
+    if (fd >= 0) {
+        const uint64_t one = 1;
+        if (::write(fd, &one, sizeof(one)) == static_cast<ssize_t>(sizeof(one))) return true;
+    }
+    state->capture_requested.store(false, std::memory_order_release);
+    return false;
+}
+
+optional<CaptureSnapshot> wait_for_async_capture(
+    const std::shared_ptr<ConnState> &state, std::chrono::milliseconds timeout) {
+    if (!state) return std::nullopt;
+    std::unique_lock lock(state->capture_mutex);
+    const bool ready = state->capture_cv.wait_for(lock, timeout, [&state] {
+        return state->pre_captured_frame.has_value() || !state->capture_requested.load(std::memory_order_acquire);
+    });
+    if (!ready || !state->pre_captured_frame.has_value()) {
+        // Do not leave a late frame behind for the next caller to consume as
+        // if it belonged to that request.
+        state->capture_requested.store(false, std::memory_order_release);
+        state->pre_captured_frame.reset();
+        return std::nullopt;
+    }
+    auto result = std::move(state->pre_captured_frame);
+    state->pre_captured_frame.reset();
+    return result;
+}
+
 void set_capture_target(
     const std::shared_ptr<ConnState> &state, optional<std::string> app_id, optional<std::string> title) {
     if (!state) return;
@@ -1672,46 +1703,63 @@ optional<CaptureJob> make_capture_job(const std::shared_ptr<ConnState> &state) {
     return job;
 }
 
-/// Runs the background capture pipeline (periodic timer + slot scheduler + GPU
+/// Runs the asynchronous capture pipeline (slot scheduler + GPU
 /// import/copy/readback) on its own thread with its own reactor. The Wayland
 /// forwarding loop must never block on a GPU import/readback: during heavy GPU
 /// work (e.g. a game loading) those stall frame callbacks (`wl_callback.done`)
 /// and buffer releases, freezing the app on its last presented frame.
+///
+/// The worker is demand-driven. It parks in `Reactor::wait()` until a caller
+/// writes the capture eventfd; there is no periodic timer, so a session that
+/// never asks for a screenshot does no pixel work at all. While a request is
+/// pending it uses a short timeout to retry when all slots were busy.
 void capture_worker_loop(const std::shared_ptr<ConnState> &state) {
     Reactor reactor;
     CaptureScheduler scheduler;
     if (!reactor.valid()) return;
-    bool timer_started = false;
+    state->capture_wake_fd.store(reactor.notify_fd(), std::memory_order_release);
+
     while (!state->stop.load()) {
-        // Started lazily: the caller sets the capture backend after launch()
-        // returns, i.e. after this loop has already begun.
-        if (!timer_started && state->background_capture.load()) {
-            timer_started = reactor.start_timer(100);
-            debug_trace(DebugCategory::Capture, "capture worker: timer started");
-        }
-
+        const bool pending = state->capture_requested.load(std::memory_order_acquire);
+        const int timeout = pending ? 5 : -1;
         std::vector<ReactorEvent> events;
-        if (reactor.wait(events, 200) < 0) break;
+        if (reactor.wait(events, timeout) < 0) break;
 
-        bool capture_timer = false;
         std::vector<int> sync_slots;
         for (const auto &event : events) {
-            if (event.key == key_capture_timer)
-                capture_timer = true;
-            else if (event.key >= key_sync_file_base && event.key < key_sync_file_base + 16)
+            if (event.key >= key_sync_file_base && event.key < key_sync_file_base + 16)
                 sync_slots.push_back(static_cast<int>(event.key - key_sync_file_base));
         }
-        if (capture_timer && scheduler.valid() && scheduler.has_free_slot()) {
-            if (auto job = make_capture_job(state)) scheduler.on_timer_tick(std::move(*job), reactor);
+
+        const bool requested_now = state->capture_requested.load(std::memory_order_acquire);
+        if (requested_now && scheduler.valid() && scheduler.has_free_slot()) {
+            if (auto job = make_capture_job(state)) {
+                (void)scheduler.on_timer_tick(std::move(*job), reactor);
+            } else {
+                // No committed DMA-BUF frame: let the caller fall back to the
+                // synchronous SHM/compositor path instead of waiting.
+                state->capture_requested.store(false, std::memory_order_release);
+                state->capture_cv.notify_all();
+            }
         }
         for (const int slot : sync_slots)
             scheduler.on_sync_ready(slot);
         scheduler.check_timeouts();
         if (auto snapshot = scheduler.take_latest_snapshot()) {
-            std::lock_guard lock(state->data_mutex);
-            state->pre_captured_frame = std::move(*snapshot);
+            if (state->capture_requested.load(std::memory_order_acquire)) {
+                {
+                    std::lock_guard lock(state->capture_mutex);
+                    state->pre_captured_frame = std::move(*snapshot);
+                }
+                state->capture_requested.store(false, std::memory_order_release);
+                state->capture_cv.notify_all();
+            }
         }
     }
+
+    state->capture_wake_fd.store(-1, std::memory_order_release);
+    state->capture_requested.store(false, std::memory_order_release);
+    state->capture_cv.notify_all();
 }
 
 }   // namespace
@@ -1758,7 +1806,12 @@ void Connection::run() {
     }
 
     // Stop the capture worker and join it before tearing down the state it reads.
+    // The worker parks in epoll_wait(-1) while idle, so wake it explicitly.
     _state->stop = true;
+    if (const int fd = _state->capture_wake_fd.load(std::memory_order_acquire); fd >= 0) {
+        const uint64_t one = 1;
+        (void)::write(fd, &one, sizeof(one));
+    }
     if (capture_thread.joinable()) capture_thread.join();
 
     for (const auto fd : app_pending_fds)

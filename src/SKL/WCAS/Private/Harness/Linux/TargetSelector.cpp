@@ -90,7 +90,7 @@ public:
                                     || _state->backend == CaptureKind::KMS;
                 session->backend_unsupported = !supported;
                 session->capture_backend = static_cast<int32_t>(_state->backend);
-                session->background_capture = supported && _state->backend == CaptureKind::DMABUF;
+                session->async_capture = supported && _state->backend == CaptureKind::DMABUF;
                 return skl::epcd::Status::success();
             }
         }
@@ -135,7 +135,7 @@ public:
                                     || _state->backend == CaptureKind::KMS;
                 session->backend_unsupported = !supported;
                 session->capture_backend = static_cast<int32_t>(_state->backend);
-                session->background_capture = supported && _state->backend == CaptureKind::DMABUF;
+                session->async_capture = supported && _state->backend == CaptureKind::DMABUF;
                 return skl::epcd::Status::success();
             }
         }

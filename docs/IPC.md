@@ -92,7 +92,9 @@
 
 SDM 元数据字段：`running`, `attempts`, `writes`, `errors`, `channel`, `seq`, `slot_count`, `slot_bytes`，有帧时还有 `width`, `height`, `stride`, `format`（`bgr8`/`bgra8`）；已有采样时附带 `backend`（`VK`/`EGL`/`CPU` 等）。
 
-`capture` 返回 base64 编码的 PNG，适合单次截图；`backend` 是实际解码后端，DMA-BUF 路径会显示 `VK` 或 `EGL`，CPU 路径显示 `CPU`。连续采集用 `frames.subscribe` + 共享内存通道（`wcasctl capture-sdm` 会打开该通道）。
+`capture` 返回 base64 编码的 PNG，适合单次截图；`backend` 是实际解码后端，DMA-BUF 路径会显示 `VK` 或 `EGL`，CPU 路径显示 `CPU`。`capture_sdm` 只在请求时采集一帧，MaaFramework 这类截图驱动的控制器应使用它；没有截图请求时 WCAS 不执行像素采集。
+
+`frames.subscribe` 是显式视频流订阅，会按 `fps` 持续在后台采集并写入共享内存。它适合确实需要连续帧的场景，不应作为 MaaFramework 截图的默认路径：这会持续产生 GPU 回读和共享内存拷贝，即使上层没有消费新帧。
 
 SDM 通道正常销毁时会自动 `shm_unlink`。WCAS 启动时还会扫描 `/dev/shm/wcas-sdm-*`，清理创建者 PID 已退出且属于当前用户的遗留段；因此即使 WCAS 被 `SIGKILL`，下一次启动也会回收共享内存。
 

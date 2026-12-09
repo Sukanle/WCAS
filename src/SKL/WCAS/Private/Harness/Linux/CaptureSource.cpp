@@ -1,5 +1,6 @@
 #include <stdint.h>
 
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -144,21 +145,24 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
     if (session->backend_unsupported.load()) return code(errc::feature_not_implemented);
 
     cv::Mat image;
-    {
-        // The background scheduler keeps the latest completed frame ready, so
-        // prefer it over a synchronous capture.
-        std::lock_guard lock(session->data_mutex);
-        if (session->pre_captured_frame.has_value()) {
-            image = session->pre_captured_frame->image.clone();
-            if (!image.empty()) {
-                _last_native = session->pre_captured_frame->surface;
-                _last_backend = session->pre_captured_frame->backend;
+    const auto backend = _state->backend;
+    if (backend == CaptureKind::DMABUF && session->async_capture.load(std::memory_order_acquire)) {
+        // MaaFramework-style consumers are screenshot-driven, not video-driven:
+        // queue exactly one frame for this request. The worker is parked while
+        // no request is pending, so an idle session has no capture cost.
+        std::lock_guard request_lock(session->capture_request_mutex);
+        if (proxy::linux::request_async_capture(session)) {
+            if (auto snapshot = proxy::linux::wait_for_async_capture(session, std::chrono::milliseconds(500))) {
+                image = std::move(snapshot->image);
+                if (!image.empty()) {
+                    _last_native = std::move(snapshot->surface);
+                    _last_backend = std::move(snapshot->backend);
+                    return cv::Mat{std::move(image)};
+                }
             }
         }
     }
-    if (!image.empty()) return cv::Mat{std::move(image)};
 
-    const auto backend = _state->backend;
     if (backend == CaptureKind::KMS) {
         auto frame = kms_screen(std::nullopt);
         if (!frame.has_value()) return code(errc::frame_capture_failed);

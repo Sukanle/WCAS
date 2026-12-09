@@ -2,9 +2,9 @@
 //
 // The unit section pins the three-slot lifecycle, latest-frame selection and
 // the all-slots-busy drop policy with a memfd stand-in for a DMA-BUF. The
-// integration section drives the proxy event loop so its periodic timer feeds
-// the scheduler and publishes the latest frame into ConnState, which capture()
-// then returns to the caller.
+// integration section drives the proxy event loop so an explicit capture request
+// feeds the scheduler and publishes exactly one frame into ConnState, which
+// capture() then returns to the caller.
 
 #include <assert.h>
 #include <stdint.h>
@@ -263,8 +263,9 @@ void run() {
     int app_fd = fake.app[1];
     int compositor_fd = fake.compositor[1];
     fake.state->client_fd = app_fd;
-    // Ask the event loop to run the background capture scheduler.
-    fake.state->background_capture = true;
+    // Enable the asynchronous pipeline, but do not request a frame yet:
+    // without a request the worker must stay idle.
+    fake.state->async_capture = true;
     fake.state->capture_backend = 3;   // dmabuf
     const auto &state = fake.state;
 
@@ -333,25 +334,28 @@ void run() {
     send_message(app_fd, commit);
     receive(compositor_fd);
 
-    // Wait for the periodic timer to drive the scheduler.
-    bool published = false;
-    for (int i = 0; i < 300; ++i) {
-        {
-            std::lock_guard lock(state->data_mutex);
-            if (state->pre_captured_frame.has_value()) {
-                published = true;
-                break;
-            }
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    // There is no periodic timer: a committed frame alone must not trigger a
+    // capture. Wait long enough that the old 100 ms scheduler would have run.
+    std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    {
+        std::lock_guard lock(state->capture_mutex);
+        assert(!state->pre_captured_frame.has_value());
     }
-    assert(published);
 
-    std::lock_guard lock(state->data_mutex);
-    const auto &image = state->pre_captured_frame->image;
-    assert(state->pre_captured_frame->surface);
-    assert(state->pre_captured_frame->surface->valid());
-    assert(!state->pre_captured_frame->backend.empty());
+    // The worker may still be starting; retry until its eventfd is published,
+    // then wait for the one-shot result.
+    bool requested = false;
+    for (int i = 0; i < 100 && !requested; ++i) {
+        requested = skl::wcas::impl::proxy::linux::request_async_capture(state);
+        if (!requested) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    assert(requested);
+    const auto snapshot = skl::wcas::impl::proxy::linux::wait_for_async_capture(state, std::chrono::seconds(2));
+    assert(snapshot.has_value());
+    const auto &image = snapshot->image;
+    assert(snapshot->surface);
+    assert(snapshot->surface->valid());
+    assert(!snapshot->backend.empty());
     assert(image.rows == height && image.cols == width);
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {

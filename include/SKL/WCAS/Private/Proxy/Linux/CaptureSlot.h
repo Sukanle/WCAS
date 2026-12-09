@@ -1,11 +1,12 @@
 #pragma once
 
 #include <stdint.h>
-#include <unistd.h>
 
 #include <chrono>
 #include <memory>
 #include <utility>
+
+#include <unistd.h>
 
 #include <opencv2/core.hpp>
 
