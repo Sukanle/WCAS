@@ -15,7 +15,7 @@ default = "hypergryph-launcher"
 
 [env]
 WINEPREFIX = '~/Games/hypergryph'
-PROTONPATH = '~/.local/share/Steam/compatibilitytools.d/DW-Proton Latest'
+PROTONPATH = '~/.local/share/Steam/compatibilitytools.d/Proton-GE Latest'
 
 [[profiles]]
 id = "hypergryph-launcher"

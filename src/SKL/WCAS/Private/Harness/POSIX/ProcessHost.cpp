@@ -66,6 +66,14 @@ result<void> ProcessHost::spawn(const ProcessSpec &spec) {
             ::setenv("XDG_SESSION_TYPE", "x11", 1);
             ::unsetenv("WAYLAND_DISPLAY");
         } else {
+            // Force the native path even when the host session also exposes
+            // Xwayland. Wine/Proton otherwise prefers DISPLAY and renders the
+            // window as an X11 client, which never connects to the WCAS proxy.
+            // The X11 fallback branch below re-adds DISPLAY and WAYLAND is
+            // cleared there, so the two transports stay disjoint.
+            ::unsetenv("DISPLAY");
+            ::unsetenv("XAUTHORITY");
+            ::setenv("XDG_SESSION_TYPE", "wayland", 1);
             ::setenv("WAYLAND_DISPLAY", spec.wayland_socket.c_str(), 1);
             ::setenv("GDK_BACKEND", "wayland", 1);
             ::setenv("QT_QPA_PLATFORM", "wayland", 1);

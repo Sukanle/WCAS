@@ -54,6 +54,8 @@ WCAS 启动游戏进程，并把环境变量 `WAYLAND_DISPLAY` 指向私有 sock
 - `--transport`：`auto` / `wayland` / `xwayland`；
 - Lutris 用 `scripts/wcas/wcasrun-lutris.sh`。
 
+native Wayland 启动会清除子进程的 `DISPLAY` / `XAUTHORITY`，避免 Wine/Proton 在同时存在 Xwayland 的桌面上（例如 Denial）改用宿主的 X11 连接；XWayland 分支则会设置 WCAS bridge 的 `DISPLAY`。两种 transport 因此不会互相串线。
+
 XWayland bridge 在合成器中会以目标可执行文件命名，而不是固定的 `org.freedesktop.Xwayland` / `Xwayland on :N`：
 
 ```text

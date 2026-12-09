@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include <chrono>
 #include <thread>
@@ -27,6 +28,28 @@ int main() {
         }
         assert(exited);
         assert(!host.alive());
+    }
+
+    {
+        // Native launches must not leak the host's DISPLAY into Wine/Proton:
+        // otherwise Wine renders through Xwayland and never connects to the
+        // WCAS proxy.
+        assert(::setenv("DISPLAY", ":0", 1) == 0);
+        ProcessSpec spec;
+        spec.program = "/bin/sh";
+        spec.args = {"-c", "test -z \"$DISPLAY\" && test \"$WAYLAND_DISPLAY\" = wcas-test"};
+        spec.wayland_socket = "wcas-test";
+        spec.inherit_diagnostics = false;
+        ProcessHost host;
+        assert(host.spawn(spec).has_value());
+        bool exited = false;
+        for (int i = 0; i < 100 && !exited; ++i) {
+            exited = host.poll_exited();
+            if (!exited) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        assert(exited);
+        assert(host.exit_status() == 0);
+        ::unsetenv("DISPLAY");
     }
 
     {
