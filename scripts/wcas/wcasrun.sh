@@ -785,7 +785,11 @@ fi
 log "超时: Wayland=${NATIVE_TIMEOUT}s, XWayland=${FALLBACK_TIMEOUT}s, 内容=${CONTENT_TIMEOUT}s"
 log "桥尺寸: ${BRIDGE_WIDTH}x${BRIDGE_HEIGHT}"
 log "GPU 加速: $(if [[ "${GPU_ACCELERATED}" != "0" ]]; then echo 启用; else echo 禁用; fi)"
-log "图形 API: ${GRAPHICS_API} $(case "${GRAPHICS_API}" in dxvk) echo '(DXVK/VKD3D)' ;; vulkan) echo '(游戏原生 Vulkan)' ;; opengl) echo '(WineD3D)' ;; esac)"
+if [[ -n "${CONFIG_FILE}" ]]; then
+    log "图形 API: 由 profile 决定 (${PROFILE_ID:-default})"
+else
+    log "图形 API: ${GRAPHICS_API} $(case "${GRAPHICS_API}" in dxvk) echo '(DXVK/VKD3D)' ;; vulkan) echo '(游戏原生 Vulkan)' ;; opengl) echo '(WineD3D)' ;; esac)"
+fi
 log "启动通道: ${TRANSPORT}"
 log "截图后端: ${CAPTURE_BACKEND} $(case "${CAPTURE_BACKEND}" in client) echo '(客户端缓冲区缓存)' ;; kms) echo '(DRM/KMS 内核帧缓冲区)' ;; shm) echo '(wl_shm 共享内存)' ;; dmabuf) echo '(DMA-BUF GPU 缓冲区)' ;; esac)"
 # if ${DEBUG_MODE}; then log "调试模式: 启用 (${DEBUG_MODE})"; fi
