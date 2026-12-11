@@ -32,8 +32,11 @@ class Recorder {
 public:
     SinkStatus on_frame(const FrameView *view) {
         // view 只在本次回调期间有效
-        cv::Mat frame(view->height, view->width, CV_8UC3,
-            const_cast<uint8_t *>(view->data), view->stride);
+        Image frame(view->height, view->width, Image::Bgr8);
+        for (int32_t y = 0; y < view->height; ++y)
+            std::memcpy(frame.data() + static_cast<size_t>(y) * frame.step[0],
+                view->data + static_cast<size_t>(y) * view->stride,
+                static_cast<size_t>(view->width) * 3);
         // ...
         return SinkStatus::Accepted;
     }
@@ -104,7 +107,7 @@ struct SinkStats {
 - `data/width/height/stride/format/sequence/timestamp_ns` 只在 `on_frame` 回调期间有效；
 - 需要跨回调保存时，在回调返回前调用 `view->retain(view->owner)`，用完调用 `view->release(view->owner)`；
 - 不调用 `retain` 的 sink 必须在回调返回前完成拷贝或处理；
-- `FrameView` 的 `owner/retain/release` 由 `FrameBus` 提供，模块 sink 不能自行 `free()` 或持有 `cv::Mat`。
+- `FrameView` 的 `owner/retain/release` 由 `FrameBus` 提供，模块 sink 不能自行 `free()` 或持有 `Image`。
 
 ### 原生缓冲区
 

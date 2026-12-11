@@ -158,7 +158,7 @@ namespace WCAS_IMPL geometry { ... }
 2. `ControlledApp::Impl*` 依赖改为 `SessionContext`（已落地）；
 3. `surface_id` 假设改为 opaque `TargetId`（已落地）；
 4. `pid_t` / 进程组 / 信号收敛到 `ProcessHost` provider 内部（已落地）；
-5. `cv::Mat` / `std::string` 收敛为 POD `FrameView` + owner handle（`FrameView` 已落地，跨模块版本仍需 owner handle）；
+5. `Image` / `std::string` 收敛为 POD `FrameView` + owner handle（`FrameView` 已落地，跨模块版本仍需 owner handle）；
 6. 平台相关枚举收敛为 capability bits。
 
 ## 迁移状态

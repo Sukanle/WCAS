@@ -23,7 +23,7 @@ C++ 头（无 .h，如 memory、optional、string、vector）
 <空行>
 平台头（Windows、POSIX、macOS、Linux 等）
 <空行>
-第三方依赖（ABIX、Boost、OpenCV、fmt、SDL 等）
+第三方依赖（ABIX、Boost、fmt、SDL 等）
 <空行>
 WCAS 公开头
 <空行>
@@ -37,7 +37,7 @@ WCAS 私有头
 | C 语言头    | `<stdint.h>`、`<stddef.h>`、`<string.h>`、`<assert.h>`                                                                                                |
 | C++ 头      | `<algorithm>`、`<memory>`、`<optional>`、`<string>`、`<vector>`                                                                                       |
 | 平台头      | Windows：`<windows.h>`、`<winsock2.h>`；POSIX：`<unistd.h>`、`<pthread.h>`、`<sys/mman.h>`；macOS：`<mach/mach.h>`；Linux：`<linux/...>`、`<X11/...>` |
-| 第三方依赖  | `"SKL/ABIX/..."`、`"boost/..."`、`"opencv2/..."`、`"fmt/..."`、`"SDL3/..."`                                                                           |
+| 第三方依赖  | `"SKL/ABIX/..."`、`"boost/..."`、`"fmt/..."`、`"SDL3/..."`                                                                                            |
 | WCAS 公开头 | `"SKL/WCAS/API.h"`、`"SKL/WCAS/Controller.h"` 等非 `Private/` 路径                                                                                    |
 | WCAS 私有头 | `"SKL/WCAS/Private/..."`                                                                                                                              |
 
@@ -68,7 +68,7 @@ WCAS 私有头
 #include "SKL/ABIX/Model/ABI.h"
 #include "SKL/EPCD/Core/Result.h"
 #include "fmt/base.h"
-#include "opencv2/core.hpp"
+#include "SKL/WCAS/Image.h"
 
 #include "SKL/WCAS/API.h"
 #include "SKL/WCAS/Controller.h"

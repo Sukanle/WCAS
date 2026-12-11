@@ -380,7 +380,7 @@ skl::epcd::Error code(errc value) {
     return make_error(value);
 }
 
-result<cv::Mat> capture() {
+result<Image> capture() {
     if (!source) return code(errc::frame_capture_failed);
     return source->capture();
 }

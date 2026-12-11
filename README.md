@@ -69,7 +69,7 @@ WCAS 启动一个目标应用，并在它与合成器之间插入私有 Wayland 
 ### 依赖
 
 - 构建：CMake ≥ 3.20、Ninja、Python 3（构建期生成 wire 元数据）
-- 库：OpenCV（core/imgcodecs/imgproc）、Boost（filesystem/system/program_options）、fmt、toml++
+- 库：libpng、Boost（filesystem/system/program_options）、fmt、toml++
 - 协议：libwayland（client + server）、xkbcommon、xcb + xcb-composite
 - XWayland 输入（可选）：X11 + Xtst（XTest）；缺失时 X11 输入 provider 保留但返回 `feature_not_implemented`
 - Interface：ABIX 0.6.0（提供 `SKL/ABIX` 契约与 MICS；默认 runtime-only 构建）

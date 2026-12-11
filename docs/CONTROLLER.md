@@ -13,7 +13,7 @@ WCAS 的控制器不再通过继承或虚函数区分设备，而是把「能力
 ABIX 的 provider 是普通 C++ struct，不需要继承 `IController`，也不需要虚函数。键盘鼠标后端可以直接持有 `proxy::ConnState`，手柄后端可以持有设备 fd 或平台句柄；它们只在边界处提供「首参是对象句柄」的适配器：
 
 ```cpp
-result<void> km_move(const void *self, cv::Point2d pos);
+result<void> km_move(const void *self, Point2d pos);
 result<void> gp_button(const void *self, uint32_t button, bool pressed);
 ```
 
