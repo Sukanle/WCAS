@@ -1284,49 +1284,85 @@ Connection::~Connection() {
     if (_upstream_fd >= 0) ::close(_upstream_fd);
 }
 
+namespace {
+
+/// Collect the app_id/title of the toplevel that owns `sid`, walking subsurface
+/// parents. The visible content of a game often lives in a subsurface, which
+/// carries no toplevel object of its own.
+SurfaceMetadata inherited_metadata(const ConnState &state, uint32_t sid) {
+    for (int depth = 0; depth < 16 && sid != 0; ++depth) {
+        if (const auto top = state.surface_to_toplevel.find(sid); top != state.surface_to_toplevel.end()) {
+            if (const auto it = state.toplevels.find(top->second);
+                it != state.toplevels.end() && (it->second.app_id || it->second.title))
+                return SurfaceMetadata{it->second.app_id, it->second.title};
+        }
+        const auto parent = state.surface_to_parent_surface.find(sid);
+        if (parent == state.surface_to_parent_surface.end()) break;
+        sid = parent->second;
+    }
+    return {};
+}
+
+/// Pick the surface that best represents the current capture target. Prefer the
+/// input-routed surface, then the largest and most recently committed matching
+/// frame. Matching app_id/title through the parent chain matters: a game renders
+/// into a subsurface, while the toplevel that owns the metadata is often a 0x0
+/// shell. The size/recency tie-break avoids stale 1x1 probe or cursor surfaces.
+uint32_t capture_surface_id(const std::shared_ptr<ConnState> &state, bool dmabuf) {
+    const auto has_frame = [dmabuf](const SurfaceState &surf) {
+        return dmabuf ? static_cast<bool>(surf.committed_dmabuf_frame) : surf.committed_frame.has_value();
+    };
+    const auto area = [dmabuf](const SurfaceState &surf) -> int64_t {
+        if (dmabuf) {
+            if (!surf.committed_dmabuf_frame) return 0;
+            const auto &desc = surf.committed_dmabuf_frame->desc();
+            return static_cast<int64_t>(desc.width) * static_cast<int64_t>(desc.height);
+        }
+        if (!surf.committed_frame) return 0;
+        return static_cast<int64_t>(surf.committed_frame->width) * static_cast<int64_t>(surf.committed_frame->height);
+    };
+
+    const bool targeted = state->capture_app_id.has_value() || state->capture_title.has_value();
+    if (!targeted) {
+        const uint32_t input = target_surface(state);
+        if (const auto it = state->surfaces.find(input); it != state->surfaces.end() && has_frame(it->second))
+            return input;
+    }
+
+    uint32_t best = 0;
+    int64_t best_area = -1;
+    uint64_t best_seq = 0;
+    for (const auto &[sid, surf] : state->surfaces) {
+        if (!has_frame(surf)) continue;
+        if (targeted) {
+            const auto meta = inherited_metadata(*state, sid);
+            const bool app_match = !state->capture_app_id || (meta.app_id && *meta.app_id == *state->capture_app_id);
+            const bool title_match = !state->capture_title || (meta.title && *meta.title == *state->capture_title);
+            if (!app_match || !title_match) continue;
+        }
+        const int64_t current_area = area(surf);
+        if (best == 0 || current_area > best_area || (current_area == best_area && surf.last_commit_seq > best_seq)) {
+            best = sid;
+            best_area = current_area;
+            best_seq = surf.last_commit_seq;
+        }
+    }
+    return best;
+}
+
+}   // namespace
+
 bool capture_shm(const std::shared_ptr<ConnState> &state, Image &image) {
     if (!state) return false;
     if (state->backend_unsupported.load()) return false;
     std::lock_guard lock(state->data_mutex);
 
-    const RetainedShm *selected_frame = nullptr;
-    // With no explicit target, use the same surface input is routed to, so the
-    // captured image and the movement/cursor coordinate space agree (important
-    // with several windows/outputs).
-    if (!state->capture_app_id && !state->capture_title) {
-        const auto target = target_surface(state);
-        if (const auto it = state->surfaces.find(target);
-            it != state->surfaces.end() && it->second.committed_frame.has_value()) {
-            selected_frame = &*it->second.committed_frame;
-        }
-    }
-    for (const auto &[sid, surf] : state->surfaces) {
-        if (selected_frame) break;
-        if (!surf.committed_frame.has_value()) continue;
-        if (!state->capture_app_id && !state->capture_title) {
-            selected_frame = &*surf.committed_frame;
-            break;
-        }
-        // A capture target was requested: only an exact app_id/title match
-        // qualifies. Returning an unrelated surface's frame here would make
-        // the target silently meaningless.
-        const auto toplevel_id = state->surface_to_toplevel.find(sid);
-        if (toplevel_id == state->surface_to_toplevel.end()) continue;
-        const auto top = state->toplevels.find(toplevel_id->second);
-        if (top == state->toplevels.end()) continue;
-        const bool app_match =
-            !state->capture_app_id || (top->second.app_id && *top->second.app_id == *state->capture_app_id);
-        const bool title_match =
-            !state->capture_title || (top->second.title && *top->second.title == *state->capture_title);
-        if (app_match && title_match) {
-            selected_frame = &*surf.committed_frame;
-            break;
-        }
-    }
-    if (!selected_frame) return false;
+    const uint32_t selected_id = capture_surface_id(state, false);
+    if (selected_id == 0) return false;
+    const auto selected = state->surfaces.find(selected_id);
+    if (selected == state->surfaces.end() || !selected->second.committed_frame.has_value()) return false;
 
-
-    const auto &buffer = *selected_frame;
+    const auto &buffer = *selected->second.committed_frame;
     if (buffer.width <= 0
         || buffer.height <= 0
         || buffer.stride < buffer.width * 4
@@ -1372,37 +1408,11 @@ bool capture_dmabuf(const std::shared_ptr<ConnState> &state, Image &image,
     if (!state) return false;
     std::lock_guard lock(state->data_mutex);
 
-    std::shared_ptr<const native_buf::NativeBuf> selected;
-    // Mirror capture_shm: with no explicit target, use the input-routed surface
-    // so capture and the movement coordinate space stay consistent.
-    if (!state->capture_app_id && !state->capture_title) {
-        const auto target = target_surface(state);
-        if (const auto it = state->surfaces.find(target);
-            it != state->surfaces.end() && it->second.committed_dmabuf_frame) {
-            selected = it->second.committed_dmabuf_frame;
-        }
-    }
-    for (const auto &[sid, surf] : state->surfaces) {
-        if (selected) break;
-        if (!surf.committed_dmabuf_frame) continue;
-        if (!state->capture_app_id && !state->capture_title) {
-            selected = surf.committed_dmabuf_frame;
-            break;
-        }
-        const auto toplevel_id = state->surface_to_toplevel.find(sid);
-        if (toplevel_id == state->surface_to_toplevel.end()) continue;
-        const auto top = state->toplevels.find(toplevel_id->second);
-        if (top == state->toplevels.end()) continue;
-        const bool app_match =
-            !state->capture_app_id || (top->second.app_id && *top->second.app_id == *state->capture_app_id);
-        const bool title_match =
-            !state->capture_title || (top->second.title && *top->second.title == *state->capture_title);
-        if (app_match && title_match) {
-            selected = surf.committed_dmabuf_frame;
-            break;
-        }
-    }
-    if (!selected) return false;
+    const uint32_t selected_id = capture_surface_id(state, true);
+    if (selected_id == 0) return false;
+    const auto selected_it = state->surfaces.find(selected_id);
+    if (selected_it == state->surfaces.end() || !selected_it->second.committed_dmabuf_frame) return false;
+    std::shared_ptr<const native_buf::NativeBuf> selected = selected_it->second.committed_dmabuf_frame;
 
     // Use the unified capability table before attempting a multi-plane import.
     // Single-plane linear RGB still has the CPU mmap fallback even when Vulkan
@@ -1471,23 +1481,7 @@ std::vector<WindowInfo> list_windows(const std::shared_ptr<ConnState> &state) {
             return {it->second.committed_frame->width, it->second.committed_frame->height};
         return {0, 0};
     };
-    // Walk subsurface parents until we reach a surface that owns toplevel
-    // metadata. Games routinely put the visible window content in a subsurface
-    // so the rendering surface itself carries no app_id/title.
-    const auto inherited_from = [&state](uint32_t sid) -> SurfaceMetadata {
-        for (int depth = 0; depth < 16 && sid; ++depth) {
-            const auto top = state->surface_to_toplevel.find(sid);
-            if (top != state->surface_to_toplevel.end()) {
-                const auto it = state->toplevels.find(top->second);
-                if (it != state->toplevels.end() && (it->second.app_id || it->second.title))
-                    return SurfaceMetadata{it->second.app_id, it->second.title};
-            }
-            const auto parent = state->surface_to_parent_surface.find(sid);
-            if (parent == state->surface_to_parent_surface.end()) break;
-            sid = parent->second;
-        }
-        return {};
-    };
+    const auto inherited_from = [&state](uint32_t sid) -> SurfaceMetadata { return inherited_metadata(*state, sid); };
     // Same walk, but falling back to the last name recorded for any surface in
     // the parent chain whose toplevel has since been destroyed.
     const auto stored_from = [&state](uint32_t sid) -> SurfaceMetadata {
@@ -1680,14 +1674,11 @@ namespace {
 /// the NativeBuf, which owns the duplicated plane fds for as long as needed.
 optional<CaptureJob> make_capture_job(const std::shared_ptr<ConnState> &state) {
     std::lock_guard lock(state->data_mutex);
-    std::shared_ptr<const native_buf::NativeBuf> selected;
-    for (const auto &[sid, surf] : state->surfaces) {
-        if (surf.committed_dmabuf_frame) {
-            selected = surf.committed_dmabuf_frame;
-            break;
-        }
-    }
-    if (!selected) return std::nullopt;
+    const uint32_t selected_id = capture_surface_id(state, true);
+    if (selected_id == 0) return std::nullopt;
+    const auto selected_it = state->surfaces.find(selected_id);
+    if (selected_it == state->surfaces.end() || !selected_it->second.committed_dmabuf_frame) return std::nullopt;
+    std::shared_ptr<const native_buf::NativeBuf> selected = selected_it->second.committed_dmabuf_frame;
 
     const native_buf::NativeBufDesc &desc = selected->desc();
     if (desc.plane_count == 0) return std::nullopt;
