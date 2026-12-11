@@ -9,10 +9,10 @@
 #include <vector>
 
 #include <fmt/format.h>
-#include <opencv2/imgcodecs.hpp>
 
 #include "SKL/WCAS/Error.h"
 
+#include "SKL/WCAS/Private/Image/Png.h"
 #include "SKL/WCAS/Private/Capture/Linux/Compositor.h"
 #include "SKL/WCAS/Private/Capture/Fallback.h"
 #include "SKL/WCAS/Private/Geometry/Lookup.h"
@@ -42,15 +42,15 @@ std::string temp_path() {
     return "/tmp/wcas-capture.png";
 }
 
-cv::Mat decode_png_file(const std::string &path) {
-    cv::Mat image = cv::imread(path, cv::IMREAD_COLOR);
+Image decode_png_file(const std::string &path) {
+    auto decoded = image::read_png(path);
     ::remove(path.c_str());
-    return image;
+    return decoded ? std::move(decoded.value()) : Image{};
 }
 
 }   // namespace
 
-auto via_grim(optional<cv::Rect> rect) -> result<cv::Mat> {
+auto via_grim(optional<Rect> rect) -> result<Image> {
     const auto path = temp_path();
     std::string command = "grim -t png";
     if (rect.has_value()) command += fmt::format("-g {},{} {}x{}", rect->x, rect->y, rect->width, rect->height);
@@ -58,27 +58,27 @@ auto via_grim(optional<cv::Rect> rect) -> result<cv::Mat> {
     if (!run(command).has_value()) {
         return skl::wcas::from_std_errc(std::errc::io_error);
     }
-    cv::Mat image = decode_png_file(path);
+    Image image = decode_png_file(path);
     if (image.empty()) return skl::wcas::from_std_errc(std::errc::io_error);
     return image;
 }
 
-auto via_spectacle() -> result<cv::Mat> {
+auto via_spectacle() -> result<Image> {
     const auto path = temp_path();
     if (!run("spectacle -b -n -o \"" + path + "\" 2>/dev/null").has_value()) {
         return skl::wcas::from_std_errc(std::errc::io_error);
     }
-    cv::Mat image = decode_png_file(path);
+    Image image = decode_png_file(path);
     if (image.empty()) return skl::wcas::from_std_errc(std::errc::io_error);
     return image;
 }
 
-auto gnome_screenshot() -> result<cv::Mat> {
+auto gnome_screenshot() -> result<Image> {
     const auto path = temp_path();
     if (!run("gnome-screenshot -f \"" + path + "\" 2>/dev/null").has_value()) {
         return skl::wcas::from_std_errc(std::errc::io_error);
     }
-    cv::Mat image = decode_png_file(path);
+    Image image = decode_png_file(path);
     if (image.empty()) return skl::wcas::from_std_errc(std::errc::io_error);
     return image;
 }
@@ -87,17 +87,16 @@ auto compositor_backends() -> const std::vector<std::unique_ptr<ScreenBackend>> 
     static const auto backends = [] {
         std::vector<std::unique_ptr<ScreenBackend>> list;
         list.push_back(std::make_unique<FunctionBackend>("grim", &via_grim));
+        list.push_back(std::make_unique<FunctionBackend>("spectacle", [](optional<Rect>) { return via_spectacle(); }));
         list.push_back(
-            std::make_unique<FunctionBackend>("spectacle", [](optional<cv::Rect>) { return via_spectacle(); }));
-        list.push_back(std::make_unique<FunctionBackend>(
-            "gnome-screenshot", [](optional<cv::Rect>) { return gnome_screenshot(); }));
+            std::make_unique<FunctionBackend>("gnome-screenshot", [](optional<Rect>) { return gnome_screenshot(); }));
         return list;
     }();
     return backends;
 }
 
-auto compositor_screen(uint32_t pid) -> result<cv::Mat> {
-    optional<cv::Rect> geometry;
+auto compositor_screen(uint32_t pid) -> result<Image> {
+    optional<Rect> geometry;
     if (pid != 0) geometry = geometry::find_window(static_cast<int32_t>(pid));
     return capture_first(compositor_backends(), geometry);
 }

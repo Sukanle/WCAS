@@ -34,16 +34,16 @@ int main() {
     const std::string tree =
         "{\"name\": \"Game Window\", \"rect\": {\"x\": 100, \"y\": 50, \"width\": 1280, "
         "\"height\": 720}}";
-    const auto found = from_swaytree(tree, cv::Size(1'280, 720), std::string_view("Game"));
+    const auto found = from_swaytree(tree, Size(1'280, 720), std::string_view("Game"));
     assert(found.has_value());
     assert(found->x == 100 && found->y == 50 && found->width == 1'280 && found->height == 720);
 
     // Wrong size or title must not match.
-    assert(!from_swaytree(tree, cv::Size(640, 480), std::nullopt).has_value());
-    assert(!from_swaytree(tree, cv::Size(1'280, 720), std::string_view("Other")).has_value());
+    assert(!from_swaytree(tree, Size(640, 480), std::nullopt).has_value());
+    assert(!from_swaytree(tree, Size(1'280, 720), std::string_view("Other")).has_value());
 
     // Title omitted still matches by size alone.
-    const auto by_size = from_swaytree(tree, cv::Size(1'280, 720), std::nullopt);
+    const auto by_size = from_swaytree(tree, Size(1'280, 720), std::nullopt);
     assert(by_size.has_value() && by_size->x == 100);
 
     printf("window geometry unit: ok\n");

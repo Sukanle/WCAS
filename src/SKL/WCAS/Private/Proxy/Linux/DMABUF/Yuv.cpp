@@ -103,7 +103,7 @@ bool can_decode_yuv_native(const native_buf::NativeBufDesc &desc) {
     return true;
 }
 
-optional<cv::Mat> decode_yuv_planes(const native_buf::NativeBufDesc &desc,
+optional<Image> decode_yuv_planes(const native_buf::NativeBufDesc &desc,
     const std::array<const uint8_t *, 4> &plane_data, const std::array<uint32_t, 4> &plane_stride) {
     if (!can_decode_yuv_native(desc)) return std::nullopt;
     const auto kind = *yuv_kind(desc.native_format);
@@ -117,7 +117,7 @@ optional<cv::Mat> decode_yuv_planes(const native_buf::NativeBufDesc &desc,
     const uint32_t chroma_height =
         (kind == YuvKind::Yuv444 || kind == YuvKind::Yuv422) ? desc.height : (desc.height + 1U) / 2U;
 
-    cv::Mat image(static_cast<int>(desc.height), static_cast<int>(desc.width), CV_8UC3);
+    Image image(static_cast<int>(desc.height), static_cast<int>(desc.width), Image::Bgr8);
     const bool midpoint = desc.chroma_siting == NativeBufChromaSiting::Midpoint;
     const bool limited = desc.color_range == NativeBufColorRange::Limited;
 
@@ -160,14 +160,14 @@ optional<cv::Mat> decode_yuv_planes(const native_buf::NativeBufDesc &desc,
             const double r = yy + matrix.rv * vv;
             const double g = yy + matrix.gu * uu + matrix.gv * vv;
             const double b = yy + matrix.bu * uu;
-            image.at<cv::Vec3b>(static_cast<int>(y), static_cast<int>(x)) =
-                cv::Vec3b(clamp_byte(b), clamp_byte(g), clamp_byte(r));
+            image.at<Vec3b>(static_cast<int>(y), static_cast<int>(x)) =
+                Vec3b(clamp_byte(b), clamp_byte(g), clamp_byte(r));
         }
     }
     return image;
 }
 
-optional<cv::Mat> decode_yuv_native(const native_buf::NativeBuf &surface) {
+optional<Image> decode_yuv_native(const native_buf::NativeBuf &surface) {
     if (!surface.valid()) return std::nullopt;
 
     const native_buf::NativeBufDesc &desc = surface.desc();

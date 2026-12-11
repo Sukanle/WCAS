@@ -50,7 +50,7 @@ bool CaptureSlot::submit() {
     if (!_job.has_value()) return false;
     state_ = CaptureState::Submitted;
 
-    cv::Mat image;
+    Image image;
     std::string backend;
     bool ok = false;
     if (_job->surface)

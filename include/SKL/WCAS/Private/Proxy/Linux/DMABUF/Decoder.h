@@ -33,7 +33,7 @@ struct DMABufDescriptor {
 };
 
 struct DMABufDecoded {
-    cv::Mat image;
+    Image image;
     DMABufDecoderKind decoder = DMABufDecoderKind::Unknown;
     /// Vulkan's readback can succeed on a modifier the driver does not list as
     /// supported; the pixels are then plausible but unverified.
@@ -41,8 +41,8 @@ struct DMABufDecoded {
 };
 
 // DMABufDecoder is an internal process-boundary contract: providers operate on
-// borrowed fds and return a cv::Mat. A module-facing version should use POD
-// frame descriptors and owner handles instead of cv::Mat.
+// borrowed fds and return a Image. A module-facing version should use POD
+// frame descriptors and owner handles instead of Image.
 #define SKL_WCAS_DMABUF_DECODER_METHODS(X)           \
     X(name, std::string, str, {})                    \
     X(kind, DMABufDecoderKind, reg_dmabuf::kind, {}) \

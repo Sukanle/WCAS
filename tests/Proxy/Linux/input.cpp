@@ -33,6 +33,7 @@
 #include "SKL/WCAS/Private/Proxy/Linux/Keymap.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Keysym.h"
 
+using namespace skl::wcas;
 using namespace skl::wcas::impl::proxy::linux;
 
 namespace {
@@ -519,7 +520,7 @@ int main() {
     // --- backend contract: an unsupported capture backend must not silently
     // fall back to wl_shm ---
     state->backend_unsupported = true;
-    cv::Mat image;
+    Image image;
     assert(!skl::wcas::impl::proxy::linux::capture_shm(state, image));
 
     printf("input injection integration: ok\n");

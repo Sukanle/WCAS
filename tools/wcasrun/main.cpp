@@ -24,7 +24,6 @@
 
 #include <unistd.h>
 
-#include <opencv2/imgcodecs.hpp>
 #include <boost/json.hpp>
 #include <boost/program_options.hpp>
 #include <fmt/std.h>
@@ -32,6 +31,7 @@
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Error.h"
 
+#include "SKL/WCAS/Private/Image/Png.h"
 #include "SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.h"
 #include "SKL/WCAS/Private/IPC/POSIX/Protocol.h"
 #include "SKL/WCAS/Private/IPC/POSIX/Server.h"
@@ -731,7 +731,7 @@ private:
     void print_startup() const;
     boost::json::object handle_ipc(const boost::json::object &request);
     bool ensure_sdm_channel(size_t bytes, std::string &error);
-    bool write_sdm_frame(const cv::Mat &image, std::string &error);
+    bool write_sdm_frame(const Image &image, std::string &error);
     boost::json::object sdm_metadata();
     void stop_sdm_pump();
 
@@ -797,7 +797,7 @@ private:
     std::atomic<uint64_t> _sdm_pump_writes{0};
     std::atomic<uint64_t> _sdm_pump_errors{0};
     std::string _ipc_path;
-    cv::Size _frame;
+    Size _frame;
     uint32_t _screenshot = 0;
     double _mouse_x = -1;
     double _mouse_y = -1;
@@ -872,9 +872,9 @@ void Shell::stop_sdm_pump() {
     _sdm_pump_stop.store(false, std::memory_order_release);
 }
 
-bool Shell::write_sdm_frame(const cv::Mat &image, std::string &error) {
+bool Shell::write_sdm_frame(const Image &image, std::string &error) {
     error.clear();
-    if (image.empty() || image.depth() != CV_8U || (image.channels() != 3 && image.channels() != 4)) {
+    if (image.empty() || image.depth() != Image::Depth8U || (image.channels() != 3 && image.channels() != 4)) {
         error = "unsupported capture format for SDM";
         return false;
     }
@@ -895,7 +895,7 @@ bool Shell::write_sdm_frame(const cv::Mat &image, std::string &error) {
     info.timestamp_ns = static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
             .count());
-    if (!_sdm_channel->write(image.data, bytes, info, error)) return false;
+    if (!_sdm_channel->write(image.data(), bytes, info, error)) return false;
     _sdm_info = info;
     return true;
 }
@@ -1055,9 +1055,10 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
     if (method == "capture") {
         auto captured = _session.app.capture();
         if (!captured) return fail(-32'001, error_message(captured.error()));
-        std::vector<unsigned char> encoded;
-        if (!cv::imencode(".png", captured.value(), encoded)) return fail(-32'002, "PNG encoding failed");
-        _frame = cv::Size(captured.value().cols, captured.value().rows);
+        auto png = skl::wcas::impl::image::encode_png(captured.value());
+        if (!png) return fail(-32'002, "PNG encoding failed");
+        std::vector<unsigned char> encoded(png.value().begin(), png.value().end());
+        _frame = Size(captured.value().cols, captured.value().rows);
         object result;
         result["format"] = "png";
         result["width"] = _frame.width;
@@ -1074,7 +1075,7 @@ boost::json::object Shell::handle_ipc(const boost::json::object &request) {
         if (!captured) return fail(-32'001, error_message(captured.error()));
         std::string error;
         if (!write_sdm_frame(captured.value(), error)) return fail(-32'006, std::move(error));
-        _frame = cv::Size(captured.value().cols, captured.value().rows);
+        _frame = Size(captured.value().cols, captured.value().rows);
         return ok(sdm_metadata());
     }
 
@@ -1601,13 +1602,16 @@ void Shell::capture_screenshot(bool wait_fresh) {
     }
     auto name = fmt::format("screenshot-{:02}.png", ++_screenshot);
     const auto path = std::filesystem::path(_options.output_dir) / name;
-    cv::imwrite(path.string(), captured.value());
+    if (!skl::wcas::impl::image::write_png(path.string(), captured.value())) {
+        fmt::println(stderr, "capture: failed to write {}", path.string());
+        return;
+    }
     auto log = std::format("saved {} ({}x{})", path.string(), captured.value().cols, captured.value().rows);
     const std::string backend = capture_backend_label(_session.app.last_capture_backend());
     if (!backend.empty()) log += fmt::format(" [{}]", backend);
     if (attempted) log += fmt::format("{}", fresh ? " fresh" : " stale");
     fmt::println("{}", log);
-    _frame = cv::Size(captured.value().cols, captured.value().rows);
+    _frame = Size(captured.value().cols, captured.value().rows);
     if (_mouse_x < 0 || _mouse_y < 0) {
         _mouse_x = _frame.width / 2.0;
         _mouse_y = _frame.height / 2.0;
@@ -1854,7 +1858,7 @@ void Shell::cmd_center(std::istringstream &) {
         fmt::println("capture failed: {}", error_message(captured.error()));
         return;
     }
-    _frame = cv::Size(captured.value().cols, captured.value().rows);
+    _frame = Size(captured.value().cols, captured.value().rows);
     _mouse_x = _frame.width / 2.0;
     _mouse_y = _frame.height / 2.0;
     const auto barrier = frame_barrier();

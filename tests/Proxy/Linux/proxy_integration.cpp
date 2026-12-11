@@ -17,6 +17,7 @@
 
 #include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
 
+using namespace skl::wcas;
 using namespace skl::wcas::impl::proxy::linux;
 
 namespace {
@@ -216,10 +217,10 @@ int main() {
         assert(state->shm_pools.at(9).fd >= 0 && state->shm_pools.at(9).size == 8'192);
         assert(::fcntl(state->shm_pools.at(9).fd, F_GETFD) >= 0);
     }
-    cv::Mat image;
+    Image image;
     assert(skl::wcas::impl::proxy::linux::capture_shm(state, image));
     assert(image.cols == 2 && image.rows == 2);
-    assert(image.at<cv::Vec3b>(0, 0)[2] == 0);
+    assert(image.at<Vec3b>(0, 0)[2] == 0);
     assert(state->commit_count.load() == 1);
     assert(state->capturable_surface.load());
 
@@ -234,7 +235,7 @@ int main() {
     finish(clear_commit);
     send_message(app_pair[1], clear_commit);
     (void)receive(compositor_pair[1]);
-    cv::Mat cleared_image;
+    Image cleared_image;
     assert(!skl::wcas::impl::proxy::linux::capture_shm(state, cleared_image));
 
     auto restore_attach = message(7, 1);
@@ -287,7 +288,7 @@ int main() {
     (void)receive(compositor_pair[1]);
     assert(state->shm_buffers.find(10) == state->shm_buffers.end());
     assert(state->shm_pools.find(9) == state->shm_pools.end());
-    cv::Mat retained_image;
+    Image retained_image;
     assert(skl::wcas::impl::proxy::linux::capture_shm(state, retained_image));
     assert(retained_image.cols == 2 && retained_image.rows == 2);
 

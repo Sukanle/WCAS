@@ -305,7 +305,7 @@ void run() {
 
     X11InputDevice device(nullptr);
     assert(!device.connected());
-    assert(!device.move(cv::Point2d{1, 2}).has_value());
+    assert(!device.move(Point2d{1, 2}).has_value());
 }
 
 }   // namespace x11_input_contract

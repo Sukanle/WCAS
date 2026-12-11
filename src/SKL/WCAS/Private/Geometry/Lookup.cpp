@@ -6,7 +6,7 @@
 
 namespace WCAS_IMPL geometry {
 
-auto find_window(int32_t pid) -> optional<cv::Rect> {
+auto find_window(int32_t pid) -> optional<Rect> {
     for (const auto candidate : collect_descendant(pid)) {
         for (const auto &resolver : window_resolvers()) {
             if (auto rect = resolver->by_pid(candidate)) return rect;
@@ -15,7 +15,7 @@ auto find_window(int32_t pid) -> optional<cv::Rect> {
     return std::nullopt;
 }
 
-auto find_window(cv::Size size, optional<std::string_view> title) -> optional<cv::Rect> {
+auto find_window(Size size, optional<std::string_view> title) -> optional<Rect> {
     for (const auto &resolver : window_resolvers()) {
         if (auto rect = resolver->by_size_and_title(size, title)) return rect;
     }

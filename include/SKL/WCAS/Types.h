@@ -6,7 +6,8 @@
 
 #include "SKL/ABIX/Model/ABI.h"
 #include "SKL/EPCD/Core/Result.h"
-#include "opencv2/core.hpp"   // IWYU pragma: keep
+
+#include "SKL/WCAS/Image.h"
 
 namespace skl::wcas {
 
@@ -37,14 +38,14 @@ inline constexpr auto res_void_t = skl::abix::model::canonical_type_id("result<v
 inline constexpr auto str = skl::abix::model::canonical_type_id("std::string");
 inline constexpr auto ms = skl::abix::model::canonical_type_id("std::chrono::milliseconds");
 
-struct reg_cv {
+struct reg_image {
     struct Point {
-        static constexpr auto D2 = skl::abix::model::canonical_type_id("cv::Point2d");
-        static constexpr auto I2 = skl::abix::model::canonical_type_id("cv::Point2i");
+        static constexpr auto D2 = skl::abix::model::canonical_type_id("skl::wcas::Point2d");
+        static constexpr auto I2 = skl::abix::model::canonical_type_id("skl::wcas::Point2i");
     };
-    static constexpr auto Size = skl::abix::model::canonical_type_id("cv::Size");
-    static constexpr auto Mat = skl::abix::model::canonical_type_id("cv::Mat");
-    static constexpr auto rect = skl::abix::model::canonical_type_id("cv::cv::Rect");
+    static constexpr auto Size = skl::abix::model::canonical_type_id("skl::wcas::Size");
+    static constexpr auto Mat = skl::abix::model::canonical_type_id("skl::wcas::Image");
+    static constexpr auto rect = skl::abix::model::canonical_type_id("skl::wcas::Rect");
 };
 
 struct reg_device {

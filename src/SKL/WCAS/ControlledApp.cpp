@@ -9,9 +9,9 @@
 #include <algorithm>
 #include <unordered_map>
 
-#include <opencv2/core.hpp>
 #include <fmt/base.h>
 
+#include "SKL/WCAS/Image.h"
 #include "SKL/WCAS/WCAS.h"
 #include "SKL/WCAS/Error.h"
 #include "SKL/WCAS/Controller.h"
@@ -70,7 +70,7 @@ bool ensure_active_session_impl(ControlledApp::Impl *impl) {
     return impl->session && impl->session->connected.load();
 }
 
-result<cv::Mat> capture_once(ControlledApp::Impl *impl) {
+result<Image> capture_once(ControlledApp::Impl *impl) {
     if (!impl || !impl->capture) return code(errc::frame_capture_failed);
     // XWayland has no proxy session; the capture source talks to the bridge.
     if (impl->transport == Transport::wayland && !ensure_active_session_impl(impl))
@@ -232,7 +232,7 @@ void ControlledApp::set_capture_target(CaptureTarget target) {
     if (_impl->session)
         proxy::linux::set_capture_target(_impl->session, std::move(target.app_id), std::move(target.title));
 }
-result<cv::Mat> ControlledApp::capture() const {
+result<Image> ControlledApp::capture() const {
     if (!_impl) return code(errc::frame_capture_failed);
     std::lock_guard lock(_impl->capture_mutex);
     return capture_once(_impl.get());
@@ -288,24 +288,24 @@ bool ControlledApp::frame_pump_running() const noexcept {
     std::lock_guard lock(_impl->pump_mutex);
     return _impl->pump_running;
 }
-optional<cv::Size> ControlledApp::frame_size() const {
+optional<Size> ControlledApp::frame_size() const {
     if (!_impl) return std::nullopt;
     std::lock_guard capture_lock(_impl->capture_mutex);
     if (_impl->transport == Transport::xwayland) return _impl->capture ? _impl->capture->frame_size() : std::nullopt;
     if (!ensure_active_session_impl(_impl.get())) return std::nullopt;
     auto state = _impl->session;
     std::scoped_lock lock(state->data_mutex);
-    const auto size_of = [&state](uint32_t surface_id) -> optional<cv::Size> {
+    const auto size_of = [&state](uint32_t surface_id) -> optional<Size> {
         const auto it = state->surfaces.find(surface_id);
         if (it == state->surfaces.end()) return std::nullopt;
         if (it->second.committed_dmabuf_frame) {
             const auto &desc = it->second.committed_dmabuf_frame->desc();
             if (desc.width > 0 && desc.height > 0)
-                return cv::Size{static_cast<int32_t>(desc.width), static_cast<int32_t>(desc.height)};
+                return Size{static_cast<int32_t>(desc.width), static_cast<int32_t>(desc.height)};
         }
         if (it->second.committed_frame.has_value())
             if (const auto &frame = *it->second.committed_frame; frame.width > 0 && frame.height > 0)
-                return cv::Size{frame.width, frame.height};
+                return Size{frame.width, frame.height};
 
         return std::nullopt;
     };
@@ -403,14 +403,14 @@ void ControlledApp::stop() noexcept {
     if (_impl->session) _impl->session->client_fd = -1;
     _impl->child = -1;
 }
-bool frame_has_visible_content(const cv::Mat &frame) noexcept {
-    if (frame.empty() || frame.type() != CV_8UC3) return false;
+bool frame_has_visible_content(const Image &frame) noexcept {
+    if (frame.empty() || frame.type() != Image::Bgr8) return false;
     constexpr int32_t step = 64;
     std::unordered_map<uint32_t, int32_t> counts;
     int32_t samples = 0;
     for (int32_t y = 0; y < frame.rows; y += step) {
         for (int32_t x = 0; x < frame.cols; x += step) {
-            const auto &pixel = frame.at<cv::Vec3b>(y, x);
+            const auto &pixel = frame.at<Vec3b>(y, x);
             const auto value = static_cast<uint32_t>(pixel[0])
                              | (static_cast<uint32_t>(pixel[1]) << 8)
                              | (static_cast<uint32_t>(pixel[2]) << 16);

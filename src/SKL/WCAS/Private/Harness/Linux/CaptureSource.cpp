@@ -35,20 +35,20 @@ using skl::abix::poly::InterfaceStatus;
 
 skl::epcd::Error code(errc value) { return make_error(value); }
 
-optional<cv::Size> session_frame_size(const std::shared_ptr<proxy::linux::ConnState> &state) {
+optional<Size> session_frame_size(const std::shared_ptr<proxy::linux::ConnState> &state) {
     if (!state) return std::nullopt;
     std::scoped_lock lock(state->data_mutex);
-    const auto size_of = [&state](uint32_t surface_id) -> optional<cv::Size> {
+    const auto size_of = [&state](uint32_t surface_id) -> optional<Size> {
         const auto it = state->surfaces.find(surface_id);
         if (it == state->surfaces.end()) return std::nullopt;
         if (it->second.committed_dmabuf_frame) {
             const auto &desc = it->second.committed_dmabuf_frame->desc();
             if (desc.width > 0 && desc.height > 0)
-                return cv::Size{static_cast<int32_t>(desc.width), static_cast<int32_t>(desc.height)};
+                return Size{static_cast<int32_t>(desc.width), static_cast<int32_t>(desc.height)};
         }
         if (it->second.committed_frame.has_value()) {
             const auto &frame = *it->second.committed_frame;
-            if (frame.width > 0 && frame.height > 0) return cv::Size{frame.width, frame.height};
+            if (frame.width > 0 && frame.height > 0) return Size{frame.width, frame.height};
         }
         return std::nullopt;
     };
@@ -87,8 +87,8 @@ public:
 
     // CaptureSource
     result<void> set_target(std::string app_id, std::string title);
-    result<cv::Mat> capture() const;
-    [[nodiscard]] optional<cv::Size> frame_size() const;
+    result<Image> capture() const;
+    [[nodiscard]] optional<Size> frame_size() const;
 
     /// Native buffer backing the most recent successful `capture()`, or null
     /// for CPU-only paths (shm / KMS / compositor / X11).
@@ -102,8 +102,8 @@ private:
     mutable std::shared_ptr<const native_buf::NativeBuf> _last_native;
     mutable std::string _last_backend;
 
-    [[nodiscard]] result<cv::Mat> capture_native() const;
-    [[nodiscard]] result<cv::Mat> capture_x11() const;
+    [[nodiscard]] result<Image> capture_native() const;
+    [[nodiscard]] result<Image> capture_x11() const;
 };
 
 bool AutoCaptureSource::connected() const {
@@ -127,24 +127,24 @@ result<void> AutoCaptureSource::set_target(std::string app_id, std::string title
     return skl::epcd::Status::success();
 }
 
-result<cv::Mat> AutoCaptureSource::capture_x11() const {
+result<Image> AutoCaptureSource::capture_x11() const {
     if (!_state || !_state->bridge || !_state->bridge->running()) return code(errc::frame_capture_failed);
     if (_state->selected_target.kind == TargetKind::X11Window && _state->selected_target.value != 0) {
         auto frame =
             capture_x11_window(_state->bridge->display(), _state->bridge->xauthority(), _state->selected_target.value);
-        if (frame.has_value()) return cv::Mat{std::move(frame.value())};
+        if (frame.has_value()) return Image{std::move(frame.value())};
     }
     auto frame = capture_x11_window(_state->bridge->display(), _state->bridge->xauthority());
     if (!frame.has_value()) return code(errc::frame_capture_failed);
-    return cv::Mat{std::move(frame.value())};
+    return Image{std::move(frame.value())};
 }
 
-result<cv::Mat> AutoCaptureSource::capture_native() const {
+result<Image> AutoCaptureSource::capture_native() const {
     if (!_state || !_state->session) return code(errc::frame_capture_failed);
     const auto session = _state->session;
     if (session->backend_unsupported.load()) return code(errc::feature_not_implemented);
 
-    cv::Mat image;
+    Image image;
     const auto backend = _state->backend;
     if (backend == CaptureKind::DMABUF && session->async_capture.load(std::memory_order_acquire)) {
         // MaaFramework-style consumers are screenshot-driven, not video-driven:
@@ -157,7 +157,7 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
                 if (!image.empty()) {
                     _last_native = std::move(snapshot->surface);
                     _last_backend = std::move(snapshot->backend);
-                    return cv::Mat{std::move(image)};
+                    return Image{std::move(image)};
                 }
             }
         }
@@ -167,7 +167,7 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
         auto frame = kms_screen(std::nullopt);
         if (!frame.has_value()) return code(errc::frame_capture_failed);
         _last_backend = "kms";
-        return cv::Mat{std::move(frame.value())};
+        return Image{std::move(frame.value())};
     }
 
     // Prefer the requested backend, but a selected window may use the other
@@ -193,7 +193,7 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
     if (ok) {
         _last_native = std::move(captured);
         _last_backend = std::move(decoder);
-        return cv::Mat{std::move(image)};
+        return Image{std::move(image)};
     }
 
     // Last resort: the window's own buffer could not be decoded (e.g. a
@@ -201,7 +201,7 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
     // Fall back to the composited output, scoped to the window so a
     // multi-monitor scanout is never returned whole.
     fmt::print(stderr, "[wcas] capture: window buffer undecodable, falling back to compositor capture\n");
-    optional<cv::Rect> geometry;
+    optional<Rect> geometry;
     if (const auto size = frame_size()) {
         optional<std::string> title = _state->capture_target.title;
         if (!title.has_value()) {
@@ -216,7 +216,7 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
         } else {
             const optional<std::string_view> title_view =
                 title.has_value() ? optional<std::string_view>(*title) : std::nullopt;
-            geometry = find_window(cv::Size(size->width, size->height), title_view);
+            geometry = find_window(Size(size->width, size->height), title_view);
         }
     }
     // grim takes compositor layout coordinates, so it stays aligned under
@@ -224,12 +224,12 @@ result<cv::Mat> AutoCaptureSource::capture_native() const {
     // framebuffer pixels). Both are window-scoped when `geometry` is known.
     if (auto frame = capture_first(window_backends(), geometry); frame.has_value()) {
         _last_backend = "compositor";
-        return cv::Mat{std::move(frame.value())};
+        return Image{std::move(frame.value())};
     }
     return code(errc::frame_capture_failed);
 }
 
-result<cv::Mat> AutoCaptureSource::capture() const {
+result<Image> AutoCaptureSource::capture() const {
     if (!_state) return code(errc::frame_capture_failed);
     _last_native.reset();
     _last_backend.clear();
@@ -241,7 +241,7 @@ result<cv::Mat> AutoCaptureSource::capture() const {
     return capture_native();
 }
 
-optional<cv::Size> AutoCaptureSource::frame_size() const {
+optional<Size> AutoCaptureSource::frame_size() const {
     if (!_state) return std::nullopt;
     if (_state->transport == Transport::xwayland) {
         if (!_state->bridge || !_state->bridge->running()) return std::nullopt;
@@ -253,7 +253,7 @@ optional<cv::Size> AutoCaptureSource::frame_size() const {
         }
         auto rect = x11_window_rect(_state->bridge->display(), _state->bridge->xauthority(), target);
         if (!rect) return std::nullopt;
-        return cv::Size{rect.value().width, rect.value().height};
+        return Size{rect.value().width, rect.value().height};
     }
     return session_frame_size(_state->session);
 }
@@ -316,7 +316,7 @@ CaptureRuntime::CaptureRuntime(SessionContext *state)
     : _impl(std::make_unique<Impl>(state)) {}
 CaptureRuntime::~CaptureRuntime() = default;
 
-result<cv::Mat> CaptureRuntime::capture() const {
+result<Image> CaptureRuntime::capture() const {
     if (!_impl || !_impl->source.valid()) return code(errc::feature_not_implemented);
     return _impl->source.capture();
 }
@@ -331,7 +331,7 @@ std::string CaptureRuntime::last_backend() const {
     return _impl->device.last_backend();
 }
 
-optional<cv::Size> CaptureRuntime::frame_size() const {
+optional<Size> CaptureRuntime::frame_size() const {
     if (!_impl || !_impl->source.valid()) return std::nullopt;
     return _impl->source.frame_size();
 }

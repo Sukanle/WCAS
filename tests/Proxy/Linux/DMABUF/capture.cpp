@@ -26,12 +26,13 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#include <opencv2/core.hpp>
+#include "SKL/WCAS/Image.h"
 
 #include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Vulkan.h"
 
+using namespace skl::wcas;
 using namespace skl::wcas::impl::proxy::linux;
 
 namespace native_buf = skl::wcas::impl::native_buf;
@@ -413,7 +414,7 @@ int main() {
     }
 
     // --- capture decodes BGRA and honours the plane offset/stride ---
-    cv::Mat image;
+    Image image;
     // One warm-up capture: the first call lazily initialises the shared Vulkan
     // device (opening driver fds), which must not count as a per-capture leak.
     std::shared_ptr<const skl::wcas::impl::native_buf::NativeBuf> surface;
@@ -433,7 +434,7 @@ int main() {
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const int i = y * width + x;
-            const auto px = image.at<cv::Vec3b>(y, x);
+            const auto px = image.at<Vec3b>(y, x);
             assert(px[0] == static_cast<unsigned char>(i));
             assert(px[1] == static_cast<unsigned char>(i + 10));
             assert(px[2] == static_cast<unsigned char>(i + 20));
@@ -507,7 +508,7 @@ int main() {
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const int i = y * width + x;
-            const auto px = image.at<cv::Vec3b>(y, x);
+            const auto px = image.at<Vec3b>(y, x);
             assert(px[0] == static_cast<unsigned char>(i));
             assert(px[1] == static_cast<unsigned char>(i + 10));
             assert(px[2] == static_cast<unsigned char>(i + 20));
@@ -616,7 +617,7 @@ int main() {
                     for (int y = 0; y < height; ++y) {
                         for (int x = 0; x < width; ++x) {
                             const int i = y * width + x;
-                            const auto px = image.at<cv::Vec3b>(y, x);
+                            const auto px = image.at<Vec3b>(y, x);
                             assert(px[0] == static_cast<unsigned char>(i));
                             assert(px[1] == static_cast<unsigned char>(i + 10));
                             assert(px[2] == static_cast<unsigned char>(i + 20));

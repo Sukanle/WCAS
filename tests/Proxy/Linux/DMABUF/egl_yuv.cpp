@@ -23,13 +23,14 @@
 #  include <gbm.h>
 #endif
 
-#include <opencv2/core.hpp>
+#include "SKL/WCAS/Image.h"
 
 #include "SKL/WCAS/Private/NativeBuf/Linux/DMABuf.h"
 #include "SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/EGL.h"
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Yuv.h"
 
+using namespace skl::wcas;
 using namespace skl::wcas::impl;
 using namespace skl::wcas::impl::proxy::linux;
 
@@ -216,7 +217,7 @@ bool run_case(const Surface &layout, native_buf::NativeBufChromaSiting siting) {
     int max_difference = 0;
     for (int y = 0; y < kHeight; ++y) {
         for (int x = 0; x < kWidth; ++x) {
-            const auto &bgr = cpu->at<cv::Vec3b>(y, x);
+            const auto &bgr = cpu->at<Vec3b>(y, x);
             const size_t at = (static_cast<size_t>(y) * kWidth + x) * 4U;
             const int dr = abs(static_cast<int>((*rgba)[at + 0U]) - bgr[2]);
             const int dg = abs(static_cast<int>((*rgba)[at + 1U]) - bgr[1]);

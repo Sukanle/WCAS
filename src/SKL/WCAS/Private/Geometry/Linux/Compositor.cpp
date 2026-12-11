@@ -55,7 +55,7 @@ class SwayResolver final : public Resolver {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "sway"; }
 
-    [[nodiscard]] optional<cv::Rect> by_pid(int32_t pid) const override {
+    [[nodiscard]] optional<Rect> by_pid(int32_t pid) const override {
         const auto output = run("swaymsg -t get_tree 2>/dev/null");
         if (!output) return std::nullopt;
         const std::string marker = "\"pid\": " + std::to_string(pid);
@@ -71,7 +71,7 @@ public:
         return std::nullopt;
     }
 
-    [[nodiscard]] optional<cv::Rect> by_size_and_title(cv::Size size, optional<std::string_view> title) const override {
+    [[nodiscard]] optional<Rect> by_size_and_title(Size size, optional<std::string_view> title) const override {
         const auto output = run("swaymsg -t get_tree 2>/dev/null");
         if (!output) return std::nullopt;
         return from_swaytree(*output, size, title);
@@ -82,7 +82,7 @@ class HyprlandResolver final : public Resolver {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "hyprland"; }
 
-    [[nodiscard]] optional<cv::Rect> by_pid(int32_t pid) const override {
+    [[nodiscard]] optional<Rect> by_pid(int32_t pid) const override {
         const auto output = run("hyprctl clients -j 2>/dev/null");
         if (!output) return std::nullopt;
         const std::string marker = "\"pid\": " + std::to_string(pid);
@@ -94,7 +94,7 @@ public:
                 const auto at_values = parse_list(std::string_view(*output).substr(at + 7));
                 const auto size_values = parse_list(std::string_view(*output).substr(size + 9));
                 if (at_values.size() >= 2 && size_values.size() >= 2 && size_values[0] > 50 && size_values[1] > 50) {
-                    return cv::Rect(at_values[0], at_values[1], size_values[0], size_values[1]);
+                    return Rect(at_values[0], at_values[1], size_values[0], size_values[1]);
                 }
             }
             search_from = output->find(marker, search_from + marker.size());
@@ -102,7 +102,7 @@ public:
         return std::nullopt;
     }
 
-    [[nodiscard]] optional<cv::Rect> by_size_and_title(cv::Size size, optional<std::string_view> title) const override {
+    [[nodiscard]] optional<Rect> by_size_and_title(Size size, optional<std::string_view> title) const override {
         (void)title;
         const auto output = run("hyprctl clients -j 2>/dev/null");
         if (!output) return std::nullopt;
@@ -116,7 +116,7 @@ public:
                 const auto at = json.rfind("\"at\": [", size_at);
                 if (at != std::string_view::npos) {
                     const auto at_values = parse_list(json.substr(at + 7));
-                    if (at_values.size() >= 2) return cv::Rect(at_values[0], at_values[1], size.width, size.height);
+                    if (at_values.size() >= 2) return Rect(at_values[0], at_values[1], size.width, size.height);
                 }
             }
             search_from = size_at + 1;
@@ -128,7 +128,7 @@ class XdotoolResolver final : public Resolver {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "xdotool"; }
 
-    [[nodiscard]] optional<cv::Rect> by_pid(int32_t pid) const override {
+    [[nodiscard]] optional<Rect> by_pid(int32_t pid) const override {
         const auto windows = run("xdotool search --pid " + std::to_string(pid) + " 2>/dev/null");
         if (!windows) return std::nullopt;
         std::string current;
@@ -149,7 +149,7 @@ public:
         return std::nullopt;
     }
 
-    [[nodiscard]] optional<cv::Rect> by_size_and_title(cv::Size size, optional<std::string_view> title) const override {
+    [[nodiscard]] optional<Rect> by_size_and_title(Size size, optional<std::string_view> title) const override {
         const auto output = run("xdotool getactivewindow getwindowgeometry --shell 2>/dev/null");
         if (!output) return std::nullopt;
         std::string_view view(*output);

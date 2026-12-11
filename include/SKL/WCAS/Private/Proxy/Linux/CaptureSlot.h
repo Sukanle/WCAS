@@ -8,8 +8,7 @@
 
 #include <unistd.h>
 
-#include <opencv2/core.hpp>
-
+#include "SKL/WCAS/Image.h"
 #include "SKL/WCAS/Types.h"
 
 #include "SKL/WCAS/Private/Config.h"

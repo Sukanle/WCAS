@@ -24,11 +24,11 @@ namespace skl::wcas {
     X(connected, bool, bool_t, {})            \
     X(list, result<std::vector<WindowInfo>>, reg_window::list, {})
 
-#define SKL_WCAS_WINDOW_RESOLVER_METHODS(X)               \
-    X(name, std::string, str, {})                         \
-    X(connected, bool, bool_t, {})                        \
-    X(find_by_pid, result<cv::Rect>, reg_cv::rect, {i32}) \
-    X(find_by_size_and_title, result<cv::Rect>, reg_cv::rect, {i32, i32, str})
+#define SKL_WCAS_WINDOW_RESOLVER_METHODS(X)              \
+    X(name, std::string, str, {})                        \
+    X(connected, bool, bool_t, {})                       \
+    X(find_by_pid, result<Rect>, reg_image::rect, {i32}) \
+    X(find_by_size_and_title, result<Rect>, reg_image::rect, {i32, i32, str})
 
 SKL_ABIX_INTERFACE_UNIQUE_DECLARE(
     WindowEnumerator, SKL_WCAS_WINDOW_ENUMERATOR_METHODS, SKL_ABIX_VERSION_NUMBER(0, 1, 0), SKL_WCAS_API);

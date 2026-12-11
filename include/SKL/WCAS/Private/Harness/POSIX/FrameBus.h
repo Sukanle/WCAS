@@ -28,7 +28,7 @@ public:
     /// Publish `image`, optionally attaching the native buffer it was decoded
     /// from. The bus keeps the surface alive in the frame pool so `view` and
     /// `native_buffer(view)` stay valid for the same lifetime.
-    void publish(const cv::Mat &image, std::shared_ptr<const native_buf::NativeBuf> surface = {});
+    void publish(const Image &image, std::shared_ptr<const native_buf::NativeBuf> surface = {});
     void publish_state(int32_t width, int32_t height);
     void publish_error(int32_t code, std::string message);
     void close();

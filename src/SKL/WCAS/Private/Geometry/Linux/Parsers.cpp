@@ -4,7 +4,7 @@
 
 namespace WCAS_IMPL geometry::linux {
 
-optional<cv::Rect::value_type> extract(std::string_view str, std::string_view key) {
+optional<Rect::value_type> extract(std::string_view str, std::string_view key) {
     const std::string pattern = "\"" + std::string(key) + "\": ";
     const auto start = str.find(pattern);
     if (start == std::string_view::npos) return std::nullopt;
@@ -12,22 +12,22 @@ optional<cv::Rect::value_type> extract(std::string_view str, std::string_view ke
     const auto end = rest.find_first_of(",}");
     if (end != std::string_view::npos) rest = rest.substr(0, end);
     try {
-        return static_cast<cv::Rect::value_type>(std::stoi(std::string(rest)));
+        return static_cast<Rect::value_type>(std::stoi(std::string(rest)));
     } catch (...) {
         return std::nullopt;
     }
 }
 
-optional<cv::Rect> parse(std::string_view str) {
+optional<Rect> parse(std::string_view str) {
     const auto x = extract(str, "x");
     const auto y = extract(str, "y");
     const auto width = extract(str, "width");
     const auto height = extract(str, "height");
     if (!x || !y || !width || !height) return std::nullopt;
-    return cv::Rect(*x, *y, *width, *height);
+    return Rect(*x, *y, *width, *height);
 }
 
-optional<cv::Rect> parse_xdotool(std::string_view str) {
+optional<Rect> parse_xdotool(std::string_view str) {
     auto read = [&str](std::string_view key) -> optional<int> {
         const auto at = str.find(key);
         if (at == std::string_view::npos) return std::nullopt;
@@ -45,10 +45,10 @@ optional<cv::Rect> parse_xdotool(std::string_view str) {
     const auto width = read("WIDTH=");
     const auto height = read("HEIGHT=");
     if (!x || !y || !width || !height) return std::nullopt;
-    return cv::Rect(*x, *y, *width, *height);
+    return Rect(*x, *y, *width, *height);
 }
 
-optional<cv::Rect> from_swaytree(std::string_view json, cv::Size size, optional<std::string_view> title) {
+optional<Rect> from_swaytree(std::string_view json, Size size, optional<std::string_view> title) {
     size_t search_from = 0;
     while (true) {
         const auto rect_at = json.find("\"rect\"", search_from);

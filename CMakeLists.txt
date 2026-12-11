@@ -23,7 +23,7 @@ option(WCAS_CORE_SHARED "Build the core WCAS library as a shared library" ON)
 option(WCAS_SDM_SHARED "Build the SDM channel library as a shared library" ON)
 option(WCAS_IPC_SHARED "Build the IPC library as a shared library" ON)
 
-find_package(OpenCV REQUIRED COMPONENTS core imgcodecs imgproc CONFIG)
+find_package(PNG REQUIRED)
 find_package(Boost REQUIRED COMPONENTS filesystem system program_options json CONFIG)
 find_package(Threads REQUIRED)
 find_package(fmt REQUIRED)
@@ -214,6 +214,7 @@ add_library(
     src/SKL/WCAS/Private/NativeBuf/Linux/DMABuf.cpp
     src/SKL/WCAS/Private/NativeBuf/Linux/DMABufDevice.cpp
     src/SKL/WCAS/Private/NativeBuf/Linux/DMABufProbe.cpp
+    src/SKL/WCAS/Private/Image/Png.cpp
     src/SKL/WCAS/Private/Capture/Fallback.cpp
     src/SKL/WCAS/Private/Capture/Linux/Backends.cpp
     src/SKL/WCAS/Private/Capture/Linux/Compositor.cpp
@@ -289,8 +290,9 @@ target_include_directories(
 target_include_directories(WCAS_CORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(
     WCAS_CORE
-    PUBLIC ${OpenCV_LIBS} fmt::fmt $<BUILD_INTERFACE:ABIX::runtime> $<BUILD_INTERFACE:${WCAS_EPCD_TARGETS}>
+    PUBLIC fmt::fmt $<BUILD_INTERFACE:ABIX::runtime> $<BUILD_INTERFACE:${WCAS_EPCD_TARGETS}>
     PRIVATE
+        PNG::PNG
         Boost::filesystem
         Boost::system
         PkgConfig::WAYLAND

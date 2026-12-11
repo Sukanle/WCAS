@@ -15,8 +15,7 @@
 #include <string>
 #include <vector>
 
-#include <opencv2/core.hpp>
-
+#include "SKL/WCAS/Image.h"
 #include "SKL/WCAS/Capture.h"
 #include "SKL/WCAS/Controller.h"
 #include "SKL/WCAS/Error.h"
@@ -52,13 +51,13 @@ result<void> fake_set_target(void *self, std::string app_id, std::string title) 
     return skl::epcd::Status::success();
 }
 
-result<cv::Mat> fake_capture(const void *self) {
+result<Image> fake_capture(const void *self) {
     auto *capture = const_cast<FakeCapture *>(static_cast<const FakeCapture *>(self));
     ++capture->captures;
-    return cv::Mat{cv::Mat::zeros(4, 5, CV_8UC3)};
+    return Image{Image::zeros(4, 5, Image::Bgr8)};
 }
 
-optional<cv::Size> fake_frame_size(const void *) { return cv::Size{5, 4}; }
+optional<Size> fake_frame_size(const void *) { return Size{5, 4}; }
 
 // The member-entry macro needs member functions; wrap the free fake adapters
 // in a class so the test exercises the same binding style as capture_source.cpp.
@@ -73,8 +72,8 @@ public:
     result<void> set_target(std::string app_id, std::string title) {
         return fake_set_target(&state_, std::move(app_id), std::move(title));
     }
-    result<cv::Mat> capture() const { return fake_capture(&state_); }
-    optional<cv::Size> frame_size() const { return fake_frame_size(nullptr); }
+    result<Image> capture() const { return fake_capture(&state_); }
+    optional<Size> frame_size() const { return fake_frame_size(nullptr); }
 
     FakeCapture state_;
 };
@@ -163,18 +162,18 @@ std::string fake_name(const void *) { return "fake-gamepad"; }
 DeviceCapability fake_capabilities(const void *) { return DeviceCapability::Gamepad | DeviceCapability::Rumble; }
 bool fake_connected(const void *self) { return static_cast<const FakeDevice *>(self)->connected; }
 
-result<void> fake_move(const void *self, cv::Point2d) {
+result<void> fake_move(const void *self, Point2d) {
     ++static_cast<FakeDevice *>(const_cast<void *>(self))->moves;
     return skl::epcd::Status::success();
 }
-result<void> fake_click(const void *self, cv::Point2d, PointerButton, uint64_t) {
+result<void> fake_click(const void *self, Point2d, PointerButton, uint64_t) {
     ++static_cast<FakeDevice *>(const_cast<void *>(self))->clicks;
     return skl::epcd::Status::success();
 }
-result<void> fake_scroll(const void *, cv::Point2d, cv::Point2i) { return skl::epcd::Status::success(); }
-result<void> fake_abs_drag(const void *, cv::Point2d, cv::Point2d) { return skl::epcd::Status::success(); }
-result<void> fake_rel_drag(const void *, cv::Point2d, cv::Point2d) { return skl::epcd::Status::success(); }
-result<void> fake_press_drag(const void *, cv::Point2d, cv::Point2d, std::chrono::milliseconds) {
+result<void> fake_scroll(const void *, Point2d, Point2i) { return skl::epcd::Status::success(); }
+result<void> fake_abs_drag(const void *, Point2d, Point2d) { return skl::epcd::Status::success(); }
+result<void> fake_rel_drag(const void *, Point2d, Point2d) { return skl::epcd::Status::success(); }
+result<void> fake_press_drag(const void *, Point2d, Point2d, std::chrono::milliseconds) {
     return skl::epcd::Status::success();
 }
 result<void> fake_key(const void *self, std::string, std::chrono::milliseconds) {
@@ -266,9 +265,9 @@ void run() {
 
     PointerController pointer(registry, &device, kFakeType);
     assert(pointer.valid());
-    (void)pointer.move(cv::Point2d{1.0, 2.0});
-    (void)pointer.click(cv::Point2d{1.0, 2.0}, PointerButton::left, 2);
-    (void)pointer.press_drag(cv::Point2d{1.0, 2.0}, cv::Point2d{3.0, 4.0}, std::chrono::milliseconds{5});
+    (void)pointer.move(Point2d{1.0, 2.0});
+    (void)pointer.click(Point2d{1.0, 2.0}, PointerButton::left, 2);
+    (void)pointer.press_drag(Point2d{1.0, 2.0}, Point2d{3.0, 4.0}, std::chrono::milliseconds{5});
     assert(device.moves == 1);
     assert(device.clicks == 1);
 
@@ -322,15 +321,15 @@ public:
         return std::vector<WindowInfo>{std::move(first)};
     }
 
-    result<cv::Rect> find_by_pid(int32_t pid) const {
+    result<Rect> find_by_pid(int32_t pid) const {
         if (pid != 42) return skl::wcas::from_std_errc(std::errc::invalid_argument);
-        return cv::Rect{10, 20, 1'280, 720};
+        return Rect{10, 20, 1'280, 720};
     }
 
-    result<cv::Rect> find_by_size_and_title(int32_t width, int32_t height, std::string title) const {
+    result<Rect> find_by_size_and_title(int32_t width, int32_t height, std::string title) const {
         if (width != 1'280 || height != 720 || title != "Demo Window")
             return skl::wcas::from_std_errc(std::errc::invalid_argument);
-        return cv::Rect{10, 20, 1'280, 720};
+        return Rect{10, 20, 1'280, 720};
     }
 };
 
@@ -378,11 +377,11 @@ void run() {
 
     const auto by_pid = resolver.find_by_pid(42);
     assert(by_pid.has_value());
-    assert(by_pid.value() == cv::Rect(10, 20, 1'280, 720));
+    assert(by_pid.value() == Rect(10, 20, 1'280, 720));
 
     const auto by_title = resolver.find_by_size_and_title(1'280, 720, std::string("Demo Window"));
     assert(by_title.has_value());
-    assert(by_title.value() == cv::Rect(10, 20, 1'280, 720));
+    assert(by_title.value() == Rect(10, 20, 1'280, 720));
 
     constexpr TypeId unknown_type = skl::abix::model::canonical_type_id("test::UnknownWindowProvider");
     WindowEnumerator missing(registry, &provider, unknown_type);

@@ -10,7 +10,6 @@ namespace WCAS_IMPL capture {
 
 /// Try each backend in order and return the first successful frame. The final
 /// failure is reported as an I/O error, matching the old per-tool behaviour.
-auto capture_first(const std::vector<std::unique_ptr<ScreenBackend>> &backends, optional<cv::Rect> region)
-    -> result<cv::Mat>;
+auto capture_first(const std::vector<std::unique_ptr<ScreenBackend>> &backends, optional<Rect> region) -> result<Image>;
 
 }   // namespace WCAS_IMPL capture

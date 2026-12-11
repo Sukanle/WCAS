@@ -24,6 +24,8 @@
 
 namespace wcas_test {
 
+using skl::wcas::Image;
+
 struct DemoProgram {
     std::string path;
 };
@@ -67,7 +69,7 @@ inline void stop_demo(pid_t pid) {
     ::waitpid(pid, &status, 0);
 }
 
-inline std::optional<cv::Mat> wait_demo_frame(const std::string &display, const std::string &xauthority,
+inline std::optional<Image> wait_demo_frame(const std::string &display, const std::string &xauthority,
     const skl::wcas::WindowInfo &window, int timeout_ms = 5'000) {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
     while (std::chrono::steady_clock::now() < deadline) {

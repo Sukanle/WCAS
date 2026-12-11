@@ -24,13 +24,14 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#include <opencv2/core.hpp>
+#include "SKL/WCAS/Image.h"
 
 #include "SKL/WCAS/Private/Proxy/Linux/CaptureScheduler.h"
 #include "SKL/WCAS/Private/Proxy/Linux/CaptureSlot.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Conn.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Reactor.h"
 
+using namespace skl::wcas;
 namespace scheduler_contract {
 
 using namespace skl::wcas::impl::proxy::linux;
@@ -71,12 +72,12 @@ CaptureJob make_job(int memfd, int width, int height, uint32_t stride) {
     return job;
 }
 
-void check_pixels(const cv::Mat &image, int width, int height) {
+void check_pixels(const Image &image, int width, int height) {
     assert(image.rows == height && image.cols == width);
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const int i = y * width + x;
-            const auto px = image.at<cv::Vec3b>(y, x);
+            const auto px = image.at<Vec3b>(y, x);
             assert(px[0] == static_cast<unsigned char>(i));
             assert(px[1] == static_cast<unsigned char>(i + 10));
             assert(px[2] == static_cast<unsigned char>(i + 20));
@@ -360,7 +361,7 @@ void run() {
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const int i = y * width + x;
-            const auto px = image.at<cv::Vec3b>(y, x);
+            const auto px = image.at<Vec3b>(y, x);
             assert(px[0] == static_cast<unsigned char>(i));
             assert(px[1] == static_cast<unsigned char>(i + 10));
             assert(px[2] == static_cast<unsigned char>(i + 20));

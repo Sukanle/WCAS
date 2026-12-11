@@ -12,7 +12,7 @@
 #  include <X11/Xlib.h>
 #  include <X11/extensions/XTest.h>
 #  include <X11/keysym.h>
-// XInput.h defines COUNT, which collides with cv::TermCriteria::COUNT.
+// XInput.h defines COUNT, which collides with some generic windowing symbols.
 #  undef COUNT
 // Xlib.h maps Status to int, which collides with skl::abix::Status.
 #  undef Status
@@ -189,7 +189,7 @@ bool X11InputDevice::send_key(uint32_t keycode, bool down) const {
 #endif
 }
 
-result<void> X11InputDevice::move(cv::Point2d pos) const {
+result<void> X11InputDevice::move(Point2d pos) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
     auto *display = static_cast<DisplayHandle *>(_display);
@@ -210,7 +210,7 @@ uint64_t X11InputDevice::native_button(PointerButton button) const {
     return button == PointerButton::right ? 3u : button == PointerButton::middle ? 2u : 1u;
 }
 
-result<void> X11InputDevice::click(cv::Point2d pos, PointerButton button, uint64_t count) const {
+result<void> X11InputDevice::click(Point2d pos, PointerButton button, uint64_t count) const {
 #ifdef WCAS_HAVE_XTEST
     auto moved = move(pos);
     if (!moved) return moved;
@@ -230,7 +230,7 @@ result<void> X11InputDevice::click(cv::Point2d pos, PointerButton button, uint64
 #endif
 }
 
-result<void> X11InputDevice::scroll(cv::Point2d pos, cv::Point2i dpos) const {
+result<void> X11InputDevice::scroll(Point2d pos, Point2i dpos) const {
 #ifdef WCAS_HAVE_XTEST
     auto moved = move(pos);
     if (!moved) return moved;
@@ -252,7 +252,7 @@ result<void> X11InputDevice::scroll(cv::Point2d pos, cv::Point2i dpos) const {
 #endif
 }
 
-result<void> X11InputDevice::abs_drag(cv::Point2d from, cv::Point2d to) const {
+result<void> X11InputDevice::abs_drag(Point2d from, Point2d to) const {
 #ifdef WCAS_HAVE_XTEST
     auto moved = move(from);
     if (!moved) return moved;
@@ -270,7 +270,7 @@ result<void> X11InputDevice::abs_drag(cv::Point2d from, cv::Point2d to) const {
 #endif
 }
 
-result<void> X11InputDevice::rel_drag(cv::Point2d from, cv::Point2d to) const {
+result<void> X11InputDevice::rel_drag(Point2d from, Point2d to) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
     auto *display = static_cast<DisplayHandle *>(_display);
@@ -285,7 +285,7 @@ result<void> X11InputDevice::rel_drag(cv::Point2d from, cv::Point2d to) const {
 #endif
 }
 
-result<void> X11InputDevice::relative_move(cv::Point2d delta) const {
+result<void> X11InputDevice::relative_move(Point2d delta) const {
 #ifdef WCAS_HAVE_XTEST
     if (!ensure_display()) return code(errc::input_injection_failed);
     auto *display = static_cast<DisplayHandle *>(_display);
@@ -298,7 +298,7 @@ result<void> X11InputDevice::relative_move(cv::Point2d delta) const {
 #endif
 }
 
-result<void> X11InputDevice::press_drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const {
+result<void> X11InputDevice::press_drag(Point2d from, Point2d to, std::chrono::milliseconds hold) const {
 #ifdef WCAS_HAVE_XTEST
     auto moved = move(from);
     if (!moved) return moved;
@@ -313,7 +313,7 @@ result<void> X11InputDevice::press_drag(cv::Point2d from, cv::Point2d to, std::c
     const auto step_delay = std::chrono::milliseconds(total > 0 ? total / steps : 0);
     for (long long step = 1; step <= steps; ++step) {
         const double ratio = static_cast<double>(step) / static_cast<double>(steps);
-        const cv::Point2d point{from.x + (to.x - from.x) * ratio, from.y + (to.y - from.y) * ratio};
+        const Point2d point{from.x + (to.x - from.x) * ratio, from.y + (to.y - from.y) * ratio};
         auto target = move(point);
         if (!target) {
             XTestFakeButtonEvent(display, 1, False, CurrentTime);
@@ -334,7 +334,7 @@ result<void> X11InputDevice::press_drag(cv::Point2d from, cv::Point2d to, std::c
 #endif
 }
 
-result<void> X11InputDevice::pointer_down(cv::Point2d pos, PointerButton button) const {
+result<void> X11InputDevice::pointer_down(Point2d pos, PointerButton button) const {
 #ifdef WCAS_HAVE_XTEST
     auto moved = move(pos);
     if (!moved) return moved;

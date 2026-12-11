@@ -24,8 +24,8 @@ public:
     WindowRuntime &operator=(WindowRuntime &&) = delete;
 
     [[nodiscard]] result<std::vector<WindowInfo>> list() const;
-    [[nodiscard]] result<cv::Rect> find_by_pid(int32_t pid) const;
-    [[nodiscard]] result<cv::Rect> find_by_size_and_title(int32_t width, int32_t height, std::string title) const;
+    [[nodiscard]] result<Rect> find_by_pid(int32_t pid) const;
+    [[nodiscard]] result<Rect> find_by_size_and_title(int32_t width, int32_t height, std::string title) const;
 
 private:
     struct Impl;

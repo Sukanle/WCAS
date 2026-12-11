@@ -15,7 +15,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include <opencv2/core.hpp>
+#include "SKL/WCAS/Image.h"
 
 #include "SKL/WCAS/Private/Harness/POSIX/FrameBus.h"
 #include "SKL/WCAS/Private/Harness/POSIX/NativeFrame.h"
@@ -143,7 +143,7 @@ FrameSink make_sink(InterfaceCatalog<2> &registry, FakeSink &provider) {
     return sink;
 }
 
-cv::Mat make_frame(int value) { return cv::Mat(4, 5, CV_8UC3, cv::Scalar(value, value, value)); }
+Image make_frame(int value) { return Image(4, 5, Image::Bgr8, Scalar(value, value, value)); }
 
 std::shared_ptr<const skl::wcas::impl::native_buf::NativeBuf> make_native_surface() {
     using namespace skl::wcas::impl::native_buf;

@@ -16,6 +16,7 @@
 #include "SKL/WCAS/Private/Harness/Linux/Session.h"
 #include "SKL/WCAS/Private/Proxy/Linux/Interfaces.h"
 
+using namespace skl::wcas;
 using namespace skl::wcas::impl::proxy::linux;
 using namespace skl::wcas::impl::harness::linux::detail;
 
@@ -53,11 +54,11 @@ int main() {
             assert(iface.events[opcode].opcode == opcode);
     }
 
-    cv::Mat blank(128, 128, CV_8UC3, cv::Scalar(0, 0, 0));
-    assert(!skl::wcas::frame_has_visible_content({blank}));
-    cv::Mat visible = blank.clone();
-    visible(cv::Rect(0, 0, visible.cols / 2, visible.rows)).setTo(cv::Scalar(0, 255, 0));
-    assert(skl::wcas::frame_has_visible_content({visible}));
+    Image blank(128, 128, Image::Bgr8, Scalar(0, 0, 0));
+    assert(!skl::wcas::frame_has_visible_content(blank));
+    Image visible = blank.clone();
+    visible.fill(Rect(0, 0, visible.cols / 2, visible.rows), Scalar(0, 255, 0));
+    assert(skl::wcas::frame_has_visible_content(visible));
     auto proton = skl::wcas::LaunchConfig::proton("game.exe");
     assert(proton.program() == "game.exe");
     auto builder = skl::wcas::ComputerUse::builder().for_proton().bridge_geometry(1'280, 800);

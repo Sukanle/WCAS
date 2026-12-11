@@ -75,18 +75,18 @@ public:
     [[nodiscard]] bool connected() const noexcept;
 
     // PointerController
-    [[nodiscard]] result<void> move(cv::Point2d pos) const;
-    [[nodiscard]] result<void> click(cv::Point2d pos, PointerButton button, uint64_t count) const;
-    [[nodiscard]] result<void> scroll(cv::Point2d pos, cv::Point2i dpos) const;
-    [[nodiscard]] result<void> abs_drag(cv::Point2d from, cv::Point2d to) const;
-    [[nodiscard]] result<void> rel_drag(cv::Point2d from, cv::Point2d to) const;
-    [[nodiscard]] result<void> relative_move(cv::Point2d delta) const;
+    [[nodiscard]] result<void> move(Point2d pos) const;
+    [[nodiscard]] result<void> click(Point2d pos, PointerButton button, uint64_t count) const;
+    [[nodiscard]] result<void> scroll(Point2d pos, Point2i dpos) const;
+    [[nodiscard]] result<void> abs_drag(Point2d from, Point2d to) const;
+    [[nodiscard]] result<void> rel_drag(Point2d from, Point2d to) const;
+    [[nodiscard]] result<void> relative_move(Point2d delta) const;
     [[nodiscard]] bool has_relative_pointer() const;
-    [[nodiscard]] result<void> press_drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const;
-    [[nodiscard]] result<void> pointer_down(cv::Point2d pos, PointerButton button) const;
+    [[nodiscard]] result<void> press_drag(Point2d from, Point2d to, std::chrono::milliseconds hold) const;
+    [[nodiscard]] result<void> pointer_down(Point2d pos, PointerButton button) const;
     [[nodiscard]] result<void> pointer_up(PointerButton button) const;
-    [[nodiscard]] result<void> touch_down(int32_t contact, cv::Point2d pos) const;
-    [[nodiscard]] result<void> touch_move(int32_t contact, cv::Point2d pos) const;
+    [[nodiscard]] result<void> touch_down(int32_t contact, Point2d pos) const;
+    [[nodiscard]] result<void> touch_move(int32_t contact, Point2d pos) const;
     [[nodiscard]] result<void> touch_up(int32_t contact) const;
     [[nodiscard]] bool has_touch() const;
 
@@ -99,7 +99,7 @@ public:
 private:
     [[nodiscard]] bool ensure_session() const;
     [[nodiscard]] std::shared_ptr<proxy::linux::ConnState> session() const;
-    [[nodiscard]] result<void> drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const;
+    [[nodiscard]] result<void> drag(Point2d from, Point2d to, std::chrono::milliseconds hold) const;
     [[nodiscard]] static uint32_t native_button(PointerButton button);
 
     struct HeldChord {
@@ -110,7 +110,7 @@ private:
 
     ControlledApp *_app = nullptr;
     ControlledApp::Impl *_state = nullptr;
-    mutable cv::Point2d _last_position{0.0, 0.0};
+    mutable Point2d _last_position{0.0, 0.0};
     mutable std::vector<HeldChord> _held_chords;
 };
 
@@ -128,7 +128,7 @@ std::shared_ptr<proxy::linux::ConnState> KeyboardMouseDevice::session() const {
     return _state ? _state->session : nullptr;
 }
 
-result<void> KeyboardMouseDevice::move(cv::Point2d pos) const {
+result<void> KeyboardMouseDevice::move(Point2d pos) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
     if (!state) return code(errc::input_injection_failed);
@@ -145,7 +145,7 @@ result<void> KeyboardMouseDevice::move(cv::Point2d pos) const {
     return skl::epcd::Status::success();
 }
 
-result<void> KeyboardMouseDevice::click(cv::Point2d pos, PointerButton button, uint64_t count) const {
+result<void> KeyboardMouseDevice::click(Point2d pos, PointerButton button, uint64_t count) const {
     if (!ensure_session()) {
         debug_trace(DebugCategory::Input, "click: no active native session");
         return code(errc::input_injection_failed);
@@ -205,7 +205,7 @@ uint32_t KeyboardMouseDevice::native_button(PointerButton button) {
     return index < std::size(button_map) ? button_map[index] : 0;
 }
 
-result<void> KeyboardMouseDevice::pointer_down(cv::Point2d pos, PointerButton button) const {
+result<void> KeyboardMouseDevice::pointer_down(Point2d pos, PointerButton button) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
     if (!state) return code(errc::input_injection_failed);
@@ -224,7 +224,7 @@ result<void> KeyboardMouseDevice::pointer_down(cv::Point2d pos, PointerButton bu
     return skl::epcd::Status::success();
 }
 
-result<void> KeyboardMouseDevice::touch_down(int32_t contact, cv::Point2d pos) const {
+result<void> KeyboardMouseDevice::touch_down(int32_t contact, Point2d pos) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
     if (!state || !proxy::linux::has_touch(state)) return code(errc::feature_not_implemented);
@@ -237,7 +237,7 @@ result<void> KeyboardMouseDevice::touch_down(int32_t contact, cv::Point2d pos) c
     return skl::epcd::Status::success();
 }
 
-result<void> KeyboardMouseDevice::touch_move(int32_t contact, cv::Point2d pos) const {
+result<void> KeyboardMouseDevice::touch_move(int32_t contact, Point2d pos) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
     if (!state || !proxy::linux::has_touch(state)) return code(errc::feature_not_implemented);
@@ -273,7 +273,7 @@ result<void> KeyboardMouseDevice::pointer_up(PointerButton button) const {
     return skl::epcd::Status::success();
 }
 
-result<void> KeyboardMouseDevice::scroll(cv::Point2d pos, cv::Point2i dpos) const {
+result<void> KeyboardMouseDevice::scroll(Point2d pos, Point2i dpos) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
     if (!state) return code(errc::input_injection_failed);
@@ -480,7 +480,7 @@ result<void> KeyboardMouseDevice::type_text(std::string text) const {
     return skl::epcd::Status::success();
 }
 
-result<void> KeyboardMouseDevice::drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const {
+result<void> KeyboardMouseDevice::drag(Point2d from, Point2d to, std::chrono::milliseconds hold) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
     if (!state) return code(errc::input_injection_failed);
@@ -526,13 +526,13 @@ result<void> KeyboardMouseDevice::drag(cv::Point2d from, cv::Point2d to, std::ch
     return skl::epcd::Status::success();
 }
 
-result<void> KeyboardMouseDevice::abs_drag(cv::Point2d from, cv::Point2d to) const {
+result<void> KeyboardMouseDevice::abs_drag(Point2d from, Point2d to) const {
     return drag(from, to, std::chrono::milliseconds{0});
 }
 
 bool KeyboardMouseDevice::has_relative_pointer() const { return proxy::linux::has_relative_pointer(session()); }
 
-result<void> KeyboardMouseDevice::relative_move(cv::Point2d delta) const {
+result<void> KeyboardMouseDevice::relative_move(Point2d delta) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
     if (!state) return code(errc::input_injection_failed);
@@ -540,7 +540,7 @@ result<void> KeyboardMouseDevice::relative_move(cv::Point2d delta) const {
     const auto target = input_target(state);
     if (!target) return code(errc::input_injection_failed);
     const double scale = proxy::linux::input_scale(state, target);
-    const cv::Point2d logical_delta{scale > 0.0 ? delta.x / scale : delta.x, scale > 0.0 ? delta.y / scale : delta.y};
+    const Point2d logical_delta{scale > 0.0 ? delta.x / scale : delta.x, scale > 0.0 ? delta.y / scale : delta.y};
     const double lx = to_logical(state, target, _last_position.x);
     const double ly = to_logical(state, target, _last_position.y);
     (void)proxy::linux::ensure_pointer_focus(state, target, lx, ly);
@@ -553,11 +553,11 @@ result<void> KeyboardMouseDevice::relative_move(cv::Point2d delta) const {
     return move(_last_position + delta);
 }
 
-result<void> KeyboardMouseDevice::press_drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const {
+result<void> KeyboardMouseDevice::press_drag(Point2d from, Point2d to, std::chrono::milliseconds hold) const {
     return drag(from, to, hold);
 }
 
-result<void> KeyboardMouseDevice::rel_drag(cv::Point2d from, cv::Point2d to) const {
+result<void> KeyboardMouseDevice::rel_drag(Point2d from, Point2d to) const {
     if (!ensure_session()) return code(errc::input_injection_failed);
     auto state = session();
     if (!state) return code(errc::input_injection_failed);
@@ -747,32 +747,32 @@ DeviceCapability Controller::capabilities() const noexcept {
 }
 bool Controller::connected() const noexcept { return valid() && _impl->info.connected(); }
 
-result<void> Controller::move(cv::Point2d pos) const {
+result<void> Controller::move(Point2d pos) const {
     if (!has_pointer()) return code(errc::feature_not_implemented);
     return _impl->pointer.move(pos);
 }
 
-result<void> Controller::click(cv::Point2d pos, PointerButton button, size_t count) const {
+result<void> Controller::click(Point2d pos, PointerButton button, size_t count) const {
     if (!has_pointer()) return code(errc::feature_not_implemented);
     return _impl->pointer.click(pos, button, static_cast<uint64_t>(count));
 }
 
-result<void> Controller::scroll(cv::Point2d pos, cv::Point dpos) const {
+result<void> Controller::scroll(Point2d pos, Point2i dpos) const {
     if (!has_pointer()) return code(errc::feature_not_implemented);
     return _impl->pointer.scroll(pos, dpos);
 }
 
-result<void> Controller::abs_drag(cv::Point2d from, cv::Point2d to) const {
+result<void> Controller::abs_drag(Point2d from, Point2d to) const {
     if (!has_pointer()) return code(errc::feature_not_implemented);
     return _impl->pointer.abs_drag(from, to);
 }
 
-result<void> Controller::rel_drag(cv::Point2d from, cv::Point2d to) const {
+result<void> Controller::rel_drag(Point2d from, Point2d to) const {
     if (!has_pointer()) return code(errc::feature_not_implemented);
     return _impl->pointer.rel_drag(from, to);
 }
 
-result<void> Controller::relative_move(cv::Point2d delta) const {
+result<void> Controller::relative_move(Point2d delta) const {
     if (!has_pointer()) return code(errc::feature_not_implemented);
     return _impl->x11 ? _impl->x11_device.relative_move(delta) : _impl->device.relative_move(delta);
 }
@@ -783,12 +783,12 @@ bool Controller::has_relative_pointer() const noexcept {
     return _impl->device.has_relative_pointer();
 }
 
-result<void> Controller::press_drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const {
+result<void> Controller::press_drag(Point2d from, Point2d to, std::chrono::milliseconds hold) const {
     if (!has_pointer()) return code(errc::feature_not_implemented);
     return _impl->pointer.press_drag(from, to, hold);
 }
 
-result<void> Controller::pointer_down(cv::Point2d pos, PointerButton button) const {
+result<void> Controller::pointer_down(Point2d pos, PointerButton button) const {
     if (!has_pointer()) return code(errc::feature_not_implemented);
     return _impl->x11 ? _impl->x11_device.pointer_down(pos, button) : _impl->device.pointer_down(pos, button);
 }
@@ -798,12 +798,12 @@ result<void> Controller::pointer_up(PointerButton button) const {
     return _impl->x11 ? _impl->x11_device.pointer_up(button) : _impl->device.pointer_up(button);
 }
 
-result<void> Controller::touch_down(int32_t contact, cv::Point2d pos) const {
+result<void> Controller::touch_down(int32_t contact, Point2d pos) const {
     if (!_impl || _impl->x11) return code(errc::feature_not_implemented);
     return _impl->device.touch_down(contact, pos);
 }
 
-result<void> Controller::touch_move(int32_t contact, cv::Point2d pos) const {
+result<void> Controller::touch_move(int32_t contact, Point2d pos) const {
     if (!_impl || _impl->x11) return code(errc::feature_not_implemented);
     return _impl->device.touch_move(contact, pos);
 }

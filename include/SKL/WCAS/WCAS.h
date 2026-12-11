@@ -39,7 +39,7 @@ enum class LaunchTransport : uint8_t {
 /// Pointer position reported by the compositor for the app's focused surface
 /// (surface-local, logical pixels). This reflects the real input device, not
 /// the coordinates wcas injected.
-using CursorPosition = cv::Point2d;
+using CursorPosition = Point2d;
 /// How a window was discovered. A rendering surface often is not the toplevel
 /// itself (games put window content in a subsurface), so this distinguishes a
 /// real toplevel from content that merely inherited its metadata.
@@ -118,12 +118,12 @@ public:
 
     void set_capture_backend(CaptureKind backend);
     void set_capture_target(CaptureTarget target);
-    [[nodiscard]] result<cv::Mat> capture() const;
+    [[nodiscard]] result<Image> capture() const;
     /// Decoder/source behind the latest successful capture: `vulkan`, `egl`,
     /// `cpu`, `shm`, `kms`, `x11`, `compositor`, or empty before the first one.
     [[nodiscard]] std::string last_capture_backend() const;
 
-    [[nodiscard]] optional<cv::Size> frame_size() const;
+    [[nodiscard]] optional<Size> frame_size() const;
     [[nodiscard]] optional<CursorPosition> cursor_position() const;
     [[nodiscard]] std::vector<WindowInfo> windows() const;
     [[nodiscard]] std::vector<SessionInfo> sessions() const;
@@ -207,7 +207,7 @@ private:
     std::chrono::milliseconds _native_timeout{8'000};
     std::chrono::milliseconds _fallback_timeout{30'000};
     std::chrono::milliseconds content_timeout_{30'000};
-    cv::Size _bridge_window = {1'080, 720};
+    Size _bridge_window = {1'080, 720};
 };
 class SKL_WCAS_API ComputerUse {
 public:
@@ -228,5 +228,5 @@ private:
     explicit ComputerUse(std::unique_ptr<Impl> impl) noexcept;
     std::unique_ptr<Impl> _impl;
 };
-[[nodiscard]] SKL_WCAS_API bool frame_has_visible_content(const cv::Mat &frame) noexcept;
+[[nodiscard]] SKL_WCAS_API bool frame_has_visible_content(const Image &frame) noexcept;
 }   // namespace skl::wcas

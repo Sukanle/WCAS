@@ -49,13 +49,13 @@ SKL_WCAS_ENABLE_BITMASK_OPERATORS(DeviceCapability);
     X(kind, DeviceKind, reg_device::kind, {}) \
     X(capabilities, DeviceCapability, reg_device::capability, {})
 
-#define SKL_WCAS_POINTER_METHODS(X)                                               \
-    X(move, result<void>, res_void_t, {reg_cv::Point::D2})                        \
-    X(click, result<void>, res_void_t, {reg_cv::Point::D2, PtrBtn, u64})          \
-    X(scroll, result<void>, res_void_t, {reg_cv::Point::D2, reg_cv::Point::I2})   \
-    X(abs_drag, result<void>, res_void_t, {reg_cv::Point::D2, reg_cv::Point::D2}) \
-    X(rel_drag, result<void>, res_void_t, {reg_cv::Point::D2, reg_cv::Point::D2}) \
-    X(press_drag, result<void>, res_void_t, {reg_cv::Point::D2, reg_cv::Point::D2, ms})
+#define SKL_WCAS_POINTER_METHODS(X)                                                     \
+    X(move, result<void>, res_void_t, {reg_image::Point::D2})                           \
+    X(click, result<void>, res_void_t, {reg_image::Point::D2, PtrBtn, u64})             \
+    X(scroll, result<void>, res_void_t, {reg_image::Point::D2, reg_image::Point::I2})   \
+    X(abs_drag, result<void>, res_void_t, {reg_image::Point::D2, reg_image::Point::D2}) \
+    X(rel_drag, result<void>, res_void_t, {reg_image::Point::D2, reg_image::Point::D2}) \
+    X(press_drag, result<void>, res_void_t, {reg_image::Point::D2, reg_image::Point::D2, ms})
 
 #define SKL_WCAS_KEYBOARD_METHODS(X)            \
     X(key, result<void>, res_void_t, {str, ms}) \
@@ -116,27 +116,26 @@ public:
     [[nodiscard]] bool connected() const noexcept;
 
     // PointerController
-    [[nodiscard]] result<void> move(cv::Point2d pos) const;
-    [[nodiscard]] result<void> click(
-        cv::Point2d pos, PointerButton button = PointerButton::left, size_t count = 1) const;
-    [[nodiscard]] result<void> scroll(cv::Point2d pos, cv::Point dpos) const;
-    [[nodiscard]] result<void> abs_drag(cv::Point2d from, cv::Point2d to) const;
-    [[nodiscard]] result<void> rel_drag(cv::Point2d from, cv::Point2d to) const;
+    [[nodiscard]] result<void> move(Point2d pos) const;
+    [[nodiscard]] result<void> click(Point2d pos, PointerButton button = PointerButton::left, size_t count = 1) const;
+    [[nodiscard]] result<void> scroll(Point2d pos, Point2i dpos) const;
+    [[nodiscard]] result<void> abs_drag(Point2d from, Point2d to) const;
+    [[nodiscard]] result<void> rel_drag(Point2d from, Point2d to) const;
     /// Buttonless relative pointer motion. This does not move the absolute
     /// cursor; pointer-locked applications consume it as a camera delta.
-    [[nodiscard]] result<void> relative_move(cv::Point2d delta) const;
+    [[nodiscard]] result<void> relative_move(Point2d delta) const;
     /// Press, hold for `hold`, move to `to`, then release. A zero hold behaves
     /// like `abs_drag`.
-    [[nodiscard]] result<void> press_drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const;
+    [[nodiscard]] result<void> press_drag(Point2d from, Point2d to, std::chrono::milliseconds hold) const;
     /// Move to `pos` and hold `button` until `pointer_up`.
-    [[nodiscard]] result<void> pointer_down(cv::Point2d pos, PointerButton button = PointerButton::left) const;
+    [[nodiscard]] result<void> pointer_down(Point2d pos, PointerButton button = PointerButton::left) const;
     /// Release `button` previously pressed by `pointer_down`.
     [[nodiscard]] result<void> pointer_up(PointerButton button = PointerButton::left) const;
 
     /// Touch contact input. `contact` is the touch id; devices without wl_touch
     /// return feature_not_implemented.
-    [[nodiscard]] result<void> touch_down(int32_t contact, cv::Point2d pos) const;
-    [[nodiscard]] result<void> touch_move(int32_t contact, cv::Point2d pos) const;
+    [[nodiscard]] result<void> touch_down(int32_t contact, Point2d pos) const;
+    [[nodiscard]] result<void> touch_move(int32_t contact, Point2d pos) const;
     [[nodiscard]] result<void> touch_up(int32_t contact) const;
     [[nodiscard]] bool has_touch() const noexcept;
 

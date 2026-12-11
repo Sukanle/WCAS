@@ -8,6 +8,7 @@
 
 #include "demo_fixture.h"
 
+using namespace skl::wcas;
 using namespace skl::wcas::impl::compositor::linux;
 using namespace wcas_test;
 
@@ -41,7 +42,7 @@ int main() {
     stop_demo(pid);
     assert(frame.has_value());
     assert(frame->cols > 0 && frame->rows > 0);
-    assert(frame->type() == CV_8UC3);
+    assert(frame->type() == Image::Bgr8);
     (void)x11_frame_has_visible_content(*frame);
 
     printf("x11 capture: demo window captured (%dx%d)\n", frame->cols, frame->rows);

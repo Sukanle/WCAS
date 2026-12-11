@@ -1284,7 +1284,7 @@ Connection::~Connection() {
     if (_upstream_fd >= 0) ::close(_upstream_fd);
 }
 
-bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image) {
+bool capture_shm(const std::shared_ptr<ConnState> &state, Image &image) {
     if (!state) return false;
     if (state->backend_unsupported.load()) return false;
     std::lock_guard lock(state->data_mutex);
@@ -1336,13 +1336,13 @@ bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image) {
         return false;
     void *mapped = ::mmap(nullptr, static_cast<size_t>(buffer.pool_size), PROT_READ, MAP_SHARED, buffer.fd, 0);
     if (mapped == MAP_FAILED) return false;
-    cv::Mat result(buffer.height, buffer.width, CV_8UC3);
+    Image result(buffer.height, buffer.width, Image::Bgr8);
     const auto *base = static_cast<const unsigned char *>(mapped) + buffer.offset;
     for (int y = 0; y < buffer.height; ++y) {
         const auto *row = base + static_cast<size_t>(y) * buffer.stride;
         for (int x = 0; x < buffer.width; ++x) {
             const auto *pixel = row + x * 4;
-            auto &destination = result.at<cv::Vec3b>(y, x);
+            auto &destination = result.at<Vec3b>(y, x);
             // `wl_shm.format` is the wl_shm enum (ARGB8888=0, XRGB8888=1), not a
             // DRM fourcc. Real clients send the enum values, so checking only
             // the fourcc (0x3432524x) made every real wl_shm frame undecodable.
@@ -1353,7 +1353,7 @@ bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image) {
                 || buffer.format == wl_shm_xrgb8888
                 || buffer.format == drm_argb8888
                 || buffer.format == drm_xrgb8888) {
-                destination = cv::Vec3b(pixel[0], pixel[1], pixel[2]);
+                destination = Vec3b(pixel[0], pixel[1], pixel[2]);
             } else {
                 ::munmap(mapped, static_cast<size_t>(buffer.pool_size));
                 return false;
@@ -1367,7 +1367,7 @@ bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image) {
     return true;
 }
 
-bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image,
+bool capture_dmabuf(const std::shared_ptr<ConnState> &state, Image &image,
     std::shared_ptr<const native_buf::NativeBuf> *surface, std::string *backend) {
     if (!state) return false;
     std::lock_guard lock(state->data_mutex);

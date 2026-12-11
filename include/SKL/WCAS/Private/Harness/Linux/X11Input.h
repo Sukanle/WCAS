@@ -31,14 +31,14 @@ public:
     [[nodiscard]] bool connected() const;
 
     // PointerController
-    [[nodiscard]] result<void> move(cv::Point2d pos) const;
-    [[nodiscard]] result<void> click(cv::Point2d pos, PointerButton button, uint64_t count) const;
-    [[nodiscard]] result<void> scroll(cv::Point2d pos, cv::Point2i dpos) const;
-    [[nodiscard]] result<void> abs_drag(cv::Point2d from, cv::Point2d to) const;
-    [[nodiscard]] result<void> rel_drag(cv::Point2d from, cv::Point2d to) const;
-    [[nodiscard]] result<void> relative_move(cv::Point2d delta) const;
-    [[nodiscard]] result<void> press_drag(cv::Point2d from, cv::Point2d to, std::chrono::milliseconds hold) const;
-    [[nodiscard]] result<void> pointer_down(cv::Point2d pos, PointerButton button) const;
+    [[nodiscard]] result<void> move(Point2d pos) const;
+    [[nodiscard]] result<void> click(Point2d pos, PointerButton button, uint64_t count) const;
+    [[nodiscard]] result<void> scroll(Point2d pos, Point2i dpos) const;
+    [[nodiscard]] result<void> abs_drag(Point2d from, Point2d to) const;
+    [[nodiscard]] result<void> rel_drag(Point2d from, Point2d to) const;
+    [[nodiscard]] result<void> relative_move(Point2d delta) const;
+    [[nodiscard]] result<void> press_drag(Point2d from, Point2d to, std::chrono::milliseconds hold) const;
+    [[nodiscard]] result<void> pointer_down(Point2d pos, PointerButton button) const;
     [[nodiscard]] result<void> pointer_up(PointerButton button) const;
 
     // KeyboardController

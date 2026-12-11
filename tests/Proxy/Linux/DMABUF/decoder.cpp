@@ -8,8 +8,7 @@
 #include <iterator>
 #include <string>
 
-#include <opencv2/core.hpp>
-
+#include "SKL/WCAS/Image.h"
 #include "SKL/WCAS/Error.h"
 
 #include "SKL/WCAS/Private/Proxy/Linux/DMABUF/Decoder.h"
@@ -32,8 +31,7 @@ public:
     bool supports(uint32_t fourcc, uint64_t modifier) const { return fourcc == 0x34325241U && modifier == 0; }
     result<DMABufDecoded> decode(const DMABufDescriptor *descriptor) const {
         if (descriptor == nullptr || descriptor->fd < 0) return skl::wcas::from_std_errc(std::errc::invalid_argument);
-        return DMABufDecoded{
-            cv::Mat(descriptor->height, descriptor->width, CV_8UC3, cv::Scalar(1, 2, 3)), kind(), true};
+        return DMABufDecoded{Image(descriptor->height, descriptor->width, Image::Bgr8, Scalar(1, 2, 3)), kind(), true};
     }
 };
 

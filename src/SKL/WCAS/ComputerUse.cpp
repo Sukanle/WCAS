@@ -201,7 +201,7 @@ ComputerUseBuilder &ComputerUseBuilder::content_timeout(std::chrono::millisecond
     return *this;
 }
 ComputerUseBuilder &ComputerUseBuilder::bridge_geometry(int w, int h) noexcept {
-    _bridge_window = cv::Size(w, h);
+    _bridge_window = Size(w, h);
     return *this;
 }
 ComputerUseBuilder &ComputerUseBuilder::for_proton() noexcept {

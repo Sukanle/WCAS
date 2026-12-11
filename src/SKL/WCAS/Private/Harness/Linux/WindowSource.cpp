@@ -66,8 +66,8 @@ public:
     [[nodiscard]] result<std::vector<WindowInfo>> list() const;
 
     // WindowResolver
-    [[nodiscard]] result<cv::Rect> find_by_pid(int32_t pid) const;
-    [[nodiscard]] result<cv::Rect> find_by_size_and_title(int32_t width, int32_t height, std::string title) const;
+    [[nodiscard]] result<Rect> find_by_pid(int32_t pid) const;
+    [[nodiscard]] result<Rect> find_by_size_and_title(int32_t width, int32_t height, std::string title) const;
 
 private:
     SessionContext *_state = nullptr;
@@ -90,17 +90,17 @@ result<std::vector<WindowInfo>> AutoWindowProvider::list() const {
     return windows;
 }
 
-result<cv::Rect> AutoWindowProvider::find_by_pid(int32_t pid) const {
+result<Rect> AutoWindowProvider::find_by_pid(int32_t pid) const {
     if (pid <= 0) return code(errc::unspecified);
     const auto rect = find_window(pid);
     if (!rect.has_value()) return code(errc::unspecified);
     return *rect;
 }
 
-result<cv::Rect> AutoWindowProvider::find_by_size_and_title(int32_t width, int32_t height, std::string title) const {
+result<Rect> AutoWindowProvider::find_by_size_and_title(int32_t width, int32_t height, std::string title) const {
     if (width <= 0 || height <= 0) return code(errc::unspecified);
     const optional<std::string_view> title_view = title.empty() ? std::nullopt : optional<std::string_view>(title);
-    const auto rect = find_window(cv::Size{width, height}, title_view);
+    const auto rect = find_window(Size{width, height}, title_view);
     if (!rect.has_value()) return code(errc::unspecified);
     return *rect;
 }
@@ -167,12 +167,12 @@ result<std::vector<WindowInfo>> WindowRuntime::list() const {
     return _impl->enumerator.list();
 }
 
-result<cv::Rect> WindowRuntime::find_by_pid(int32_t pid) const {
+result<Rect> WindowRuntime::find_by_pid(int32_t pid) const {
     if (!_impl || !_impl->resolver.valid()) return code(errc::feature_not_implemented);
     return _impl->resolver.find_by_pid(pid);
 }
 
-result<cv::Rect> WindowRuntime::find_by_size_and_title(int32_t width, int32_t height, std::string title) const {
+result<Rect> WindowRuntime::find_by_size_and_title(int32_t width, int32_t height, std::string title) const {
     if (!_impl || !_impl->resolver.valid()) return code(errc::feature_not_implemented);
     return _impl->resolver.find_by_size_and_title(width, height, std::move(title));
 }

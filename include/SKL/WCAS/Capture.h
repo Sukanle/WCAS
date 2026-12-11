@@ -6,8 +6,8 @@
 #include <string>
 
 #include "SKL/ABIX/Interface/Declaration.h"
-#include <opencv2/core.hpp>
 
+#include "SKL/WCAS/Image.h"
 #include "SKL/WCAS/API.h"
 #include "SKL/WCAS/Types.h"
 
@@ -58,8 +58,8 @@ struct SKL_WCAS_API CaptureTarget {
 
 #define SKL_WCAS_CAPTURE_SOURCE_METHODS(X)              \
     X(set_target, result<void>, res_void_t, {str, str}) \
-    X(capture, result<cv::Mat>, reg_cv::Mat, {})        \
-    X(frame_size, optional<cv::Size>, reg_cv::Size, {})
+    X(capture, result<Image>, reg_image::Mat, {})       \
+    X(frame_size, optional<Size>, reg_image::Size, {})
 
 SKL_ABIX_INTERFACE_UNIQUE_DECLARE(
     CaptureInfo, SKL_WCAS_CAPTURE_INFO_METHODS, SKL_ABIX_VERSION_NUMBER(0, 1, 0), SKL_WCAS_API);

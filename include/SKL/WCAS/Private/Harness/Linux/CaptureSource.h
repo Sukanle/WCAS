@@ -21,12 +21,12 @@ public:
     CaptureRuntime(CaptureRuntime &&) = delete;
     CaptureRuntime &operator=(CaptureRuntime &&) = delete;
 
-    [[nodiscard]] result<cv::Mat> capture() const;
+    [[nodiscard]] result<Image> capture() const;
     /// Native buffer backing the latest capture, or null for CPU-only paths.
     [[nodiscard]] std::shared_ptr<const native_buf::NativeBuf> last_native() const;
     /// Decoder/source behind the latest successful capture.
     [[nodiscard]] std::string last_backend() const;
-    [[nodiscard]] optional<cv::Size> frame_size() const;
+    [[nodiscard]] optional<Size> frame_size() const;
     void set_target(const CaptureTarget &target);
 
 private:

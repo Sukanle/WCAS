@@ -50,7 +50,7 @@ optional<VulkanFrame> vulkan_import_dmabuf(int fd, uint32_t width, uint32_t heig
 /// Import a multi-plane YUV DMA-BUF, copy each plane to the host staging buffer
 /// and run the explicit CPU colour conversion. Requires a single shared fd and
 /// colour metadata in the descriptor; returns nullopt otherwise.
-[[nodiscard]] optional<cv::Mat> vulkan_read_yuv(const native_buf::NativeBuf &surface);
+[[nodiscard]] optional<Image> vulkan_read_yuv(const native_buf::NativeBuf &surface);
 
 /// Export the producer fence of a DMA-BUF as a sync fd. Returns -1 when the
 /// driver does not support `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`. When the returned
@@ -62,11 +62,11 @@ int export_dmabuf_sync_file(int dmabuf_fd, bool *active);
 /// still showing which buffer layout was seen.
 void trace_capture(std::string message);
 
-/// Capture a single-plane DMA-BUF into a BGR `cv::Mat`. Tries the Vulkan
+/// Capture a single-plane DMA-BUF into a BGR `Image`. Tries the Vulkan
 /// import path first (tiled/non-mappable buffers) and falls back to a linear
 /// mmap. Returns false when the format is unsupported or neither path works.
 /// When successful, `backend` receives the decoder name (`vulkan`/`egl`/`cpu`).
 bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride, uint64_t modifier, uint32_t format,
-    uint32_t offset, cv::Mat &out, std::string *backend = nullptr);
+    uint32_t offset, Image &out, std::string *backend = nullptr);
 
 }   // namespace proxy::linux

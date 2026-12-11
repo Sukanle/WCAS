@@ -45,22 +45,22 @@ struct XcbHandle {
     XcbHandle &operator=(const XcbHandle &) = delete;
 };
 
-/// Decode a ZPixmap from XGetImage into a BGR `cv::Mat`. The byte order is
+/// Decode a ZPixmap from XGetImage into a BGR `Image`. The byte order is
 /// inferred from the payload size, so 24-bit (3-byte) and 32-bit (4-byte)
 /// servers both work; 16-bit visuals are expanded from RGB565.
-cv::Mat decode_ximage(const uint8_t *data, size_t size, int width, int height) {
+Image decode_ximage(const uint8_t *data, size_t size, int width, int height) {
     const auto pixels = static_cast<size_t>(width) * static_cast<size_t>(height);
     if (pixels == 0 || size < pixels) return {};
     const size_t bytes_per_pixel = size / pixels;
 
-    cv::Mat result(height, width, CV_8UC3);
+    Image result(height, width, Image::Bgr8);
     if (bytes_per_pixel >= 3) {
         for (int y = 0; y < height; ++y) {
             const auto *row = data + static_cast<size_t>(y) * static_cast<size_t>(width) * bytes_per_pixel;
             for (int x = 0; x < width; ++x) {
                 const auto *pixel = row + static_cast<size_t>(x) * bytes_per_pixel;
                 // X stores 24/32-bit ZPixmaps as B, G, R (X).
-                result.at<cv::Vec3b>(y, x) = cv::Vec3b(pixel[0], pixel[1], pixel[2]);
+                result.at<Vec3b>(y, x) = Vec3b(pixel[0], pixel[1], pixel[2]);
             }
         }
     } else if (bytes_per_pixel == 2) {
@@ -72,7 +72,7 @@ cv::Mat decode_ximage(const uint8_t *data, size_t size, int width, int height) {
                 const auto r = static_cast<uint8_t>((value >> 11) & 0x1f);
                 const auto g = static_cast<uint8_t>((value >> 5) & 0x3f);
                 const auto b = static_cast<uint8_t>(value & 0x1f);
-                result.at<cv::Vec3b>(y, x) = cv::Vec3b(static_cast<uint8_t>((b << 3) | (b >> 2)),
+                result.at<Vec3b>(y, x) = Vec3b(static_cast<uint8_t>((b << 3) | (b >> 2)),
                     static_cast<uint8_t>((g << 2) | (g >> 4)), static_cast<uint8_t>((r << 3) | (r >> 2)));
             }
         }
@@ -85,7 +85,7 @@ cv::Mat decode_ximage(const uint8_t *data, size_t size, int width, int height) {
 /// Capture one X11 window. When XComposite is available the window is
 /// redirected to an offscreen pixmap first so DRI3-rendered content becomes
 /// readable; otherwise the plain XGetImage result is used.
-cv::Mat capture_window(xcb_connection_t *connection, xcb_window_t window) {
+Image capture_window(xcb_connection_t *connection, xcb_window_t window) {
     auto *geometry = xcb_get_geometry_reply(connection, xcb_get_geometry(connection, window), nullptr);
     if (geometry == nullptr) return {};
     const int width = geometry->width;
@@ -108,7 +108,7 @@ cv::Mat capture_window(xcb_connection_t *connection, xcb_window_t window) {
         }
     }
 
-    cv::Mat result;
+    Image result;
     if (auto *image = xcb_get_image_reply(connection,
             xcb_get_image(connection, XCB_IMAGE_FORMAT_Z_PIXMAP, window, 0, 0, static_cast<uint16_t>(width),
                 static_cast<uint16_t>(height), ~0u),
@@ -187,8 +187,8 @@ uint32_t window_pid(xcb_connection_t *connection, xcb_window_t window) {
 
 }   // namespace
 
-bool x11_frame_has_visible_content(const cv::Mat &image) {
-    if (image.empty() || image.type() != CV_8UC3) return false;
+bool x11_frame_has_visible_content(const Image &image) {
+    if (image.empty() || image.type() != Image::Bgr8) return false;
     constexpr size_t sample_step = 64;
     constexpr double blank_threshold = 0.02;
 
@@ -196,7 +196,7 @@ bool x11_frame_has_visible_content(const cv::Mat &image) {
     std::unordered_map<uint32_t, int> counts;
     int sampled = 0;
     for (size_t index = 0; index < total; index += sample_step) {
-        const auto *pixel = image.data + index * 3u;
+        const auto *pixel = image.data() + index * 3u;
         const uint32_t key = (static_cast<uint32_t>(pixel[0]) << 16)
                            | (static_cast<uint32_t>(pixel[1]) << 8)
                            | static_cast<uint32_t>(pixel[2]);
@@ -258,7 +258,7 @@ auto list_x11_windows(const std::string &display, const std::string &xauthority)
     return std::move(windows);
 }
 
-auto capture_x11_window(const std::string &display, const std::string &xauthority) -> result<cv::Mat> {
+auto capture_x11_window(const std::string &display, const std::string &xauthority) -> result<Image> {
     XcbHandle handle(display, xauthority);
     if (handle.connection == nullptr) {
         return skl::wcas::from_std_errc(std::errc::connection_refused);
@@ -298,17 +298,17 @@ auto capture_x11_window(const std::string &display, const std::string &xauthorit
     std::sort(windows.begin(), windows.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
 
     if (windows.empty()) {
-        cv::Mat root = capture_window(connection, screen->root);
+        Image root = capture_window(connection, screen->root);
         if (root.empty()) {
             return skl::wcas::from_std_errc(std::errc::io_error);
         }
         return root;
     }
 
-    cv::Mat fallback;
+    Image fallback;
     for (const auto &[window, area] : windows) {
         (void)area;
-        cv::Mat image = capture_window(connection, window);
+        Image image = capture_window(connection, window);
         if (image.empty()) continue;
         if (x11_frame_has_visible_content(image)) return image;
         if (fallback.empty()) fallback = image;
@@ -321,19 +321,18 @@ auto capture_x11_window(const std::string &display, const std::string &xauthorit
 
 
 auto capture_x11_window(const std::string &display, const std::string &xauthority, uint64_t window_id)
-    -> result<cv::Mat> {
+    -> result<Image> {
     if (window_id == 0) return skl::wcas::from_std_errc(std::errc::invalid_argument);
     XcbHandle handle(display, xauthority);
     if (handle.connection == nullptr) {
         return skl::wcas::from_std_errc(std::errc::connection_refused);
     }
-    cv::Mat image = capture_window(handle.connection, static_cast<xcb_window_t>(window_id));
+    Image image = capture_window(handle.connection, static_cast<xcb_window_t>(window_id));
     if (image.empty()) return skl::wcas::from_std_errc(std::errc::io_error);
     return std::move(image);
 }
 
-auto x11_window_rect(const std::string &display, const std::string &xauthority, uint64_t window_id)
-    -> result<cv::Rect> {
+auto x11_window_rect(const std::string &display, const std::string &xauthority, uint64_t window_id) -> result<Rect> {
     if (window_id == 0) return skl::wcas::from_std_errc(std::errc::invalid_argument);
     XcbHandle handle(display, xauthority);
     if (handle.connection == nullptr) {
@@ -354,7 +353,7 @@ auto x11_window_rect(const std::string &display, const std::string &xauthority, 
         return skl::wcas::from_std_errc(std::errc::io_error);
     }
 
-    cv::Rect rect{
+    Rect rect{
         translated->dst_x,
         translated->dst_y,
         static_cast<int>(geometry->width),

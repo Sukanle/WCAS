@@ -52,11 +52,11 @@ NativeBufDesc make_desc(uint32_t fourcc, uint32_t plane_count) {
     return desc;
 }
 
-void check_gray(const cv::Mat &image) {
+void check_gray(const Image &image) {
     assert(image.cols == 4 && image.rows == 4);
     for (int y = 0; y < 4; ++y) {
         for (int x = 0; x < 4; ++x) {
-            const auto pixel = image.at<cv::Vec3b>(y, x);
+            const auto pixel = image.at<Vec3b>(y, x);
             assert(pixel[0] >= 126 && pixel[0] <= 130);
             assert(pixel[1] >= 126 && pixel[1] <= 130);
             assert(pixel[2] >= 126 && pixel[2] <= 130);
@@ -124,7 +124,7 @@ void test_i420_color_matrix() {
 
     const auto image = proxy::linux::decode_yuv_native(*surface.value());
     assert(image);
-    const auto pixel = image->at<cv::Vec3b>(0, 0);
+    const auto pixel = image->at<Vec3b>(0, 0);
     assert(pixel[2] > 180);   // red channel
     assert(pixel[0] < 100);   // blue channel
     assert(pixel[1] < 120);   // green channel

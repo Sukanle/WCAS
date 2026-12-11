@@ -21,7 +21,7 @@ public:
     virtual ~ScreenBackend() = default;
 
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
-    [[nodiscard]] virtual result<cv::Mat> capture(optional<cv::Rect> region) const = 0;
+    [[nodiscard]] virtual result<Image> capture(optional<Rect> region) const = 0;
 };
 
 /// Adapter for small function-based backends. Linux screenshot tools are a
@@ -31,14 +31,14 @@ public:
     // The backend's capture() is const, so the stored callable must be
     // const-callable as well. move_only_function<R(Args...) const> provides
     // that without the copyability requirement of std::function.
-    using Func = boost::compat::move_only_function<result<cv::Mat>(optional<cv::Rect>) const>;
+    using Func = boost::compat::move_only_function<result<Image>(optional<Rect>) const>;
 
     FunctionBackend(std::string name, Func function)
         : _name(std::move(name))
         , _func(std::move(function)) {}
 
     [[nodiscard]] std::string_view name() const noexcept override { return _name; }
-    [[nodiscard]] result<cv::Mat> capture(optional<cv::Rect> region) const override { return _func(region); }
+    [[nodiscard]] result<Image> capture(optional<Rect> region) const override { return _func(region); }
 
 private:
     std::string _name;

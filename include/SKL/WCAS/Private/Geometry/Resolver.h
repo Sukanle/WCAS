@@ -22,9 +22,8 @@ public:
     virtual ~Resolver() = default;
 
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
-    [[nodiscard]] virtual optional<cv::Rect> by_pid(int32_t pid) const = 0;
-    [[nodiscard]] virtual optional<cv::Rect> by_size_and_title(
-        cv::Size size, optional<std::string_view> title) const = 0;
+    [[nodiscard]] virtual optional<Rect> by_pid(int32_t pid) const = 0;
+    [[nodiscard]] virtual optional<Rect> by_size_and_title(Size size, optional<std::string_view> title) const = 0;
 };
 
 /// Platform hook. Implemented under Private/Geometry/Linux/ (or another

@@ -25,7 +25,7 @@ namespace {
 skl::epcd::Error code(errc value) { return make_error(value); }
 
 struct Frame {
-    cv::Mat image;
+    Image image;
     std::shared_ptr<const native_buf::NativeBuf> surface;
     uint64_t sequence = 0;
     int64_t timestamp_ns = 0;
@@ -155,7 +155,7 @@ FrameView make_view(FrameHandle *handle) {
     FrameView view;
     if (handle == nullptr || !handle->frame) return view;
     const auto &frame = *handle->frame;
-    view.data = frame.image.data;
+    view.data = frame.image.data();
     view.width = frame.image.cols;
     view.height = frame.image.rows;
     view.stride = static_cast<int32_t>(frame.image.step[0]);
@@ -447,7 +447,7 @@ void FrameBus::detach(uint64_t id) {
     if (runtime) runtime->stop();
 }
 
-void FrameBus::publish(const cv::Mat &image, std::shared_ptr<const native_buf::NativeBuf> surface) {
+void FrameBus::publish(const Image &image, std::shared_ptr<const native_buf::NativeBuf> surface) {
     if (!_impl || image.empty()) return;
     std::vector<std::shared_ptr<SinkRuntime>> targets;
     uint64_t sequence = 0;

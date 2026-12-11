@@ -342,8 +342,8 @@ private:
     std::shared_ptr<ConnState> _state;
 };
 
-bool capture_shm(const std::shared_ptr<ConnState> &state, cv::Mat &image);
-bool capture_dmabuf(const std::shared_ptr<ConnState> &state, cv::Mat &image,
+bool capture_shm(const std::shared_ptr<ConnState> &state, Image &image);
+bool capture_dmabuf(const std::shared_ptr<ConnState> &state, Image &image,
     std::shared_ptr<const native_buf::NativeBuf> *surface = nullptr, std::string *backend = nullptr);
 /// Queue one asynchronous capture. Returns false when the capture worker is
 /// unavailable, in which case the caller must use the synchronous path.

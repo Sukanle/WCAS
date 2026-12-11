@@ -214,13 +214,13 @@ void test_capture_native_single_plane() {
     auto surface = DMABuf::adopt(desc, {fd, -1, -1, -1});
     assert(surface);
 
-    cv::Mat image;
+    Image image;
     assert(capture_native(*surface.value(), image));
     assert(image.rows == height && image.cols == width);
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const int i = y * width + x;
-            const auto pixel = image.at<cv::Vec3b>(y, x);
+            const auto pixel = image.at<Vec3b>(y, x);
             assert(pixel[0] == static_cast<unsigned char>(i));
             assert(pixel[1] == static_cast<unsigned char>(i + 10));
             assert(pixel[2] == static_cast<unsigned char>(i + 20));

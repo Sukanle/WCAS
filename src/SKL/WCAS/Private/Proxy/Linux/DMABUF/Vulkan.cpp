@@ -781,28 +781,27 @@ bool dma_buf_sync_ioctl(int fd, uint64_t flags) {
     return ::ioctl(fd, dma_buf_ioctl_sync, &sync) == 0;
 }
 
-/// Decode one plane of a 32-bit RGB buffer into a BGR `cv::Mat`.
+/// Decode one plane of a 32-bit RGB buffer into a BGR `Image`.
 ///
 /// ARGB8888/ABGR8888 vs XRGB8888/XBGR8888 differ only in whether the fourth
 /// byte carries alpha. The output is opaque BGR, so the byte is dropped either
 /// way: a premultiplied translucent surface is not what the compositor shows,
 /// and cannot be reconstructed from a single window buffer.
 bool decode_plane(const unsigned char *base, size_t map_size, int32_t width, int32_t height, uint32_t stride,
-    uint32_t format, uint32_t offset, cv::Mat &out) {
+    uint32_t format, uint32_t offset, Image &out) {
     const bool bgra = format == drm_argb8888 || format == drm_xrgb8888;
     const bool rgba = format == drm_abgr8888 || format == drm_xbgr8888;
     if (!bgra && !rgba) return false;
     if (width <= 0 || height <= 0) return false;
     if (stride < static_cast<uint32_t>(width) * 4U) return false;
 
-    cv::Mat result(height, width, CV_8UC3);
+    Image result(height, width, Image::Bgr8);
     for (int y = 0; y < height; ++y) {
         const size_t row = static_cast<size_t>(offset) + static_cast<size_t>(y) * stride;
         if (row + static_cast<size_t>(width) * 4 > map_size) return false;
         const auto *pixel = base + row;
         for (int x = 0; x < width; ++x) {
-            result.at<cv::Vec3b>(y, x) =
-                bgra ? cv::Vec3b(pixel[0], pixel[1], pixel[2]) : cv::Vec3b(pixel[2], pixel[1], pixel[0]);
+            result.at<Vec3b>(y, x) = bgra ? Vec3b(pixel[0], pixel[1], pixel[2]) : Vec3b(pixel[2], pixel[1], pixel[0]);
             pixel += 4;
         }
     }
@@ -910,7 +909,7 @@ public:
                     describe_dmabuf(*descriptor)));
             return decoder_error(errc::feature_not_implemented);
         }
-        cv::Mat image;
+        Image image;
         if (!decode_plane(gpu->pixels.data(), gpu->pixels.size(), descriptor->width, descriptor->height,
                 static_cast<uint32_t>(descriptor->width) * 4, descriptor->format, 0, image)) {
             trace_capture(fmt::format("{} | GPU readback rejected by decode_plane", describe_dmabuf(*descriptor)));
@@ -944,7 +943,7 @@ public:
         }
         const uint32_t rgba_format =
             (descriptor->format == drm_argb8888 || descriptor->format == drm_abgr8888) ? drm_abgr8888 : drm_xbgr8888;
-        cv::Mat image;
+        Image image;
         if (!decode_plane(pixels->data(), pixels->size(), descriptor->width, descriptor->height,
                 static_cast<uint32_t>(descriptor->width) * 4, rgba_format, 0, image)) {
             trace_capture(fmt::format("{} | EGL readback rejected by decode_plane", describe_dmabuf(*descriptor)));
@@ -977,7 +976,7 @@ public:
             trace_capture(fmt::format("mmap of {} bytes failed: {}", map_size, describe_dmabuf(*descriptor)));
             return decoder_error(errc::frame_capture_failed);
         }
-        cv::Mat image;
+        Image image;
         const bool ok = decode_plane(static_cast<const unsigned char *>(mapped), map_size, descriptor->width,
             descriptor->height, descriptor->stride, descriptor->format, descriptor->offset, image);
         ::munmap(mapped, map_size);
@@ -1119,7 +1118,7 @@ const DMABufDecoder &auto_decoder() {
 }   // namespace
 
 bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride, uint64_t modifier, uint32_t format,
-    uint32_t offset, cv::Mat &out, std::string *backend) {
+    uint32_t offset, Image &out, std::string *backend) {
     if (fd < 0 || width <= 0 || height <= 0) return false;
 
     DMABufDescriptor descriptor{fd, width, height, stride, modifier, format, offset};
@@ -1141,7 +1140,7 @@ bool capture_dmabuf_plane(int fd, int32_t width, int32_t height, uint32_t stride
     return true;
 }
 
-optional<cv::Mat> vulkan_read_yuv(const native_buf::NativeBuf &surface) {
+optional<Image> vulkan_read_yuv(const native_buf::NativeBuf &surface) {
     if (!surface.valid()) return std::nullopt;
 
     const native_buf::NativeBufDesc &desc = surface.desc();
@@ -1228,7 +1227,7 @@ optional<cv::Mat> vulkan_read_yuv(const native_buf::NativeBuf &surface) {
     VkDeviceMemory image_memory = VK_NULL_HANDLE;
     VkCommandBuffer command = VK_NULL_HANDLE;
     VkFence fence = VK_NULL_HANDLE;
-    optional<cv::Mat> result;
+    optional<Image> result;
 
     auto cleanup = [&] {
         if (fence) vkDestroyFence(d.device, fence, nullptr);
@@ -1380,7 +1379,7 @@ result<DMABufDecoded> decode_native(const native_buf::NativeBuf &surface) {
         if (capability.egl_ready()) {
             auto pixels = egl_read_dmabuf(surface);
             if (pixels.has_value()) {
-                cv::Mat image;
+                Image image;
                 // The shader outputs logical RGBA, so decode_plane reads it as ABGR.
                 if (decode_plane(pixels->data(), pixels->size(), static_cast<int32_t>(desc.width),
                         static_cast<int32_t>(desc.height), desc.width * 4U, drm_abgr8888, 0, image)) {
@@ -1425,7 +1424,7 @@ result<DMABufDecoded> decode_native(const native_buf::NativeBuf &surface) {
     return decoder.decode(&descriptor.value());
 }
 
-bool capture_native(const native_buf::NativeBuf &surface, cv::Mat &out, std::string *backend) {
+bool capture_native(const native_buf::NativeBuf &surface, Image &out, std::string *backend) {
     const auto capture_start = std::chrono::steady_clock::now();
     auto decoded = decode_native(surface);
     if (!decoded) return false;
